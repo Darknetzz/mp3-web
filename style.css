@@ -2543,3 +2543,27 @@ a.siChip {
 
 /* ───────────────────────────── Shared playlists ──────────────────────────── */
 .plShareIcon { opacity: .6; font-size: .85em; }
+
+/* ─────────────────────────────── What's new ─────────────────────────────── */
+.changelogBody .changelogVersion {
+  margin: 1.5rem 0 .5rem;
+  padding-bottom: .25rem;
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+.changelogBody .changelogVersion:first-child {
+  margin-top: 0;
+}
+.changelogBody .changelogSection {
+  margin: .9rem 0 .35rem;
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--tblr-secondary);
+}
+.changelogBody ul {
+  padding-left: 1.2rem;
+  margin-bottom: .5rem;
+}
+.changelogBody li {
+  margin-bottom: .3rem;
+}

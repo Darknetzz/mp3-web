@@ -369,7 +369,7 @@ echo '
 <div class="card m-3 mainCard">
   <div class="card-header d-flex justify-content-between mainHeader">
       <div class="mainTitle">
-        <h2><span class="siteTitle">'.getConfig("site_title").'</span> <small class="text-muted m-2"><a href="'.ENV['URL'].'" target="_blank">'.ENV['VERSION'].'</a></small></h2>
+        <h2><span class="siteTitle">'.getConfig("site_title").'</span> <small class="text-muted m-2"><a href="#" data-bs-toggle="modal" data-bs-target="#changelogModal" title="What\'s new">'.ENV['VERSION'].'</a></small></h2>
       </div>
       <div class="d-flex align-items-center gap-2 mainHeaderButtons">
       <div class="btn-group quickButtons"'.(getConfig('show_quick_buttons') ? '' : ' style="display:none;"').'>

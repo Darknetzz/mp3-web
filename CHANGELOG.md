@@ -13,6 +13,7 @@ All notable changes to mp3-web are documented here. The format is based on
   changes this, and the choice is remembered per browser.
 - **Listening sessions:** the host can remove members (who can't rejoin that session) and make
   another member host.
+- **What's new:** clicking the version number in the header shows this changelog.
 - **New playlist dialog** has description and image fields, the same as Edit details.
 
 ### Changed

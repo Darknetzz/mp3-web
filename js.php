@@ -1211,6 +1211,17 @@
       }
     });
 
+    // What's new: load the changelog the first time the dialog opens.
+    $("#changelogModal").on("show.bs.modal", function() {
+      var body = $(this).find(".changelogBody");
+      if (body.data("loaded")) return;
+      $.get("changelog.php").done(function(html) {
+        body.html(html).data("loaded", true);
+      }).fail(function() {
+        body.html('<p class="text-danger">Could not load the changelog.</p>');
+      });
+    });
+
     // The upload box is collapsed behind the + button: open it when files are
     // dragged onto the page, so dropping still works without clicking first.
     document.addEventListener("dragenter", function(e) {

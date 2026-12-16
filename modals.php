@@ -604,3 +604,23 @@ echo '
   </div>
 </div>
 ';
+?>
+
+<!-- # NOTE: What's new (CHANGELOG.md, loaded by js.php when opened) -->
+<div class="modal fade" id="changelogModal" tabindex="-1" aria-labelledby="changelogModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1 class="modal-title" id="changelogModalLabel">What's new</h1>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body changelogBody">
+        <p class="text-secondary">Loading…</p>
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-ghost-secondary me-auto" href="<?= htmlspecialchars(ENV['URL'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">Project page</a>
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
