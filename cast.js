@@ -30,6 +30,7 @@
   var syncBusy         = false;
   var syncAgain        = false;
   var blindFor         = null;  // item whose queue was assumed empty (see runSync)
+  var syncGen          = 0;     // bumped on disconnect: answers to older syncs are dropped
 
   function castLog(msg) {
     console.log("Cast: " + msg);
@@ -184,29 +185,36 @@
     var wanted = window.upcomingSongs().map(getSongNameByIndex).filter(Boolean);
     var have   = tail.map(function (t) { return t.file; });
     if (wanted.join("\n") === have.join("\n")) return;
+    // Keep what already matches (the speaker may be preloading the next song)
+    // and only replace what differs after it; usually that is one song to add.
+    var keep = 0;
+    while (keep < have.length && keep < wanted.length && have[keep] === wanted[keep]) keep++;
+    var add = wanted.slice(keep);
 
     syncBusy = true;
     var token = loadToken;
-    function done(ok) {
+    var gen   = syncGen;
+    function done() {
+      if (gen !== syncGen) return; // casting stopped meanwhile
       syncBusy = false;
       if (syncAgain) { syncAgain = false; runSync(); }
     }
     function fail(what) {
       return function (err) {
         castLog(what + " failed (" + (err && err.code ? err.code : err) + ")");
-        done(false);
+        done();
       };
     }
     function insert() {
-      if (!wanted.length) return done(true);
-      var arts = new Array(wanted.length), left = wanted.length;
-      wanted.forEach(function (name, i) {
+      if (!add.length) return done();
+      var arts = new Array(add.length), left = add.length;
+      add.forEach(function (name, i) {
         resolveCover(name, function (art) {
           arts[i] = art || fallbackArtwork;
           if (--left) return;
           var now = currentMedia();
-          if (token !== loadToken || now !== media) return done(false); // a new song was loaded meanwhile
-          var items = wanted.map(function (n, j) {
+          if (token !== loadToken || now !== media) return done(); // a new song was loaded meanwhile
+          var items = add.map(function (n, j) {
             var item = new chrome.cast.media.QueueItem(mediaInfo(songUrl(n), n, arts[j]));
             item.autoplay    = true;
             item.preloadTime = 20;
@@ -214,12 +222,12 @@
           });
           media.queueInsertItems(new chrome.cast.media.QueueInsertItemsRequest(items), function () {
             castLog("queued " + items.length + " song(s) on the speaker");
-            done(true);
+            done();
           }, fail("queueing songs"));
         });
       });
     }
-    var ids = tail.map(function (t) { return t.itemId; });
+    var ids = tail.slice(keep).map(function (t) { return t.itemId; });
     if (!ids.length) return insert();
     media.queueRemoveItems(new chrome.cast.media.QueueRemoveItemsRequest(ids), insert, fail("clearing the speaker's queue"));
   }
@@ -492,6 +500,10 @@
     clearTimeout(syncTimer);
     finishTimer   = null;
     syncTimer     = null;
+    syncGen++;                // a sync still in flight no longer counts
+    syncBusy      = false;
+    syncAgain     = false;
+    blindFor      = null;
     currentItemId = null;
     knownTail     = [];
     watchedMedia  = null;

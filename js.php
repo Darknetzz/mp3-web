@@ -1224,11 +1224,25 @@
 
     // The upload box is collapsed behind the + button: open it when files are
     // dragged onto the page, so dropping still works without clicking first.
-    document.addEventListener("dragenter", function(e) {
+    function isFileDrag(e) {
       var types = e.dataTransfer && e.dataTransfer.types;
-      if (!types || Array.prototype.indexOf.call(types, "Files") === -1) return;
-      var btn = $(".uploadToggleBtn");
-      if (btn.length && btn.attr("aria-expanded") !== "true") btn.trigger("click");
+      return !!types && Array.prototype.indexOf.call(types, "Files") !== -1;
+    }
+    document.addEventListener("dragenter", function(e) {
+      if (!isFileDrag(e) || document.querySelector(".modal.show")) return;
+      var box = document.getElementById("uploadCollapse");
+      if (box) (window.bootstrap || window.tabler).Collapse.getOrCreateInstance(box, { toggle: false }).show(); // Tabler: no global bootstrap
+    });
+    // A file dropped next to the upload box would make the browser leave the
+    // page to open it: refuse the drop everywhere but on the box.
+    ["dragover", "drop"].forEach(function(type) {
+      document.addEventListener(type, function(e) {
+        if (!isFileDrag(e)) return;
+        var t = e.target;
+        if (t && t.closest && t.closest("#musicDropzone, input[type=file]")) return;
+        e.preventDefault();
+        if (type === "dragover") e.dataTransfer.dropEffect = "none";
+      });
     });
 
     var audioElement = $("audio")[0];
