@@ -120,6 +120,32 @@
     nextSong();
   }
 
+  // A damaged spot in a file (corrupt MP3 frames) makes the browser, and a Cast
+  // speaker, stop with a decode error. Pressing Play again only reached the
+  // same spot and stopped after a split second. Skip a little past it and
+  // carry on; when that keeps failing, move on to the next song.
+  var badSpot = { song: null, at: 0, tries: 0 };
+  function skipBadSpot(at, where) {
+    if (!songName) return;
+    at = +at || 0;
+    if (badSpot.song !== songName || Math.abs(at - badSpot.at) > 15) {
+      badSpot = { song: songName, at: at, tries: 0 }; // a new song, or another spot
+    }
+    badSpot.tries++;
+    var skipTo = badSpot.at + badSpot.tries; // 1 s past it, then 2 s, 3 s…
+    var d = player.getDuration() || duration || 0;
+    console.warn("Player: decode error in " + songName + " at " + at.toFixed(1) + "s on " + where +
+      ", try " + badSpot.tries + ": skipping to " + skipTo.toFixed(1) + "s");
+    if (badSpot.tries > 6 || (d && skipTo >= d - 1)) {
+      showToast("This song is damaged and can't be played past " + formatTime(badSpot.at) + ".", "warning");
+      onSongEnded();
+      return;
+    }
+    if (badSpot.tries === 1) showToast("Skipped a damaged part of this song at " + formatTime(at) + ".", "warning");
+    player.load(songName, { startTime: skipTo, autoplay: true });
+  }
+  window.skipBadSpot = skipBadSpot;
+
   /* ───────────────────────── Table sorters (bootstrap-table) ──────────────── */
   function durationSorter(a, b) {
     var secs = function(v) {
@@ -832,6 +858,13 @@
       return;
     }
     if (shuffle) {
+      // The pick upcomingSongs already handed to a speaker, if any
+      var pick = shufflePlan.after === String(currentIndex) ? shufflePlan.picks.shift() : undefined;
+      if (pick !== undefined && contextOrder().indexOf(pick) !== -1) {
+        shufflePlan.after = pick;
+        playSong(pick);
+        return;
+      }
       randomSong();
       return;
     }
@@ -849,11 +882,85 @@
     return null;
   }
 
+  /* ───────────────────────── FUNCTION: upcomingSongs ──────────────────────── */
+  // The songs that will play after the current one when it ends, in order, as
+  // ids (what advanceOnEnd/nextSong would pick). cast.js hands them to the
+  // speaker ahead of time, so it keeps playing while the page is asleep (a
+  // locked phone). Empty when nothing should follow on its own.
+  // Shuffle picks made ahead of time, in order, after the song `after`. nextSong
+  // follows them, so the page and the speaker agree on what comes next.
+  var shufflePlan = { after: null, picks: [] };
+  var CONTINUE_AHEAD = 3; // songs after the queue to hand to a speaker
+  function upcomingSongs(max) {
+    max = max || 20;
+    if (!songName || window.currentIndex === undefined || window.currentIndex === null) return [];
+    if (window.sessionSync && sessionSync.active()) return [];
+    var cur = String(currentIndex);
+    if (loop) return [cur];
+    if (!autoplayNext) return [];
+    var ids = [];
+    for (var i = 0; i < queue.length && ids.length < max; i++) {
+      var q = String(queue[i]);
+      if (!getSongByIndex(q)) return ids; // nextSong stops on a song that is gone
+      ids.push(q);
+    }
+    // Playing a queued song clears the forward path, so it only counts right away.
+    if (!ids.length) {
+      for (var f = forwardHistory.length - 1; f >= 0; f--) {
+        var id = forwardHistory[f];
+        if (id !== cur && getSongByIndex(id)) { ids.push(id); return ids; }
+      }
+    }
+    var order = contextOrder();
+    if (!order.length) return ids;
+    var want = Math.min(max - ids.length, CONTINUE_AHEAD);
+    var last = ids.length ? ids[ids.length - 1] : cur;
+    if (shuffle) {
+      if (shufflePlan.after !== last) shufflePlan = { after: last, picks: [] };
+      var picks = shufflePlan.picks;
+      for (var k = 0; k < picks.length; k++) {
+        if (order.indexOf(picks[k]) === -1) { picks.length = k; break; }
+      }
+      while (picks.length < want) {
+        var prev = picks.length ? picks[picks.length - 1] : last;
+        var pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
+        picks.push(pool[Math.floor(Math.random() * pool.length)]);
+      }
+      return ids.concat(picks.slice(0, want));
+    }
+    var pos = order.indexOf(last);
+    for (var n = 0; n < want; n++) {
+      pos = (pos + 1) % order.length;
+      ids.push(order[pos]);
+    }
+    return ids;
+  }
+
+  // The speaker moved on to song `id` by itself (its own queue): do what
+  // advanceOnEnd/nextSong would have done, without loading it again.
+  function speakerAdvanced(id) {
+    id = String(id);
+    if (queue.length && String(queue[0]) === id) {
+      queue.shift();
+    } else if (forwardHistory.length && forwardHistory[forwardHistory.length - 1] === id) {
+      forwardHistory.pop();
+      advancingOnEnd = true;
+      try { playSong(id, { history: "forward" }); } finally { advancingOnEnd = false; }
+      return;
+    } else if (shufflePlan.picks[0] === id) {
+      shufflePlan.picks.shift();
+      shufflePlan.after = id;
+    }
+    advancingOnEnd = true;
+    try { playSong(id); } finally { advancingOnEnd = false; }
+  }
+
   /* ───────────────────────── FUNCTION: queueChanged ───────────────────────── */
   // Call after the queue, the current song or the play order changes: updates
-  // the queue panel (queue.js).
+  // the queue panel (queue.js) and the speaker's queue while casting.
   function queueChanged() {
     if (window.queuePanel) queuePanel.refresh();
+    if (window.castQueue) castQueue.sync();
   }
 
   /* ─────────────────────────── FUNCTION: queueSong ────────────────────────── */
@@ -893,6 +1000,7 @@
     autoplayNext = !autoplayNext;
     try { localStorage.setItem("autoplayNext", autoplayNext ? "1" : "0"); } catch (e) {}
     updateAutoplayBtn();
+    if (window.castQueue) castQueue.sync();
     showToast("Autoplay " + (autoplayNext ? "on: the next song plays automatically" : "off: playback stops after each song"), "info");
   }
 
@@ -1103,6 +1211,40 @@
       }
     });
 
+    // What's new: load the changelog the first time the dialog opens.
+    $("#changelogModal").on("show.bs.modal", function() {
+      var body = $(this).find(".changelogBody");
+      if (body.data("loaded")) return;
+      $.get("changelog.php").done(function(html) {
+        body.html(html).data("loaded", true);
+      }).fail(function() {
+        body.html('<p class="text-danger">Could not load the changelog.</p>');
+      });
+    });
+
+    // The upload box is collapsed behind the + button: open it when files are
+    // dragged onto the page, so dropping still works without clicking first.
+    function isFileDrag(e) {
+      var types = e.dataTransfer && e.dataTransfer.types;
+      return !!types && Array.prototype.indexOf.call(types, "Files") !== -1;
+    }
+    document.addEventListener("dragenter", function(e) {
+      if (!isFileDrag(e) || document.querySelector(".modal.show")) return;
+      var box = document.getElementById("uploadCollapse");
+      if (box) (window.bootstrap || window.tabler).Collapse.getOrCreateInstance(box, { toggle: false }).show(); // Tabler: no global bootstrap
+    });
+    // A file dropped next to the upload box would make the browser leave the
+    // page to open it: refuse the drop everywhere but on the box.
+    ["dragover", "drop"].forEach(function(type) {
+      document.addEventListener(type, function(e) {
+        if (!isFileDrag(e)) return;
+        var t = e.target;
+        if (t && t.closest && t.closest("#musicDropzone, input[type=file]")) return;
+        e.preventDefault();
+        if (type === "dragover") e.dataTransfer.dropEffect = "none";
+      });
+    });
+
     var audioElement = $("audio")[0];
     var storedVolume = NaN;
     try {
@@ -1310,6 +1452,18 @@
     $(audioElement).on('ended', function() {
       if (player.isRemote()) return;
       onSongEnded();
+    });
+
+    /* ─────────────────────────────── NOTE: Error ────────────────────────────── */
+    // A decode error while playing: a damaged spot in the file (see skipBadSpot).
+    // It fires before the element's "pause", so `playing` still says whether
+    // the song was playing.
+    $(audioElement).on('error', function() {
+      var err = audioElement.error;
+      if (player.isRemote() || audioElement.hasAttribute("src")) return;
+      if (!err || err.code !== err.MEDIA_ERR_DECODE || !playing) return;
+      var at = audioElement.currentTime || player.lastTime || 0;
+      setTimeout(function() { skipBadSpot(at, "this device"); }, 0);
     });
 
     /* ─────────────────────────────── NOTE: Play ─────────────────────────────── */

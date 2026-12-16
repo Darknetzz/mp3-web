@@ -4,6 +4,40 @@ All notable changes to mp3-web are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Listening sessions:** when joining, a guest can pick "My speaker" or "Host's speaker only". On the
+  host's speaker, their device stays in sync but muted and works as a remote. A switch in the session
+  changes this, and the choice is remembered per browser.
+- **Listening sessions:** the host can remove members (who can't rejoin that session) and make
+  another member host.
+- **What's new:** clicking the version number in the header shows this changelog.
+- **New playlist dialog** has description and image fields, the same as Edit details.
+
+### Changed
+
+- **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
+  A file dropped next to the box no longer makes the browser leave the page.
+- **Casting:** upcoming songs (the queue plus a few after it) are added to the speaker's own queue,
+  so it moves on by itself even when the phone is locked. The page catches up when it wakes.
+- **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on
+  this device and on a Cast speaker. If a song keeps failing, the player moves on to the next one.
+- **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
+- The selection follows playback when the selected row is the song that was playing.
+- The song list only scrolls to the playing song when it is off screen.
+- Docker: base image is `php:8.5.12-apache`.
+
+### Fixed
+
+- Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
+- Phones: long-press on a song opens its menu again.
+- Phones: the page header stays within the screen instead of zooming the whole page out.
+- Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.
+- Playlist rows no longer show a grab cursor on hover.
+- The cover play overlay no longer sticks on the selected row with a mouse.
+
 ## [2.0.0] - 2026-11-12
 
 A near-complete redesign: accounts, a new player, playlists, casting and listening together.
@@ -219,6 +253,7 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...dev
 [2.0.0]: https://github.com/Darknetzz/mp3-web/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/Darknetzz/mp3-web/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/Darknetzz/mp3-web/compare/v1.4.3...v1.4.4
