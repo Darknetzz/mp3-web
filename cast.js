@@ -19,6 +19,17 @@
   var loadingMedia     = false; // a load is in flight (the old track goes IDLE/INTERRUPTED)
   var userStopped      = false; // Stop was pressed (the track goes IDLE/CANCELLED)
   var resumeTimer      = null;  // pending "keep playing here" after casting stopped
+  // The speaker's own queue: the songs after the current one are handed to it
+  // ahead of time (upcomingSongs in js.php), so it moves on by itself even when
+  // the page is asleep (a locked phone stops running it).
+  var currentItemId    = null;  // the speaker's queue item that is playing
+  var knownTail        = [];    // [{itemId, file}] queued on the speaker after it
+  var catchingUp       = false; // following the speaker's own advance: don't load
+  var finishTimer      = null;  // waiting for the speaker to move on by itself
+  var syncTimer        = null;
+  var syncBusy         = false;
+  var syncAgain        = false;
+  var blindFor         = null;  // item whose queue was assumed empty (see runSync)
 
   function castLog(msg) {
     console.log("Cast: " + msg);
@@ -36,6 +47,20 @@
       castLog("finish signal ignored (" + source + ") " + flags() + " remote=" + !!player.remote);
       return;
     }
+    if (knownTail.length) {
+      // The speaker plays the next song itself; give it a moment to do so.
+      var waitingOn = currentItemId;
+      castLog("track finished (" + source + "), speaker has " + knownTail.length + " queued");
+      clearTimeout(finishTimer);
+      finishTimer = setTimeout(function () {
+        finishTimer = null;
+        if (!player.remote || currentItemId !== waitingOn) return;
+        castLog("speaker didn't move on by itself");
+        knownTail = [];
+        trackFinished(source + ", speaker queue didn't advance");
+      }, 8000);
+      return;
+    }
     finishedHandled = true;
     castLog("track finished (" + source + "), advancing. autoplayNext=" + autoplayNext + " loop=" + loop +
       " shuffle=" + shuffle + " listeningSession=" + !!(window.sessionSync && sessionSync.active()));
@@ -49,18 +74,163 @@
     watchedMedia = media;
     media.addUpdateListener(function () {
       if (media !== watchedMedia || !player.remote) return;
+      checkAdvance(media);
       if (media.playerState === chrome.cast.media.PlayerState.IDLE) {
-        watchedMedia = null;
         if (media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
+          // Keep listening while the speaker may still move on to a queued song
+          if (!knownTail.length) watchedMedia = null;
           trackFinished("idleReason FINISHED");
         } else if (media.idleReason === chrome.cast.media.IdleReason.ERROR && !loadingMedia && !userStopped) {
           // The speaker gave up mid-song, e.g. on a damaged spot in the file
+          watchedMedia = null;
           castLog("speaker stopped with an error " + flags());
           window.skipBadSpot(lastRemoteTime, "the speaker");
+        } else {
+          watchedMedia = null;
         }
       }
     });
   }
+
+  /* ───────────────────────────── Speaker queue ────────────────────────────── */
+  function fileOf(item) {
+    var info = item && item.media;
+    return (info && info.customData && info.customData.file) || null;
+  }
+
+  // The items queued on the speaker after the one playing, or null when the
+  // speaker doesn't say.
+  function tailOf(media) {
+    if (!media || !media.items || media.currentItemId === undefined || media.currentItemId === null) return null;
+    for (var i = 0; i < media.items.length; i++) {
+      if (media.items[i].itemId === media.currentItemId) {
+        return media.items.slice(i + 1).map(function (it) { return { itemId: it.itemId, file: fileOf(it) }; });
+      }
+    }
+    return null;
+  }
+
+  // Called on every media update: notices the speaker moving on to a queued song.
+  function checkAdvance(media) {
+    if (!media || !player.remote || loadingMedia) return;
+    var id = media.currentItemId;
+    if (id === undefined || id === null) return;
+    if (currentItemId !== null && id !== currentItemId) {
+      var passed = [];
+      for (var i = 0; i < knownTail.length; i++) {
+        passed.push(knownTail[i]);
+        if (knownTail[i].itemId === id) break;
+      }
+      if (!passed.length || passed[passed.length - 1].itemId !== id) passed = [];
+      currentItemId = id;
+      followSpeaker(passed, fileOf(media), media);
+    }
+    currentItemId = id;
+    var tail = tailOf(media);
+    if (tail) knownTail = tail;
+  }
+
+  // The speaker moved on by itself: catch the page up (queue, history, UI).
+  function followSpeaker(passed, file, media) {
+    castLog("speaker moved on to " + file + " (" + passed.length + " step(s))");
+    clearTimeout(finishTimer);
+    finishTimer = null;
+    catchingUp = true;
+    try {
+      passed.forEach(function (it) {
+        var id = it.file ? findIndexByFilename(it.file) : null;
+        if (id !== null) window.speakerAdvanced(id);
+      });
+    } finally {
+      catchingUp = false;
+    }
+    if (file && file !== songName) showSpeakerSong(file);
+    finishedHandled = false;
+    userStopped     = false;
+    lastRemoteTime  = 0;
+    lastDuration    = (media.media && media.media.duration) || 0;
+    window.castQueue.sync();
+  }
+
+  // Show the song the speaker plays without loading it (UI only).
+  function showSpeakerSong(file) {
+    var index = findIndexByFilename(file);
+    if (index === null) return;
+    songName = file;
+    window.currentIndex = index;
+    updateTitle(file);
+    updateMediaMetadata(file);
+    $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
+    $("tr.songrow[data-uniqueid='" + index + "']").addClass(activeClass).children().addClass(activeClass);
+    if (window.songInfoPanel) songInfoPanel.refresh();
+    if (window.queuePanel) queuePanel.refresh();
+  }
+
+  // Make the speaker's queue after the current song match upcomingSongs().
+  function runSync() {
+    syncTimer = null;
+    if (!player.remote || loadingMedia || catchingUp || userStopped) return;
+    if (syncBusy) { syncAgain = true; return; }
+    var media = currentMedia();
+    if (!media) return;
+    var tail = tailOf(media);
+    if (tail === null) {
+      // No queue reported yet (a plain load): it holds just this song. Only
+      // assume so once per song, so songs are never queued twice.
+      if (media.currentItemId === undefined || media.currentItemId === null || blindFor === media.currentItemId) return;
+      blindFor = media.currentItemId;
+      tail = [];
+    }
+    var wanted = window.upcomingSongs().map(getSongNameByIndex).filter(Boolean);
+    var have   = tail.map(function (t) { return t.file; });
+    if (wanted.join("\n") === have.join("\n")) return;
+
+    syncBusy = true;
+    var token = loadToken;
+    function done(ok) {
+      syncBusy = false;
+      if (syncAgain) { syncAgain = false; runSync(); }
+    }
+    function fail(what) {
+      return function (err) {
+        castLog(what + " failed (" + (err && err.code ? err.code : err) + ")");
+        done(false);
+      };
+    }
+    function insert() {
+      if (!wanted.length) return done(true);
+      var arts = new Array(wanted.length), left = wanted.length;
+      wanted.forEach(function (name, i) {
+        resolveCover(name, function (art) {
+          arts[i] = art || fallbackArtwork;
+          if (--left) return;
+          var now = currentMedia();
+          if (token !== loadToken || now !== media) return done(false); // a new song was loaded meanwhile
+          var items = wanted.map(function (n, j) {
+            var item = new chrome.cast.media.QueueItem(mediaInfo(songUrl(n), n, arts[j]));
+            item.autoplay    = true;
+            item.preloadTime = 20;
+            return item;
+          });
+          media.queueInsertItems(new chrome.cast.media.QueueInsertItemsRequest(items), function () {
+            castLog("queued " + items.length + " song(s) on the speaker");
+            done(true);
+          }, fail("queueing songs"));
+        });
+      });
+    }
+    var ids = tail.map(function (t) { return t.itemId; });
+    if (!ids.length) return insert();
+    media.queueRemoveItems(new chrome.cast.media.QueueRemoveItemsRequest(ids), insert, fail("clearing the speaker's queue"));
+  }
+
+  window.castQueue = {
+    sync: function () {
+      if (!player.remote) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(runSync, 300);
+    },
+  };
 
   // Signal 2 (fallback): the speaker went idle right at the end of the track.
   function nearEnd() {
@@ -94,12 +264,31 @@
     return cast.framework.CastContext.getInstance().getCurrentSession();
   }
 
+  function mediaInfo(url, name, art) {
+    var info        = new chrome.cast.media.MediaInfo(url, mimeFor(name));
+    info.streamType = chrome.cast.media.StreamType.BUFFERED;
+    var metadata       = new chrome.cast.media.MusicTrackMediaMetadata();
+    var tags           = songInfo(name);
+    metadata.title     = tags.title;
+    metadata.artist    = tags.artist;
+    metadata.albumName = tags.album || siteTitle;
+    metadata.images    = [new chrome.cast.Image(art)];  // absolute URL
+    info.metadata      = metadata;
+    info.customData    = { file: name };  // the title may be a tag, not the file name
+    return info;
+  }
+
   /* ─────────────────────────── Remote player impl ─────────────────────────── */
   var loadToken = 0;
   var remote = {
     load: function (url, name, startTime, autoplay) {
+      if (catchingUp) return; // the speaker already plays it (followSpeaker)
       var session = currentSession();
       if (!session) return;
+      clearTimeout(finishTimer);
+      finishTimer   = null;
+      currentItemId = null;   // a load replaces the speaker's queue
+      knownTail     = [];
       if (!warnedLocalhost && /^(localhost|127\.|\[?::1\]?$)/.test(window.location.hostname)) {
         warnedLocalhost = true;
         showToast("The speaker can't reach <code>localhost</code>. Open this page via your LAN address to cast.", "warning");
@@ -120,17 +309,7 @@
     loadWithArt: function (url, name, startTime, autoplay, art, token, attempt) {
       var session = currentSession();
       if (!session) { loadingMedia = false; return; }
-      var info        = new chrome.cast.media.MediaInfo(url, mimeFor(name));
-      info.streamType = chrome.cast.media.StreamType.BUFFERED;
-      var metadata       = new chrome.cast.media.MusicTrackMediaMetadata();
-      var tags           = songInfo(name);
-      metadata.title     = tags.title;
-      metadata.artist    = tags.artist;
-      metadata.albumName = tags.album || siteTitle;
-      metadata.images    = [new chrome.cast.Image(art)];  // absolute URL
-      info.metadata      = metadata;
-      info.customData    = { file: name };  // the title may be a tag, not the file name
-
+      var info    = mediaInfo(url, name, art);
       var request         = new chrome.cast.media.LoadRequest(info);
       request.currentTime = startTime || 0;
       request.autoplay    = autoplay !== false;
@@ -140,7 +319,11 @@
       session.loadMedia(request).then(
         function () {
           loadingMedia = false;
-          watchMedia(session.getMediaSession());
+          var media = session.getMediaSession();
+          currentItemId = media && media.currentItemId !== undefined ? media.currentItemId : null;
+          knownTail     = [];
+          watchMedia(media);
+          window.castQueue.sync();
         },
         function (err) {
           if (token !== loadToken || !player.remote) return; // superseded or disconnected
@@ -181,6 +364,7 @@
     },
     stop: function () {
       userStopped = true;
+      knownTail   = [];   // stopping clears the speaker's queue
       controller.stop();
     },
     seek: function (t) {
@@ -269,6 +453,8 @@
     var MS = chrome.cast.media.PlayerState;
     if (resumed && media && media.media && media.playerState !== MS.IDLE) {
       watchMedia(media);
+      currentItemId  = media.currentItemId !== undefined ? media.currentItemId : null;
+      knownTail      = tailOf(media) || [];
       lastRemoteTime = media.getEstimatedTime ? media.getEstimatedTime() : (media.currentTime || 0);
       lastDuration   = media.media.duration || 0;
       var title = (media.media.customData && media.media.customData.file) ||
@@ -285,6 +471,7 @@
       }
       setPlayingUI(media.playerState === MS.PLAYING || media.playerState === MS.BUFFERING);
       $(".ctrlBtn").prop("disabled", false);
+      window.castQueue.sync(); // what follows may have changed since the page was left
       return;
     }
 
@@ -301,6 +488,12 @@
     var speakerPlayed = !!window.playing;
     loadToken++;              // drop a load still waiting for its cover / retry
     player.remote = null;
+    clearTimeout(finishTimer);
+    clearTimeout(syncTimer);
+    finishTimer   = null;
+    syncTimer     = null;
+    currentItemId = null;
+    knownTail     = [];
     watchedMedia  = null;
     loadingMedia  = false;
     userStopped   = false;
@@ -368,6 +561,16 @@
       $(".audioDuration").text(formatTime(duration));
       $(".ctrlBtn").prop("disabled", false);
       updateTime();
+    });
+
+    // The speaker may start a new media session for a queued song: follow it.
+    controller.addEventListener(E.MEDIA_INFO_CHANGED, function () {
+      if (!player.remote) return;
+      var session = currentSession();
+      var media   = session && session.getMediaSession();
+      if (!media) return;
+      checkAdvance(media);
+      watchMedia(media);
     });
 
     controller.addEventListener(E.VOLUME_LEVEL_CHANGED, function () {

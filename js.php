@@ -858,6 +858,13 @@
       return;
     }
     if (shuffle) {
+      // The pick upcomingSongs already handed to a speaker, if any
+      var pick = shufflePlan.after === String(currentIndex) ? shufflePlan.picks.shift() : undefined;
+      if (pick !== undefined && contextOrder().indexOf(pick) !== -1) {
+        shufflePlan.after = pick;
+        playSong(pick);
+        return;
+      }
       randomSong();
       return;
     }
@@ -875,11 +882,85 @@
     return null;
   }
 
+  /* ───────────────────────── FUNCTION: upcomingSongs ──────────────────────── */
+  // The songs that will play after the current one when it ends, in order, as
+  // ids (what advanceOnEnd/nextSong would pick). cast.js hands them to the
+  // speaker ahead of time, so it keeps playing while the page is asleep (a
+  // locked phone). Empty when nothing should follow on its own.
+  // Shuffle picks made ahead of time, in order, after the song `after`. nextSong
+  // follows them, so the page and the speaker agree on what comes next.
+  var shufflePlan = { after: null, picks: [] };
+  var CONTINUE_AHEAD = 3; // songs after the queue to hand to a speaker
+  function upcomingSongs(max) {
+    max = max || 20;
+    if (!songName || window.currentIndex === undefined || window.currentIndex === null) return [];
+    if (window.sessionSync && sessionSync.active()) return [];
+    var cur = String(currentIndex);
+    if (loop) return [cur];
+    if (!autoplayNext) return [];
+    var ids = [];
+    for (var i = 0; i < queue.length && ids.length < max; i++) {
+      var q = String(queue[i]);
+      if (!getSongByIndex(q)) return ids; // nextSong stops on a song that is gone
+      ids.push(q);
+    }
+    // Playing a queued song clears the forward path, so it only counts right away.
+    if (!ids.length) {
+      for (var f = forwardHistory.length - 1; f >= 0; f--) {
+        var id = forwardHistory[f];
+        if (id !== cur && getSongByIndex(id)) { ids.push(id); return ids; }
+      }
+    }
+    var order = contextOrder();
+    if (!order.length) return ids;
+    var want = Math.min(max - ids.length, CONTINUE_AHEAD);
+    var last = ids.length ? ids[ids.length - 1] : cur;
+    if (shuffle) {
+      if (shufflePlan.after !== last) shufflePlan = { after: last, picks: [] };
+      var picks = shufflePlan.picks;
+      for (var k = 0; k < picks.length; k++) {
+        if (order.indexOf(picks[k]) === -1) { picks.length = k; break; }
+      }
+      while (picks.length < want) {
+        var prev = picks.length ? picks[picks.length - 1] : last;
+        var pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
+        picks.push(pool[Math.floor(Math.random() * pool.length)]);
+      }
+      return ids.concat(picks.slice(0, want));
+    }
+    var pos = order.indexOf(last);
+    for (var n = 0; n < want; n++) {
+      pos = (pos + 1) % order.length;
+      ids.push(order[pos]);
+    }
+    return ids;
+  }
+
+  // The speaker moved on to song `id` by itself (its own queue): do what
+  // advanceOnEnd/nextSong would have done, without loading it again.
+  function speakerAdvanced(id) {
+    id = String(id);
+    if (queue.length && String(queue[0]) === id) {
+      queue.shift();
+    } else if (forwardHistory.length && forwardHistory[forwardHistory.length - 1] === id) {
+      forwardHistory.pop();
+      advancingOnEnd = true;
+      try { playSong(id, { history: "forward" }); } finally { advancingOnEnd = false; }
+      return;
+    } else if (shufflePlan.picks[0] === id) {
+      shufflePlan.picks.shift();
+      shufflePlan.after = id;
+    }
+    advancingOnEnd = true;
+    try { playSong(id); } finally { advancingOnEnd = false; }
+  }
+
   /* ───────────────────────── FUNCTION: queueChanged ───────────────────────── */
   // Call after the queue, the current song or the play order changes: updates
-  // the queue panel (queue.js).
+  // the queue panel (queue.js) and the speaker's queue while casting.
   function queueChanged() {
     if (window.queuePanel) queuePanel.refresh();
+    if (window.castQueue) castQueue.sync();
   }
 
   /* ─────────────────────────── FUNCTION: queueSong ────────────────────────── */
@@ -919,6 +1000,7 @@
     autoplayNext = !autoplayNext;
     try { localStorage.setItem("autoplayNext", autoplayNext ? "1" : "0"); } catch (e) {}
     updateAutoplayBtn();
+    if (window.castQueue) castQueue.sync();
     showToast("Autoplay " + (autoplayNext ? "on: the next song plays automatically" : "off: playback stops after each song"), "info");
   }
 
