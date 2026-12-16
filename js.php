@@ -1211,6 +1211,15 @@
       }
     });
 
+    // The upload box is collapsed behind the + button: open it when files are
+    // dragged onto the page, so dropping still works without clicking first.
+    document.addEventListener("dragenter", function(e) {
+      var types = e.dataTransfer && e.dataTransfer.types;
+      if (!types || Array.prototype.indexOf.call(types, "Files") === -1) return;
+      var btn = $(".uploadToggleBtn");
+      if (btn.length && btn.attr("aria-expanded") !== "true") btn.trigger("click");
+    });
+
     var audioElement = $("audio")[0];
     var storedVolume = NaN;
     try {

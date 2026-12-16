@@ -17,6 +17,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
 - **Casting:** upcoming songs (the queue plus a few after it) are added to the speaker's own queue,
   so it moves on by itself even when the phone is locked. The page catches up when it wakes.
 - **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on

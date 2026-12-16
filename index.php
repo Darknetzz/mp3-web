@@ -356,6 +356,7 @@ echo '
 ';
 
 $navSidebar = getConfig('playlist_nav') !== 'top';
+$showUpload = getConfig('show_upload') && isAdmin();
 echo '<div class="appLayout">';
 if ($navSidebar) {
   echo '
@@ -375,7 +376,10 @@ echo '
         <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="playFirst()" title="Play the first song">'.icon('play', filled: true).'<span class="d-none d-md-inline">Play first</span></button>
         <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="randomSong(true)" title="Play a random song">'.icon('dice-'.mt_rand(1,6)).'<span class="d-none d-md-inline">Random</span></button>
       </div>
-      <div class="btn-group">
+      <div class="btn-group">'.($showUpload ? '
+        <button type="button" class="btn btn-sm btn-pill btn-primary uploadToggleBtn" data-bs-toggle="collapse" data-bs-target="#uploadCollapse" aria-expanded="false" aria-controls="uploadCollapse" title="Upload music" aria-label="Upload music">
+          '.icon("plus").'
+        </button>' : '').'
         <button type="button" class="btn btn-sm btn-pill btn-primary configBtn" data-bs-toggle="modal" data-bs-target="#configModal">
           '.icon("settings").'
         </button>
@@ -389,14 +393,17 @@ echo '
 <div class="card-body">
 ';
 
-if (getConfig('show_upload') && isAdmin()) {
+if ($showUpload) {
+  // Hidden behind the + button in the header; dragging files onto the page opens it.
   echo '
+<div class="collapse" id="uploadCollapse">
 <div id="musicDropzone" class="border border-secondary align-items-center p-3">
       <h3>Upload Music</h3>
       <a href="javascript:void(0);" class="dropzoneSelect text-muted">Drag and drop MP3 files here or click to upload.</a>
 </div>
 <div id="dropzoneResponse" class="my-3">
   <!-- Response from Dropzone will be displayed here -->
+</div>
 </div>
 ';
 }
