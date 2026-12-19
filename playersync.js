@@ -610,6 +610,8 @@
 
   window.playerSync = {
     restore: restore,
+    menuItems: menuItems,
+    isRemote: function () { return role === "remote"; },
     forward: forward,
     changed: changed,
     suspend: function () { suspended = true; turnOff(); },
@@ -636,8 +638,7 @@
   };
 
   /* ─────────────────────────────────── UI ─────────────────────────────────── */
-  var btn = $(".devicesBtn");
-
+  // The button itself belongs to cast.js, which adds the speakers to the menu.
   function renderStatus() {
     var remote = role === "remote";
     var d = remote ? device(view.active) : null;
@@ -645,10 +646,11 @@
       !d || !d.alive ? activeName() + " isn’t answering" :
       (state.playing ? "Playing on " : state.blocked ? "Press Play on " : "Paused on ") + d.name + (d.cast ? " · " + d.cast : "");
     $(".deviceStatus").text(text).toggle(remote);
-    btn.toggleClass("btn-primary", remote).toggleClass("btn-ghost-secondary", !remote);
+    if (window.castButton) castButton.render();
   }
 
-  function openMenu() {
+  // castItem: the menu item for speakers, or null
+  function menuItems(castItem) {
     var items = [{ header: "Play on" }];
     var current = role === "off" ? me : view.active;
     var mine = { id: me, name: myName(), cast: castName, alive: true, kind: inApp || isPhone ? "phone" : "computer" };
@@ -660,6 +662,7 @@
         run: function () { if (d.id !== current) transfer(d.id); },
       });
     });
+    if (castItem) items.push(castItem);
     items.push("-", {
       label: "Play separately on this device", icon: separate ? "circle-check" : "unlink",
       disabled: suspended,
@@ -673,7 +676,7 @@
         });
       },
     });
-    playlistsUI.openMenu(btn[0], items, { label: "Devices" });
+    return items;
   }
 
   function setSeparate(on) {
@@ -684,7 +687,6 @@
                  : "This device shares playback with your other devices again.", "info");
   }
 
-  btn.prop("hidden", false).on("click", openMenu);
   $(document).on("click", ".playHereLink", function () {
     $(this).closest(".toast").remove();
     transfer(me);

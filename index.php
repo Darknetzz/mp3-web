@@ -295,10 +295,7 @@ echo '
 echo '
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary lyricsToggleBtn" data-pbtn="lyrics" aria-controls="lyricsPanel" aria-expanded="false" aria-label="Lyrics" title="Lyrics (Y)">'.icon('mic-vocal', margin: 0).'</button>
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary queueToggleBtn" data-pbtn="queue" aria-controls="queuePanel" aria-expanded="false" aria-label="Queue" title="Queue (Q)">'.icon('list-music', margin: 0).'</button>
-      <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary devicesBtn" aria-haspopup="menu" aria-label="Devices" title="Your devices" hidden>'.icon('monitor-speaker', margin: 0).'</button>
-      <span class="castGroup" data-pbtn="cast" style="display:none;">
-        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary castBtn" title="Cast to a speaker" aria-label="Cast">'.icon('cast', margin: 0).'</button>
-      </span>
+      <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary devicesBtn" data-pbtn="cast" aria-label="Play on another device or speaker" title="Play on…" hidden>'.icon('monitor-speaker', margin: 0).'</button>
     </div>
   </div>
 </div>

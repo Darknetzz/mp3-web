@@ -10,7 +10,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 - **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
   others show the same song, position and queue and work as a remote. The devices button in the playbar
-  moves the music between them. *Play separately on this device* gives a browser or phone its own player.
+  moves the music between them, and to a speaker. *Play separately on this device* gives a browser or phone its own player.
 - **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
   on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
   also when the phone is locked.
@@ -43,6 +43,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Devices and Cast are one button** in the playbar. Its menu lists your devices and *Cast to a speaker…*.
+- **Song info card** stays open above the queue or the lyrics. Small windows still show one at a time.
 - **Queue panel** lists the next 20 songs when shuffle is on. Shuffle no longer repeats a song within them.
 - **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
   A file dropped next to the box no longer makes the browser leave the page.

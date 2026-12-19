@@ -365,13 +365,45 @@
     return MIME_TYPES[ext] || "audio/mpeg";
   }
 
-  function castBtn()   { return $(".castBtn"); }
-  function castGroup() { return $(".castGroup"); }
+  /* ─────────────────────────────── The button ─────────────────────────────── */
+  // One button for "where does this play?": a menu with the account's devices
+  // (playersync.js) and the speakers. Without devices to list, it casts directly.
+  var castOption = null;  // {enabled, label}, or null when this browser can't cast
+  var castPrompt = null;  // opens the browser's speaker picker
 
-  function showButton(enabled, title) {
-    castGroup().show();
-    castBtn().prop("disabled", !enabled).attr("title", title);
+  function showButton(enabled, label) {
+    castOption = { enabled: enabled, label: label };
+    renderButton();
   }
+
+  function castLabel() {
+    return casting() ? "Casting to " + speakerName + "…" : castOption.label;
+  }
+
+  function renderButton() {
+    var sync = window.playerSync;
+    var on   = casting() || !!(sync && sync.isRemote());
+    var btn  = $(".devicesBtn");
+    btn.prop("hidden", !sync && !castOption)
+       .prop("disabled", !sync && !!castOption && !castOption.enabled)
+       .attr("title", sync || !castOption ? "Play on…" : castLabel())
+       .toggleClass("btn-primary", on).toggleClass("btn-ghost-secondary", !on);
+    if (sync) btn.attr("aria-haspopup", "menu");
+  }
+
+  $(".devicesBtn").on("click", function () {
+    if (!window.playerSync) {
+      if (castPrompt) castPrompt();
+      return;
+    }
+    var castItem = castOption && {
+      label: castLabel(), icon: "cast", disabled: !castOption.enabled || !castPrompt,
+      run: function () { castPrompt(); },
+    };
+    playlistsUI.openMenu(this, playerSync.menuItems(castItem), { label: "Play on" });
+  });
+
+  window.castButton = { render: renderButton };
 
   function currentSession() {
     return cast.framework.CastContext.getInstance().getCurrentSession();
@@ -776,7 +808,7 @@
     var device = session.getCastDevice();
     speakerName = device ? device.friendlyName : "speaker";
     $(".castStatus").text("Casting to " + speakerName).show();
-    castBtn().removeClass("btn-ghost-secondary").addClass("btn-primary");
+    renderButton();
 
     // Reloaded the page while already casting: adopt what the speaker is playing.
     var media = currentMedia(session);
@@ -843,7 +875,7 @@
     lastDuration  = 0;
     if (window.waveform) window.waveform.setRemote(false);
     $(".castStatus").hide().text("");
-    castBtn().removeClass("btn-primary").addClass("btn-ghost-secondary");
+    renderButton();
     setPlayingUI(false);
 
     // Hand the volume slider back to the local player
@@ -967,11 +999,18 @@
       if (state === cast.framework.CastState.NO_DEVICES_AVAILABLE) {
         showButton(false, "No Cast devices found on your network");
       } else if (state === cast.framework.CastState.CONNECTED) {
-        showButton(true, "Casting (click to stop or switch device)");
+        showButton(true, "Stop casting or switch speaker…");
       } else {
-        showButton(true, "Cast to a speaker");
+        showButton(true, "Cast to a speaker…");
       }
     }
+    castPrompt = function () {
+      context.requestSession().catch(function (err) {
+        if (err !== "cancel" && err !== chrome.cast.ErrorCode.CANCEL) {
+          console.error("Cast: requestSession failed", err);
+        }
+      });
+    };
     updateButton(context.getCastState());
 
     context.addEventListener(cast.framework.CastContextEventType.CAST_STATE_CHANGED, function (e) {
@@ -988,14 +1027,6 @@
         onDisconnected();
       }
     });
-
-    castBtn().off("click").on("click", function () {
-      context.requestSession().catch(function (err) {
-        if (err !== "cancel" && err !== chrome.cast.ErrorCode.CANCEL) {
-          console.error("Cast: requestSession failed", err);
-        }
-      });
-    });
   }
 
   /* ──────────────────────── Init: Remote Playback API ─────────────────────── */
@@ -1005,22 +1036,22 @@
     initialized = true;
     var audio = player.audio();
     if (audio && audio.remote && typeof audio.remote.prompt === "function") {
-      castBtn().off("click").on("click", function () {
+      castPrompt = function () {
         audio.remote.prompt().catch(function (err) {
           if (err && err.name !== "AbortError") {
             showToast("Casting isn't available: " + err.message, "warning");
           }
         });
-      });
+      };
       var insecureChrome = window.chrome && !window.isSecureContext;
       var unavailableTitle = insecureChrome
         ? "Google Cast needs HTTPS (or localhost) in Chrome"
         : "No cast devices found";
       audio.remote.watchAvailability(function (available) {
-        showButton(available, available ? "Cast / AirPlay" : unavailableTitle);
+        showButton(available, available ? "Cast / AirPlay…" : unavailableTitle);
       }).catch(function () {
         // Availability can't be monitored; show the button and let prompt() decide.
-        showButton(true, "Cast / AirPlay");
+        showButton(true, "Cast / AirPlay…");
       });
       return;
     }

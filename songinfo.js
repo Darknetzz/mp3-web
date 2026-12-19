@@ -4,8 +4,8 @@
  *
  * Opened by clicking the song in the playbar (follows the current song) or
  * "Song info" in a row's menu (shows that song). While open, it switches to the
- * song selected in the list; the playing song follows playback again. Shares the
- * queue/lyrics panels' spot: opening one closes the others.
+ * song selected in the list; the playing song follows playback again. Sits
+ * above the queue or lyrics panel; on small windows only one of them is open.
  * Uses globals from js.php: songName, playing, toggleSong, findIndexByFilename,
  * getSongByIndex, songInfo, coverUrl, coverChanged, selectSong, playSelected, downloadSong,
  * lucideIcon.
@@ -352,10 +352,11 @@
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on) {
     clearTimeout(selectTimer);
-    if (on) {
+    if (on && !panelsStack()) {
       if (window.queuePanel) queuePanel.close();
       if (window.lyricsPanel) lyricsPanel.close();
-    } else {
+    }
+    if (!on) {
       pinned = null;
       shown = null;
     }

@@ -29,7 +29,7 @@ Taken with a generated demo library.
 - [x] **Cover art** from each song's embedded ID3v2 picture: a thumbnail per row, a larger cover in the playbar, and artwork in the OS media overlay and on Cast speakers (a neutral placeholder when a song has none; see below)
 - [x] **Click to select, double-click to play**: a single click selects a song, a double-click (or Enter, or the play button on its cover) plays it
 - [x] **Song menu** on right-click, long-press (touch), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
-- [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, queue and cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
+- [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, lyrics, queue and devices/cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
 - [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ and long-press menus)
 - [x] **Sort menu**: recently added, oldest, name, duration or folder order, above the list (remembered per browser)
 - [x] **List or grid view**: the song table, or cards with cover, title, artist and album (toggle above the list; remembered per browser)
@@ -44,7 +44,7 @@ Taken with a generated demo library.
 - [x] Queue ("Add to queue" and "Play next"), shuffle and loop
 - [x] **Previous** works like other players: after 3 seconds it restarts the song; otherwise it goes back to the song actually played before (a play history, also with shuffle on), and Next then retraces the songs you stepped back from
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
-- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info))
+- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It sits above the queue or lyrics panel when both are open; small windows show one at a time
 - [x] **Edit song info**: fix a song's title, artist, album, year, genre, track, comment and cover, kept in the app or written into the file's tags (see [Editing song info](#editing-song-info))
 - [x] **Profile** with your listening history: minutes listened, most played songs and artists, recent plays. Optional and private (see [Listening history](#listening-history))
 - [x] **Lyrics** for the current song from [LRCLIB](https://lrclib.net), synced line by line when available (see below)
@@ -124,7 +124,7 @@ change. If you can't control playback, the panel is read-only.
 ### Lyrics
 
 The microphone button in the playbar (<kbd>Y</kbd>) opens a lyrics panel in the queue panel's spot (only one of the two
-is open at a time). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
+is open at a time; the song info card can stay open above either). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
 
 - **Synced lyrics** highlight the current line and keep it in view; click a line to jump there. Scrolling the lyrics
   yourself pauses the auto-scroll for a few seconds.
@@ -207,10 +207,11 @@ Shortcuts are ignored while typing in a text field.
 
 ### Casting
 
-The Cast button sits on the right of the playbar, next to the queue button.
+The devices button sits on the right of the playbar, next to the queue button. Pick *Cast to a speaker…* in its menu.
+Where there is no account to share playback with, the button opens the speaker picker directly.
 
 - **Google Cast** works in Chrome and Edge. Chrome only enables it on a **secure origin**: serve the app over HTTPS
-  (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP the button is disabled with a tooltip saying so.
+  (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP casting is disabled, and the menu says so.
 - The speaker fetches the audio itself, so the page must be opened via an address the speaker can reach
   (your server's LAN IP or hostname, not `localhost`).
 - While casting, play/pause, seek, volume, previous/next, queue, shuffle and loop all control the speaker. Disconnecting
@@ -256,7 +257,7 @@ Everyone signs in with their own account (turn this off with the *Require sign-i
 Playback belongs to your account. One device plays or casts, and everywhere else you are signed in shows the same
 song, position and queue, and works as a remote for it: play, pause, seek, skip, queue and volume.
 
-- The **devices button** in the playbar lists your devices. Pick one to move the music there, or *Play here*.
+- The **devices button** in the playbar lists your devices. Pick one to move the music there, or *Play here*. It also has *Cast to a speaker…*.
 - **Nothing playing?** A device you open has your last song, position and queue ready, paused.
 - **Play** on a remote starts the music where it was. If that device is gone, or has been paused for over 10 minutes,
   it starts on the device in your hand instead.

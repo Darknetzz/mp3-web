@@ -728,7 +728,7 @@ body.waveform-bg .playerBar {
   z-index: 1;
 }
 
-.castBtn:disabled {
+.devicesBtn:disabled {
   pointer-events: auto; /* keep the explanatory tooltip on hover */
   cursor: not-allowed;
 }
@@ -2096,7 +2096,7 @@ body.player-top .queuePanel {
   }
 }
 /* ─────────────────────────────── Lyrics panel ────────────────────────────── */
-/* Same spot and shell as the queue panel (.queuePanel); only one is open. */
+/* Same spot and shell as the queue panel (.queuePanel); only one of the two is open. */
 .lyricsHeadText {
   min-width: 0;
 }
@@ -2172,7 +2172,7 @@ body.player-top .queuePanel {
 }
 
 /* ───────────────────────────── Song info panel ───────────────────────────── */
-/* Same spot and shell as the queue panel (.queuePanel); slides in from the right.
+/* Same shell as the queue panel (.queuePanel); slides in from the right.
    Opened by clicking the song in the playbar (.playerSongInfo). */
 .playerSongInfo {
   cursor: pointer;
@@ -2198,6 +2198,32 @@ body.player-top .queuePanel {
 }
 .songInfoBody {
   padding: 1rem 1.25rem 1.5rem;
+}
+/* Stacked panels: song info above the queue or lyrics. Same condition as
+   panelsStack() in js.php; on smaller windows song info covers the other. */
+@media (min-width: 577px) and (min-height: 600px) {
+  body:is(.queue-open, .lyrics-open).songinfo-open {
+    --qp-half: calc((100vh - var(--player-h, 0px)) / 2);
+  }
+  body:is(.queue-open, .lyrics-open).songinfo-open .songInfoPanel {
+    bottom: calc(var(--player-h, 0px) + var(--qp-half));
+    border-bottom-width: 1px;
+  }
+  body:is(.queue-open, .lyrics-open).songinfo-open .queuePanel:not(.songInfoPanel) {
+    top: var(--qp-half);
+  }
+  body.player-top:is(.queue-open, .lyrics-open).songinfo-open .songInfoPanel {
+    bottom: var(--qp-half);
+  }
+  body.player-top:is(.queue-open, .lyrics-open).songinfo-open .queuePanel:not(.songInfoPanel) {
+    top: calc(var(--player-h, 0px) + var(--qp-half));
+  }
+  body:is(.queue-open, .lyrics-open).songinfo-open .coverThumb.siCover {
+    max-width: 120px;
+  }
+  body.lyrics-open.songinfo-open .lyricsBody {
+    padding-bottom: 20vh;
+  }
 }
 .siHero {
   display: flex;
