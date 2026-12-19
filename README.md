@@ -683,3 +683,11 @@ yourself) while the app runs, or fix the owner afterwards: `chown -R www-data:ww
 An admin can set a new password for anyone in Settings → Users. If no admin can sign in, set
 `AUTH_REQUIRED=false` (or `auth_required` → `false` in the config file), open the app (you act as the first
 admin), set a new password, and turn sign-in back on.
+
+## License
+
+Copyright (C) 2024 Kristian Røste
+
+[AGPL-3.0-or-later](LICENSE): use, change and share it freely, but if you distribute a modified version, or let others use one over a network, you must offer them its source under the same license.
+
+The example tracks in `music/` are not covered by this license.
