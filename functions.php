@@ -566,6 +566,42 @@
         apiResponse("success", "The file " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . " has been removed.");
     }
 
+    /* ──────────────────────────── FUNCTION: songRow ─────────────────────────── */
+    // One row of the song table: the cells' HTML keyed by column (index.php). Uploads
+    // send it to the page, which adds the song without a reload.
+    function songRow(string $key, string $path, int $id = 0): array {
+        $esc    = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+        $url    = urlencode($key);
+        $folder = dirname($key) === '.' ? '' : dirname($key);
+        $name   = pathinfo($key, PATHINFO_FILENAME);
+        if (getConfig("include_file_extension")) $name .= "." . pathinfo($key, PATHINFO_EXTENSION);
+        # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
+        $cover = 'cover.php?file='.rawurlencode($key).'&amp;size=sm&amp;v='.songCoverVersion($path);
+        $meta  = getSongMeta($path);  # ID3 tags + duration, cached in cache/meta/
+        $link  = function (string $class, string $icon) use ($url) {
+            return '<a href="javascript:void(0);" data-filename="'.$url.'" class="'.$class.'">'.icon($icon, margin: 0).'</a>';
+        };
+        return [
+            "id"       => (string) $id,
+            "cover"    => '<span class="coverThumb"><img class="coverImg" src="'.$cover.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.icon('play', margin: 0, filled: true).icon('pause', margin: 0, filled: true).'</span></span>',
+            "name"     => $esc($name),
+            "filename" => $url,
+            "folder"   => $esc($folder),
+            "title"    => $esc($meta['title']),
+            "artist"   => $esc($meta['artist']),
+            "album"    => $esc($meta['album']),
+            "year"     => $esc($meta['year']),
+            "duration" => (string) $meta['duration'],
+            "size"     => round(filesize($path) / 1024 / 1024).'MB',
+            "date"     => date("Y-m-d H:i:s", filemtime($path)),
+            "favorite" => "",
+            "queue"    => $link('link-primary queueBtn', 'circle-plus'),
+            "more"     => "",
+            "download" => $link('link-success downloadBtn', 'download'),
+            "delete"   => isAdmin() ? $link('link-danger deleteBtn', 'trash-2') : "",
+        ];
+    }
+
     /* ─────────────────────────── FUNCTION: listSongs ────────────────────────── */
     function listSongs(): void {
         $songs = [];
@@ -733,6 +769,11 @@
 
         if (file_exists($targetFile)) {
             $result = ["status" => "error", "response" => "Sorry, file <code>".htmlspecialchars($filename, ENT_QUOTES, 'UTF-8')."</code> already exists.", "data" => []];
+            // The very same file: tell which song it is, so it can still go on a playlist
+            if (filesize($targetFile) === filesize($file["tmp_name"])
+                && hash_file('xxh128', $targetFile) === hash_file('xxh128', $file["tmp_name"])) {
+                $result["data"] = ["same" => true, "song" => $filename, "row" => songRow($filename, $targetFile)];
+            }
             if ($returnResult) return $result;
             apiResponse("error", $result["response"]);
         }
@@ -745,9 +786,11 @@
 
         $result = [
             "status" => "success",
-            "response" => "The file ". basename($targetFile). " has been uploaded. <a href='' class='btn btn-primary'>Refresh</a>",
+            "response" => "The file ". basename($targetFile). " has been uploaded.",
             "data" => [
                 "file"      => basename($targetFile),
+                "song"      => $filename, // its key: uploads go to the top of the first folder
+                "row"       => songRow($filename, $targetFile),
                 "fileArray" => $file
             ]
         ];

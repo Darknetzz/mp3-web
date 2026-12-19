@@ -151,7 +151,7 @@ do {
             $message = "Upload completed with errors: {$successCount} succeeded, {$errorCount} failed.";
             $status = "error";
         } else {
-            $message = "All {$totalFiles} file(s) uploaded successfully. <a href='' class='btn btn-primary'>Refresh</a>";
+            $message = "All {$totalFiles} file(s) uploaded successfully.";
             $status = "success";
         }
         

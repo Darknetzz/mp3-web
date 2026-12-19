@@ -416,8 +416,8 @@ if (in_array($sortColumn, ['name', 'duration', 'size', 'date'], true)) {
 
 
 if (empty($musicFiles)) {
-    echo '<p>No music files found.</p>';
-    echo '<p>Add a music folder in Settings → Library, or upload some music files.</p>';
+    echo '<div id="noMusic"><p>No music files found.</p>';
+    echo '<p>Add a music folder in Settings → Library, or upload some music files.</p></div>';
 }
 if (!$navSidebar) {
   echo '<div id="playlistBar" class="playlistBar" aria-label="Playlists"></div>';
@@ -448,46 +448,10 @@ echo '
   ';
 $i = 1;
 foreach ($musicFiles as $file => $filePath) {
-    $urlFilename = urlencode($file);
-    $folder      = dirname($file) === '.' ? '' : dirname($file);
-
-    if (!getConfig("include_file_extension")) {
-      $audioName = pathinfo($file, PATHINFO_FILENAME);
-    } else {
-      $audioName = pathinfo($file, PATHINFO_FILENAME) . "." . pathinfo($file, PATHINFO_EXTENSION);
-    }
-    # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
-    $mtime    = filemtime($filePath);
-    $meta     = getSongMeta($filePath);  # ID3 tags + duration, cached in cache/meta/
-    $coverSrc = 'cover.php?file='.rawurlencode($file).'&amp;size=sm&amp;v='.songCoverVersion($filePath);
-    # TODO: Fix `data-value` attribute
-    echo '
-    <tr class="songrow hover-pointer" data-filename="'.htmlspecialchars($audioName, ENT_QUOTES, 'UTF-8').'">
-      <td class="text-muted">
-        '.($i).'
-      </td>
-      <td class="coverCell"><span class="coverThumb"><img class="coverImg" src="'.$coverSrc.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.icon('play', margin: 0, filled: true).icon('pause', margin: 0, filled: true).'</span></span></td>
-      <td>
-        '.htmlspecialchars($audioName).'
-      </td>
-      <td>
-        '.$urlFilename.'
-      </td>
-      <td>'.htmlspecialchars($folder).'</td>
-      <td>'.htmlspecialchars($meta['title']).'</td>
-      <td>'.htmlspecialchars($meta['artist']).'</td>
-      <td>'.htmlspecialchars($meta['album']).'</td>
-      <td>'.htmlspecialchars($meta['year']).'</td>
-      <td class="durationCol">'.$meta['duration'].'</td>
-      <td class="sizeCol">'.round(filesize($filePath) / 1024 / 1024).'MB</td>
-      <td class="dateCol">'.date("Y-m-d H:i:s", $mtime).'</td>
-      <td class="action"></td>
-      <td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-primary queueBtn">'.icon('circle-plus', margin: 0).'</a></td>
-      <td class="action"></td>
-      <td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-success downloadBtn">'.icon('download', margin: 0).'</a></td>
-      '.(isAdmin() ? '<td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-danger deleteBtn">'.icon('trash-2', margin: 0).'</a></td>' : '').'
-    </tr>';
-    $i++;
+    $row = songRow((string) $file, $filePath, $i++);
+    echo '<tr class="songrow hover-pointer">';
+    foreach ($columns as $key => $column) echo '<td>'.$row[$key].'</td>';
+    echo '</tr>';
 }
 echo '</tbody></table>';
 echo '<script>window.songColumns = '.json_encode($tableColumns).';</script>';

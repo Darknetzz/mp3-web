@@ -271,6 +271,11 @@ window.songTable = (function () {
       sorted = { rows: rows, key: key, ids: list.map(function (r) { return String(r.id); }) };
       return sorted.ids;
     },
+    // Add new library rows. A playlist on screen is left alone.
+    add: function (rows) {
+      if (inLibrary) api.rows.add(rows).draw(false);
+      else if (libraryRows) libraryRows = libraryRows.concat(rows);
+    },
     remove: function (id) { api.rows(byId(id)).remove().draw(false); },
     // Redraw a song after its row object changed.
     update: function (id) { api.rows(byId(id)).invalidate("data").draw(false); },

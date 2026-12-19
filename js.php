@@ -414,6 +414,7 @@
   var library     = null;   // rows in folder order
   var libraryById = {};     // String(id) -> row
   var libraryByName = {};   // file name -> String(id)
+  var nextSongId    = 1;    // for songs added later; ids are never reused
   function initLibrary() {
     if (library) return;
     library = songTable.allRows();
@@ -423,7 +424,26 @@
       row._song = name;
       libraryById[row.id] = row;
       libraryByName[name] = row.id;
+      nextSongId = Math.max(nextSongId, Number(row.id) + 1);
     });
+  }
+  // Add uploaded songs (songRow() in functions.php) to the library and the page.
+  function addToLibrary(rows) {
+    initLibrary();
+    rows = rows.filter(function(row) {
+      row._song = urldecode(row.filename).trim();
+      if (findIndexByFilename(row._song) !== null) return false;
+      row.id = String(nextSongId++);
+      libraryById[row.id] = row;
+      libraryByName[row._song] = row.id;
+      return true;
+    });
+    if (!rows.length) return;
+    library = library.concat(rows);
+    songTable.add(rows);
+    $("#noMusic").remove();
+    if (window.playlistsUI) playlistsUI.libraryChanged(rows.map(function(row) { return row._song; }));
+    queueChanged();
   }
 
   /* ──────────────────────── FUNCTION: findIndexByFilename ─────────────────── */
@@ -1254,7 +1274,21 @@
             showToast("Unexpected upload response: " + res, "danger");
             return;
           }
-          showToast(res.response, res.statuscode !== 0 ? "danger" : "success");
+          var results = (res.data && res.data.results) || [];
+          addToLibrary(results.map(function(r) { return r.data && r.data.row; }).filter(Boolean));
+          var batch = files[0].batch;
+          results.forEach(function(r) {
+            var song = r.data && r.data.song;
+            if (batch && song) batch.onSong(song);
+            else if (r.status !== "success") showToast(r.response, "danger");
+          });
+          if (!results.length || (!batch && res.statuscode === 0)) showToast(res.response, res.statuscode !== 0 ? "danger" : "success");
+        });
+        // Also after a refused or failed file
+        this.on("completemultiple", function(files) {
+          files.forEach(function(f) {
+            if (f.batch && --f.batch.left === 0) f.batch.onDone();
+          });
         });
         // Rejected in the browser (wrong type, too big) or the request failed.
         // A browser-side rejection has no xhr; the message is a plain string.
@@ -1266,6 +1300,20 @@
         });
       }
     });
+
+    // Upload files dropped elsewhere (on a playlist) through the same queue and
+    // checks. onSong(song) is called for each one now in the library, in order,
+    // and onDone() after the last file.
+    var uploadBox = $("#musicDropzone")[0];
+    if (uploadBox && !demoMode) {
+      window.uploadFiles = function(files, onSong, onDone) {
+        var batch = { left: files.length, onSong: onSong, onDone: onDone };
+        files.forEach(function(file) {
+          file.batch = batch;
+          uploadBox.dropzone.addFile(file);
+        });
+      };
+    }
 
     // What's new: load the changelog the first time the dialog opens.
     $("#changelogModal").on("show.bs.modal", function() {

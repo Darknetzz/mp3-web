@@ -1561,27 +1561,35 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 #playlistBar .plPill.plDropAfter::after {
   content: "";
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 2px;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 4px;
   background: var(--tblr-success);
   pointer-events: none;
 }
-#playlistBar .plPill.plDropBefore::before { left: -4px; }
-#playlistBar .plPill.plDropAfter::after { right: -4px; }
+#playlistBar .plPill.plDropBefore::before { left: -6px; }
+#playlistBar .plPill.plDropAfter::after { right: -6px; }
+/* The sidebar is a vertical list: a line across, between two entries */
 @media (min-width: 992px) {
-  body.nav-sidebar .sideNav .plPill.plDropBefore::before,
-  body.nav-sidebar .sideNav .plPill.plDropAfter::after {
-    left: 4px;
-    right: 4px;
+  body.nav-sidebar #playlistBar .plPill.plDropBefore::before,
+  body.nav-sidebar #playlistBar .plPill.plDropAfter::after {
+    left: 0;
+    right: 0;
     width: auto;
-    height: 2px;
-    top: auto;
-    bottom: auto;
+    height: 4px;
   }
-  body.nav-sidebar .sideNav .plPill.plDropBefore::before { top: -2px; }
-  body.nav-sidebar .sideNav .plPill.plDropAfter::after { bottom: -2px; }
+  body.nav-sidebar #playlistBar .plPill.plDropBefore::before { top: -3px; bottom: auto; }
+  body.nav-sidebar #playlistBar .plPill.plDropAfter::after { top: auto; bottom: -3px; }
+}
+
+/* Audio files held over the open playlist */
+.playlistHeader.plDropTarget,
+#playlistTable.plDropTarget {
+  outline: 2px solid var(--tblr-success);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
 /* Playlist images, pins and the pinned / other divider */

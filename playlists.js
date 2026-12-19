@@ -326,12 +326,40 @@ function moreFormatter(value, row) {
   }
 
   /* ───────────────────────────── Edit actions ────────────────────────────── */
-  function addSongs(id, songs) {
+  // Resolves to the server's answer, or undefined when it failed.
+  function addSongs(id, songs, quiet) {
     return request("POST", "addToPlaylist", { id: id, songs: songs }).then(function (res) {
-      if (res.status !== "success") return failed(res);
+      if (res.status !== "success") { failed(res); return; }
       storePlaylist(res.data);
-      showToast(res.response, "success");
+      if (!quiet) showToast(res.response, "success");
       if (view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
+      return res;
+    });
+  }
+
+  // Upload audio files and put them on playlist `id` (null: a new playlist), in
+  // the order they were dropped. Each one is added as soon as it is uploaded.
+  function uploadSongs(files, id) {
+    var songs = [], added = 0, failures = 0, adding = Promise.resolve();
+    var many = files.length === 1 ? "1 file" : files.length + " files";
+    showToast("Uploading " + many + "…", "info");
+    uploadFiles(files, function (song) {
+      songs.push(song);
+      if (id === null) return;
+      adding = adding.then(function () { return addSongs(id, [song], true); }).then(function (res) {
+        if (res) added += res.data.added; else failures++;
+      }, function () {
+        failures++;
+        showToast("Could not add " + esc(song) + " to the playlist.", "danger");
+      });
+    }, function () {
+      if (!songs.length) return; // each file had its own error message
+      if (id === null) return newPlaylist(songs, function (p) { showPlaylist(p.id); });
+      adding.then(function () {
+        if (failures === songs.length) return;
+        var name = "<code>" + esc((listById(id) || cache[id] || {}).name) + "</code>";
+        showToast(added ? "Added " + added + (added === 1 ? " song" : " songs") + " to " + name + "." : "Already in " + name + ".", "success");
+      });
     });
   }
 
@@ -1053,9 +1081,9 @@ function moreFormatter(value, row) {
   dialog.on("mousedown", function (e) { if (e.target === this) closeDialog(); });
 
   // Drop an image on the open playlist's header, or on the dialog with its details
-  dnd.imageDropTarget("#playlistHeader", function (file) { uploadImage(view.id, file); }, function () {
+  dnd.imageDropTarget("#playlistHeader", function (file) { pickImage(view.id, file); }, function () {
     return !window.demoMode && view.type === "playlist" && canEditList(cache[view.id]);
-  });
+  }, { onDrop: dropOnView, enabled: canDropOnView });
   dnd.imageDropTarget(dialog.find(".plDialog"), function (file) { dialogImage(file); }, function () { return !!dialogImage; });
 
   function confirmDialog(title, text, confirmLabel, onConfirm) {
@@ -1116,6 +1144,20 @@ function moreFormatter(value, row) {
     } else {
       addSongs(String($(el).data("view")), [song]);
     }
+  });
+
+  // Audio files from outside the page: on a pill, or on the open playlist (its
+  // header is set up with the image drop above). uploadFiles is only there for
+  // admins, with the upload box on.
+  function canDropOnView() {
+    return !!window.uploadFiles && view.type === "playlist" && !!cache[view.id] && canEditList(cache[view.id]);
+  }
+  function dropOnView(files) { uploadSongs(files, view.id); }
+  dnd.fileDropTarget("body", "#playlistTable", dropOnView, canDropOnView);
+  dnd.fileDropTarget("#playlistBar", '.plPill[data-view]:not([data-view="library"]), .plPill.plAdd', function (files, el) {
+    uploadSongs(files, $(el).hasClass("plAdd") ? null : String($(el).data("view")));
+  }, function (el) {
+    return !!window.uploadFiles && ($(el).hasClass("plAdd") || canEditList(listById(String($(el).data("view")))));
   });
 
   // Drag playlist pills to reorder them (Favorites stays first).
@@ -1189,6 +1231,16 @@ function moreFormatter(value, row) {
     },
     songOf: songOf,
     songChanged: updatePlayerHeart,
+    // Songs were added to the library (js.php). Playlists may have listed them as missing.
+    libraryChanged: function (songs) {
+      renderBar();
+      Object.keys(cache).forEach(function (id) {
+        if (!cache[id].missing.some(function (s) { return songs.indexOf(s) !== -1; })) return;
+        loadPlaylist(id).then(function (p) {
+          if (p && view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
+        });
+      });
+    },
     // Display name of a playlist, or null if it's unknown.
     nameOf: function (id) {
       var p = listById(id) || cache[id];

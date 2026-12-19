@@ -19,6 +19,8 @@ All notable changes to mp3-web are documented here. The format is based on
   played recently. It is off by default, only you can see it, and you can clear it at any time.
 - **Drop an image to set a cover:** drag an image file onto a playlist's header or its details dialog, or
   (admins) onto the song info card or the song editor.
+- **Drop audio files on a playlist** (admins): on one in the sidebar, on *New playlist* or on the open
+  playlist. They are uploaded and added to it in one go.
 - **Position images:** when you pick a playlist image or song cover, drag and zoom to choose which part
   shows. *Adjust* changes it later, from the original image.
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
@@ -45,6 +47,7 @@ All notable changes to mp3-web are documented here. The format is based on
   so it moves on by itself even when the phone is locked. The page catches up when it wakes.
 - **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on
   this device and on a Cast speaker. If a song keeps failing, the player moves on to the next one.
+- **Uploaded songs** show up right away. No refresh, so the music keeps playing.
 - **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
 - **Song info card:** while it is open, selecting another song in the list shows that song.
 - The selection follows playback when the selected row is the song that was playing.
@@ -57,6 +60,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Fixed
 
+- Dragging a playlist in the sidebar shows a clear line where it will land. It was almost invisible.
 - Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
 - Casting: the page follows the speaker to the next song after a playback error, instead of staying on
   the old one. An error in a song's last seconds no longer reloads it.
