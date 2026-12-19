@@ -24,13 +24,25 @@
   // ahead of time (upcomingSongs in js.php), so it moves on by itself even when
   // the page is asleep (a locked phone stops running it).
   var currentItemId    = null;  // the speaker's queue item that is playing
-  var knownTail        = [];    // [{itemId, file}] queued on the speaker after it
+  // [{itemId, file}] queued on the speaker after it, as far as we know. The
+  // speaker may report only the items next to the current one, so this is kept
+  // here and only checked against its reports (itemId is null until it names it).
+  var knownTail        = [];
+  var lastItems        = null;  // the speaker's last item report that was looked at
   var catchingUp       = false; // following the speaker's own advance: don't load
   var finishTimer      = null;  // waiting for the speaker to move on by itself
   var syncTimer        = null;
   var syncBusy         = false;
   var syncAgain        = false;
-  var blindFor         = null;  // item whose queue was assumed empty (see runSync)
+  var syncRetryAt      = 0;     // after a failed queue change: not before this time
+  // A load in flight: what we asked for, and the media the speaker had before it
+  var pendingLoad      = null;  // {token, name, files, sessionId, itemId}
+  // Catching up after the page was asleep (see refreshStatus)
+  var deadMedia        = null;  // the speaker no longer has it, whatever the SDK says
+  var refreshing       = false;
+  var misses           = 0;     // status requests in a row without an answer
+  var overdueSince     = 0;     // when the song should have ended, by our clock
+  var lastTick         = Date.now();
   var syncGen          = 0;     // bumped on disconnect: answers to older syncs are dropped
 
   function castLog(msg) {
@@ -49,6 +61,7 @@
       castLog("finish signal ignored (" + source + ") " + flags() + " remote=" + !!player.remote);
       return;
     }
+    if (finishTimer) return; // already waiting for the speaker
     if (knownTail.length) {
       // The speaker plays the next song itself; give it a moment to do so.
       var waitingOn = currentItemId;
@@ -75,8 +88,10 @@
     if (!media || media === watchedMedia) return;
     watchedMedia = media;
     media.addUpdateListener(function () {
+      if (media === deadMedia) deadMedia = null; // it spoke: not gone after all
       if (media !== watchedMedia || !player.remote) return;
       checkAdvance(media);
+      window.castQueue.sync();
       if (media.playerState !== chrome.cast.media.PlayerState.IDLE) return;
       if (media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
         if (!finishedHandled) trackFinished("idleReason FINISHED");
@@ -110,16 +125,30 @@
     return null;
   }
 
+  // Compare what we know of the speaker's queue with what it reports.
+  function learnTail(media) {
+    if (syncBusy || !media || !media.items || media.items === lastItems) return;
+    var seen = tailOf(media);
+    if (!seen) return;
+    lastItems = media.items;
+    var same = seen.length <= knownTail.length && seen.every(function (it, i) {
+      return !it.file || !knownTail[i].file || it.file === knownTail[i].file;
+    });
+    // Nothing after the current song, or other songs than we thought
+    if (!seen.length || !same) { knownTail = seen; return; }
+    seen.forEach(function (it, i) { knownTail[i].itemId = it.itemId; });
+  }
+
   // The songs the speaker went through to get to item `id`, that one included.
   // [] when it isn't one we expected.
   function passedSongs(id, file) {
     for (var i = 0; i < knownTail.length; i++) {
       if (knownTail[i].itemId === id) return knownTail.slice(0, i + 1);
     }
-    // The speaker may not have reported its queue yet: go by what we gave it
-    var names = window.upcomingSongs().map(getSongNameByIndex);
-    var at    = file ? names.indexOf(file) : -1;
-    return names.slice(0, at + 1).map(function (name) { return { itemId: null, file: name }; });
+    for (var j = 0; j < knownTail.length; j++) {
+      if (file && knownTail[j].itemId === null && knownTail[j].file === file) return knownTail.slice(0, j + 1);
+    }
+    return [];
   }
 
   // Called on every media update: notices the speaker moving on to a queued song.
@@ -132,12 +161,13 @@
     // the song instead.
     if (currentItemId !== null ? id !== currentItemId : (file && file !== songName)) {
       var passed = passedSongs(id, file);
+      knownTail = passed.length ? knownTail.slice(passed.length) : [];
+      if (!passed.length) lastItems = null; // not expected: go by its own report
       currentItemId = id;
       followSpeaker(passed, file, media);
     }
     currentItemId = id;
-    var tail = tailOf(media);
-    if (tail) knownTail = tail;
+    learnTail(media);
   }
 
   // The speaker moved on by itself: catch the page up (queue, history, UI).
@@ -158,6 +188,8 @@
     finishedHandled = false;
     errorHandled    = false;
     userStopped     = false;
+    overdueSince    = 0;
+    misses          = 0;
     lastRemoteTime  = 0;
     lastDuration    = (media.media && media.media.duration) || 0;
     if (media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
@@ -178,69 +210,128 @@
     if (window.queuePanel) queuePanel.refresh();
   }
 
+  // A song as an item in the speaker's queue. A cover that isn't known yet isn't
+  // waited for: the song gets the app logo instead.
+  function queueItem(name, art) {
+    if (!art) art = (coverKnown(name) && coverCache[name]) || fallbackArtwork;
+    var item = new chrome.cast.media.QueueItem(mediaInfo(songUrl(name), name, art));
+    item.autoplay    = true;
+    item.preloadTime = 20;
+    return item;
+  }
+
+  // The SDK refuses messages over 32768 characters: as many items as fit.
+  var MESSAGE_MAX = 28000;
+  function fitItems(items) {
+    var size = 0;
+    for (var i = 0; i < items.length; i++) {
+      size += JSON.stringify(items[i]).length + 1;
+      if (size > MESSAGE_MAX && i > 0) return items.slice(0, i);
+    }
+    return items;
+  }
+
+  function wantedFiles() {
+    return window.upcomingSongs().map(getSongNameByIndex).filter(Boolean);
+  }
+
+  // Look up the covers of these songs, but only wait briefly for them.
+  function warmCovers(names, cb) {
+    var left = 1, timer = null;
+    function done() {
+      if (left < 0 || --left > 0) return;
+      left = -1;
+      clearTimeout(timer);
+      cb();
+    }
+    names.forEach(function (n) {
+      if (!coverKnown(n)) { left++; resolveCover(n, done); }
+    });
+    timer = setTimeout(function () { left = 1; done(); }, 400);
+    done();
+  }
+
   // Make the speaker's queue after the current song match upcomingSongs().
   function runSync() {
     syncTimer = null;
     if (!player.remote || loadingMedia || catchingUp || userStopped) return;
     if (syncBusy) { syncAgain = true; return; }
-    var media = currentMedia();
-    if (!media) return;
-    var tail = tailOf(media);
-    if (tail === null) {
-      // No queue reported yet (a plain load): it holds just this song. Only
-      // assume so once per song, so songs are never queued twice.
-      if (media.currentItemId === undefined || media.currentItemId === null || blindFor === media.currentItemId) return;
-      blindFor = media.currentItemId;
-      tail = [];
+    if (Date.now() < syncRetryAt) {
+      syncTimer = setTimeout(runSync, syncRetryAt - Date.now());
+      return;
     }
-    var wanted = window.upcomingSongs().map(getSongNameByIndex).filter(Boolean);
-    var have   = tail.map(function (t) { return t.file; });
-    if (wanted.join("\n") === have.join("\n")) return;
+    var media = currentMedia();
+    if (!media || media.currentItemId === undefined || media.currentItemId === null) return;
+    learnTail(media);
+    var wanted = wantedFiles();
+    var have   = knownTail.slice();
+    var keep   = 0;
+    while (keep < have.length && keep < wanted.length && have[keep].file === wanted[keep]) keep++;
+    // All there. Anything after it is left over from an earlier order, and is
+    // dealt with when its turn comes.
+    if (keep === wanted.length && (wanted.length || !have.length)) return;
+
     // Keep what already matches (the speaker may be preloading the next song)
-    // and only replace what differs after it; usually that is one song to add.
-    var keep = 0;
-    while (keep < have.length && keep < wanted.length && have[keep] === wanted[keep]) keep++;
-    var add = wanted.slice(keep);
+    // and only change what differs after it; usually that is one song to add.
+    var stale  = have.slice(keep);
+    var named  = stale.filter(function (t) { return t.itemId !== null; });
+    var remove = [], before = null, at = keep;
+    if (named.length === stale.length || (!wanted.length && named.length)) {
+      remove = named;
+    } else {
+      // The speaker hasn't named all of them, so they can't be removed: put the
+      // new order in front of the last one it did name.
+      while (at >= 0 && have[at].itemId === null) at--;
+      if (at < 0) { refreshStatus("to learn the speaker's queue"); syncRetryAt = Date.now() + 5000; return; }
+      before = have[at].itemId;
+    }
+    var add = wanted.slice(at);
 
     syncBusy = true;
-    var token = loadToken;
-    var gen   = syncGen;
-    function done() {
-      if (gen !== syncGen) return; // casting stopped meanwhile
-      syncBusy = false;
-      if (syncAgain) { syncAgain = false; runSync(); }
+    var token = loadToken, gen = syncGen, over = false;
+    var timeout = setTimeout(function () { finish("no answer"); }, 15000);
+    function finish(error) {
+      if (over) return;
+      over = true;
+      clearTimeout(timeout);
+      if (gen !== syncGen) return; // casting stopped or another song was loaded meanwhile
+      syncBusy  = false;
+      lastItems = null;
+      if (error) {
+        castLog("changing the speaker's queue failed (" + error + ")");
+        syncRetryAt = Date.now() + 30000;
+        knownTail   = tailOf(media) || [];
+      }
+      learnTail(currentMedia());
+      // It took the songs but shows none: don't keep sending them
+      if (!error && add.length && !knownTail.length) syncRetryAt = Date.now() + 30000;
+      syncAgain = false;
+      window.castQueue.sync(); // returns at once when nothing is left to do
     }
-    function fail(what) {
-      return function (err) {
-        castLog(what + " failed (" + (err && err.code ? err.code : err) + ")");
-        done();
-      };
-    }
+    function fail(err) { finish((err && err.code) || String(err)); }
     function insert() {
-      if (!add.length) return done();
-      var arts = new Array(add.length), left = add.length;
-      add.forEach(function (name, i) {
-        resolveCover(name, function (art) {
-          arts[i] = art || fallbackArtwork;
-          if (--left) return;
-          var now = currentMedia();
-          if (token !== loadToken || now !== media) return done(); // a new song was loaded meanwhile
-          var items = add.map(function (n, j) {
-            var item = new chrome.cast.media.QueueItem(mediaInfo(songUrl(n), n, arts[j]));
-            item.autoplay    = true;
-            item.preloadTime = 20;
-            return item;
-          });
-          media.queueInsertItems(new chrome.cast.media.QueueInsertItemsRequest(items), function () {
-            castLog("queued " + items.length + " song(s) on the speaker");
-            done();
-          }, fail("queueing songs"));
-        });
+      if (over || gen !== syncGen) return;
+      if (remove.length) knownTail = knownTail.filter(function (t) { return remove.indexOf(t) === -1; });
+      if (!add.length) return finish();
+      warmCovers(add, function () {
+        if (over || gen !== syncGen) return;
+        // The speaker moved on meanwhile: work it out again
+        if (token !== loadToken || currentMedia() !== media || media.currentItemId !== startItem) return finish();
+        var items   = fitItems(add.map(function (n) { return queueItem(n); }));
+        var request = new chrome.cast.media.QueueInsertItemsRequest(items);
+        if (before !== null) request.insertBefore = before;
+        var added = add.slice(0, items.length).map(function (n) { return { itemId: null, file: n }; });
+        knownTail = knownTail.slice(0, at).concat(added, knownTail.slice(at));
+        media.queueInsertItems(request, function () {
+          castLog("queued " + items.length + " song(s) on the speaker");
+          finish();
+        }, fail);
       });
     }
-    var ids = tail.slice(keep).map(function (t) { return t.itemId; });
-    if (!ids.length) return insert();
-    media.queueRemoveItems(new chrome.cast.media.QueueRemoveItemsRequest(ids), insert, fail("clearing the speaker's queue"));
+    var startItem = media.currentItemId;
+    if (!remove.length) return insert();
+    media.queueRemoveItems(new chrome.cast.media.QueueRemoveItemsRequest(
+      remove.map(function (t) { return t.itemId; })), insert, fail);
   }
 
   window.castQueue = {
@@ -310,6 +401,12 @@
       finishTimer   = null;
       currentItemId = null;   // a load replaces the speaker's queue
       knownTail     = [];
+      lastItems     = null;
+      overdueSince  = 0;
+      misses        = 0;
+      syncGen++;              // a queue change still in flight no longer counts
+      syncBusy      = false;
+      syncRetryAt   = 0;
       if (!warnedLocalhost && /^(localhost|127\.|\[?::1\]?$)/.test(window.location.hostname)) {
         warnedLocalhost = true;
         showToast("The speaker can't reach <code>localhost</code>. Open this page via your LAN address to cast.", "warning");
@@ -331,44 +428,70 @@
     loadWithArt: function (url, name, startTime, autoplay, art, token, attempt) {
       var session = currentSession();
       if (!session) { loadingMedia = false; return; }
-      var info    = mediaInfo(url, name, art);
-      var request         = new chrome.cast.media.LoadRequest(info);
-      request.currentTime = startTime || 0;
-      request.autoplay    = autoplay !== false;
+      var start   = startTime || 0;
+      var files   = attempt ? [] : wantedFiles();
+      if (files.length && !files.every(coverKnown) && !remote.warmed) {
+        remote.warmed = true; // once per load
+        warmCovers(files, function () {
+          if (token === loadToken && player.remote) remote.loadWithArt(url, name, startTime, autoplay, art, token, attempt);
+        });
+        return;
+      }
+      remote.warmed = false;
+
+      // The songs that follow go along in the same message: a phone that is
+      // locked right after this may not get to send another one.
+      var first         = queueItem(name, art);
+      first.startTime   = start;
+      first.autoplay    = autoplay !== false;
+      var items         = fitItems([first].concat(files.map(function (n) { return queueItem(n); })));
+      var old           = currentMedia();
+      pendingLoad = {
+        token: token, name: name, files: files.slice(0, items.length - 1),
+        sessionId: old ? old.mediaSessionId : null, itemId: old ? old.currentItemId : null,
+      };
 
       finishedHandled = false;
-      lastRemoteTime  = startTime || 0;
-      session.loadMedia(request).then(
-        function () {
-          if (token !== loadToken) return; // a newer song is loading
-          loadingMedia = false;
-          var media = currentMedia();
-          // It may already have moved on to another song (checkAdvance follows it)
-          var same  = media && (fileOf(media) || name) === name;
-          currentItemId = same && media.currentItemId !== undefined ? media.currentItemId : null;
-          knownTail     = [];
-          watchMedia(media);
-          checkAdvance(media);
-          window.castQueue.sync();
-        },
-        function (err) {
-          if (token !== loadToken || !player.remote) return; // superseded or disconnected
-          // A session that has only just started sometimes refuses the first
-          // load; one retry fixes it.
-          if (!attempt) {
-            castLog("load failed (" + (err && err.code ? err.code : err) + "), retrying");
-            setTimeout(function () {
-              if (token !== loadToken || !player.remote) return;
-              remote.loadWithArt(url, name, startTime, autoplay, art, token, 1);
-            }, 1000);
-            return;
-          }
-          loadingMedia = false;
-          watchedMedia = null; // the old media's error must not be handled again
-          console.error("Cast: load failed", err);
-          showToast("Could not cast this song: " + (err && err.code ? err.code : err), "danger");
+      lastRemoteTime  = start;
+      var answered = false;
+      var timeout  = setTimeout(function () { failed("no answer"); }, 20000);
+      function loaded() {
+        if (answered) return;
+        answered = true;
+        clearTimeout(timeout);
+        if (token !== loadToken || !loadingMedia) return; // a newer song, or settleLoad saw it first
+        settle(currentMedia());
+      }
+      function failed(err) {
+        if (answered) return;
+        answered = true;
+        clearTimeout(timeout);
+        if (token !== loadToken || !player.remote || !loadingMedia) return; // superseded, disconnected or playing
+        // A session that has only just started sometimes refuses the first
+        // load; one retry fixes it. Without the queue, in case that was it.
+        if (!attempt) {
+          castLog("load failed (" + (err && err.code ? err.code : err) + "), retrying");
+          setTimeout(function () {
+            if (token !== loadToken || !player.remote || !loadingMedia) return;
+            remote.loadWithArt(url, name, startTime, autoplay, art, token, 1);
+          }, 1000);
+          return;
         }
-      );
+        loadingMedia = false;
+        pendingLoad  = null;
+        watchedMedia = null; // the old media's error must not be handled again
+        console.error("Cast: load failed", err);
+        showToast("Could not cast this song: " + (err && err.code ? err.code : err), "danger");
+      }
+
+      if (items.length > 1) {
+        session.getSessionObj().queueLoad(new chrome.cast.media.QueueLoadRequest(items), loaded, failed);
+      } else {
+        var request         = new chrome.cast.media.LoadRequest(first.media);
+        request.currentTime = start;
+        request.autoplay    = first.autoplay;
+        session.loadMedia(request).then(loaded, failed);
+      }
     },
     play: function () {
       // Nothing on the speaker (a failed or interrupted load, or it went idle):
@@ -421,18 +544,118 @@
     var session = of || currentSession();
     var all     = (session && session.getSessionObj().media) || [];
     for (var i = all.length - 1; i >= 0; i--) {
-      if (all[i].playerState !== chrome.cast.media.PlayerState.IDLE) return all[i];
+      if (all[i] !== deadMedia && all[i].playerState !== chrome.cast.media.PlayerState.IDLE) return all[i];
     }
     return null;
+  }
+
+  // The load went through: from here on the speaker's reports count.
+  function settle(media) {
+    var load      = pendingLoad;
+    pendingLoad   = null;
+    loadingMedia  = false;
+    // It may already have moved on to another song (checkAdvance follows it)
+    var same      = media && (fileOf(media) || load.name) === load.name;
+    currentItemId = same && media.currentItemId !== undefined ? media.currentItemId : null;
+    lastItems     = null;
+    knownTail     = load.files.map(function (f) { return { itemId: null, file: f }; });
+    if (load.files.length) castLog("sent " + load.files.length + " more song(s) along");
+    watchMedia(media);
+    checkAdvance(media);
+    window.castQueue.sync();
+  }
+
+  // The reply to a load can get lost (seen with a phone), and then nothing that
+  // follows would count. The speaker playing what we asked for is as good.
+  function settleLoad(media) {
+    if (!pendingLoad || pendingLoad.token !== loadToken || fileOf(media) !== pendingLoad.name) return;
+    if (media.currentItemId === undefined || media.currentItemId === null) return;
+    if (media.mediaSessionId === pendingLoad.sessionId && media.currentItemId === pendingLoad.itemId) return;
+    settle(media);
   }
 
   // Catch up with whatever the speaker plays now, also in a new media session.
   function followCurrent() {
     var media = currentMedia();
     if (!media) return;
+    if (loadingMedia) { settleLoad(media); return; }
     checkAdvance(media);
     watchMedia(media);
+    window.castQueue.sync();
   }
+
+  /* ─────────────────────────── Catching up after sleep ────────────────────── */
+  // A locked phone suspends the connection to the speaker. What the speaker
+  // reports meanwhile is lost, and nobody asks for it again afterwards: the page
+  // would show the old song as playing forever. So ask.
+  var LONG_GONE = 10 * 60 * 1000;
+
+  // By our clock, the song should be over.
+  function overdue() {
+    return !!window.playing && !loadingMedia && !userStopped && !finishedHandled && lastDuration > 0 &&
+      remote.getTime() >= lastDuration - 0.5;
+  }
+
+  function refreshStatus(why) {
+    if (refreshing || !player.remote || loadingMedia || userStopped) return;
+    var media = currentMedia();
+    if (!media) return;
+    var token = loadToken, lastSeen = lastTick, over = false;
+    refreshing = true;
+    castLog("asking the speaker for its status (" + why + ")");
+    function finish(answered, nothing) {
+      if (over) return;
+      over = true;
+      refreshing = false;
+      clearTimeout(timeout);
+      if (!player.remote || token !== loadToken || loadingMedia) return;
+      if (answered && !nothing) {
+        misses = 0;
+        followCurrent();
+        return; // an ended song was handled by the update listener
+      }
+      if (!answered) {
+        // No connection: likely while the phone is locked, so silence only counts
+        // with the page on screen. Give up later when the speaker has songs
+        // queued: it is probably playing them, and a load would cut them off.
+        if (document.hidden) { misses = 0; return; }
+        if (!overdue() || ++misses < (knownTail.length ? 6 : 2)) return;
+      }
+      // The speaker has nothing (left) to play
+      var ended = overdue();
+      misses    = 0;
+      deadMedia = media;
+      knownTail = [];
+      if (!ended) { setPlayingUI(false); return; }
+      if (Date.now() - Math.min(overdueSince || Infinity, lastSeen) > LONG_GONE) {
+        // It fell silent long ago: don't start playing out of the blue
+        castLog("the speaker finished a while ago");
+        finishedHandled = true;
+        setPlayingUI(false);
+        return;
+      }
+      trackFinished("the speaker has nothing left");
+    }
+    var timeout = setTimeout(function () { finish(false); }, 4000);
+    media.getStatus(null, function () { finish(true); }, function (err) {
+      // The SDK calls an empty status a session error
+      finish(!!err && err.code === chrome.cast.ErrorCode.SESSION_ERROR, true);
+    });
+  }
+
+  function onWake() {
+    refreshStatus("the page woke up");
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) onWake(); });
+  window.addEventListener("pageshow", onWake);
+  window.addEventListener("online", onWake);
+  setInterval(function () {
+    var now = Date.now();
+    if (!player.remote || !overdue()) overdueSince = 0;
+    else if (!overdueSince) overdueSince = now - lastTick > 30000 ? lastTick : now; // asleep meanwhile
+    else if (now - overdueSince > 3000 && !finishTimer) refreshStatus("the song should have ended");
+    lastTick = now;
+  }, 5000);
 
   // True while a load is in flight or the speaker has no usable media.
   function nothingLoaded() {
@@ -494,6 +717,7 @@
       watchMedia(media);
       currentItemId  = media.currentItemId !== undefined ? media.currentItemId : null;
       knownTail      = tailOf(media) || [];
+      lastItems      = media.items;
       lastRemoteTime = media.getEstimatedTime ? media.getEstimatedTime() : (media.currentTime || 0);
       lastDuration   = media.media.duration || 0;
       var title = (media.media.customData && media.media.customData.file) ||
@@ -534,7 +758,12 @@
     syncGen++;                // a sync still in flight no longer counts
     syncBusy      = false;
     syncAgain     = false;
-    blindFor      = null;
+    syncRetryAt   = 0;
+    lastItems     = null;
+    pendingLoad   = null;
+    deadMedia     = null;
+    misses        = 0;
+    overdueSince  = 0;
     currentItemId = null;
     knownTail     = [];
     watchedMedia  = null;

@@ -27,7 +27,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 - **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
   A file dropped next to the box no longer makes the browser leave the page.
-- **Casting:** upcoming songs (the queue plus a few after it) are added to the speaker's own queue,
+- **Casting:** the next 20 songs (the queue and what follows it) are added to the speaker's own queue,
   so it moves on by itself even when the phone is locked. The page catches up when it wakes.
 - **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on
   this device and on a Cast speaker. If a song keeps failing, the player moves on to the next one.
@@ -45,6 +45,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
 - Casting: the page follows the speaker to the next song after a playback error, instead of staying on
   the old one. An error in a song's last seconds no longer reloads it.
+- Casting from a locked phone: the next songs are sent together with the first one, so the speaker no
+  longer stops after the current song. When the phone wakes, the page asks the speaker what it plays.
 - Phones: long-press on a song opens its menu again.
 - Phones: the page header stays within the screen instead of zooming the whole page out.
 - Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.

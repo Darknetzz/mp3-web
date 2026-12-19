@@ -713,9 +713,9 @@
     }
     updateTitle(songName);
     updateMediaMetadata(songName);
+    window.currentIndex = index; // before loading: a speaker also gets what follows it
     player.load(songName, { autoplay: opts.autoplay !== false, startTime: opts.startTime || 0 });
     var activeRow = $("tr.songrow[data-uniqueid='" + index + "']");
-    window.currentIndex = index;
     activeRow.addClass(activeClass).children().addClass(activeClass);
     // A selection on the song that was playing follows playback to the new
     // song; a selection the user made elsewhere is left alone.
@@ -880,13 +880,13 @@
   // Shuffle picks made ahead of time, in order, after the song `after`. nextSong
   // follows them, so the page and the speaker agree on what comes next.
   var shufflePlan = { after: null, picks: [] };
-  var CONTINUE_AHEAD = 3; // songs after the queue to hand to a speaker
+  var UPCOMING_MAX = 20; // songs to hand to a speaker
   function upcomingSongs(max) {
-    max = max || 20;
+    max = max || UPCOMING_MAX;
     if (!songName || window.currentIndex === undefined || window.currentIndex === null) return [];
     if (window.sessionSync && sessionSync.active()) return [];
     var cur = String(currentIndex);
-    if (loop) return [cur];
+    if (loop) return new Array(max).fill(cur);
     if (!autoplayNext) return [];
     var ids = [];
     for (var i = 0; i < queue.length && ids.length < max; i++) {
@@ -896,14 +896,14 @@
     }
     // Playing a queued song clears the forward path, so it only counts right away.
     if (!ids.length) {
-      for (var f = forwardHistory.length - 1; f >= 0; f--) {
+      for (var f = forwardHistory.length - 1; f >= 0 && ids.length < max; f--) {
         var id = forwardHistory[f];
-        if (id !== cur && getSongByIndex(id)) { ids.push(id); return ids; }
+        if (id !== (ids.length ? ids[ids.length - 1] : cur) && getSongByIndex(id)) ids.push(id);
       }
     }
     var order = contextOrder();
     if (!order.length) return ids;
-    var want = Math.min(max - ids.length, CONTINUE_AHEAD);
+    var want = max - ids.length;
     var last = ids.length ? ids[ids.length - 1] : cur;
     if (shuffle) {
       if (shufflePlan.after !== last) shufflePlan = { after: last, picks: [] };

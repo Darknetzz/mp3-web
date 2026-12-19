@@ -200,6 +200,10 @@ The Cast button sits on the right of the playbar, next to the queue button.
   (your server's LAN IP or hostname, not `localhost`).
 - While casting, play/pause, seek, volume, previous/next, queue, shuffle and loop all control the speaker. Disconnecting
   continues locally (paused) from where the speaker left off.
+- The speaker gets the next 20 songs ahead of time, so it plays on while the phone is locked. The list is topped up
+  whenever the page is awake. (Not in a listening session.)
+- A phone's volume buttons change the phone's own volume, not the speaker's: browsers don't let a page handle them.
+  Use the volume slider in the playbar.
 - In Safari the button opens the AirPlay picker instead.
 
 ### Accounts and sign-in
