@@ -42,7 +42,7 @@ $config = [
     "allowed_types" => [
         "name"        => "Allowed Types",
         "description" => "Allowed file types for the music player",
-        "value"       => ["mp3", "ogg", "wav"],
+        "value"       => ["mp3", "ogg", "opus", "wav"],
         "type"        => "array",
     ],
     "music_folders" => [

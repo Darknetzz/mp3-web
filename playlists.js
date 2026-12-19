@@ -10,7 +10,8 @@
 /* Column formatters (referenced by name from index.php, must be global) */
 function favoriteFormatter(value, row) {
   var id = String(row.id).trim();
-  var song = window.playlistsUI ? playlistsUI.songOf(id) : null;
+  // Not playlistsUI.songOf(): the table renders before the library is read from it.
+  var song = row._song || urldecode(row.filename).trim();
   var on = !!(song && window.playlistsUI && playlistsUI.isFavorite(song));
   return '<button type="button" class="favBtn' + (on ? ' on' : '') + '" data-song-id="' + id + '" aria-pressed="' + on + '" ' +
          'title="' + (on ? 'Remove from Favorites' : 'Add to Favorites') + '" aria-label="' + (on ? 'Remove from Favorites' : 'Add to Favorites') + '">' +
@@ -20,13 +21,8 @@ function favoriteFormatter(value, row) {
 // value is the server-rendered cell, already HTML-escaped.
 function nameFormatter(value, row) {
   var html = String(value == null ? "" : value).trim();
-  if (isCardView()) return songCardText(html, row);
+  if (songTable.isGrid()) return songCardText(html, row);
   return '<span class="songName" title="' + html.replace(/"/g, "&quot;") + '">' + html + '</span>';
-}
-// Grid view (bootstrap-table's card view, styled as cards in style.css)
-function isCardView() {
-  var t = $("#playlistTable").data("bootstrap.table");
-  return !!(t && t.options.cardView);
 }
 // Card text: ID3 title + artist when tagged, else the file name. Values are
 // server-rendered cells, already HTML-escaped.
@@ -44,7 +40,7 @@ function songCardText(name, row) {
 // Grid cards are ~180px wide, so they load the 512px cover instead of the 96px one.
 function coverFormatter(value) {
   var html = String(value == null ? "" : value);
-  return isCardView() ? html.replace(/([?&](?:amp;)?size=)sm\b/, "$1lg") : html;
+  return songTable.isGrid() ? html.replace(/([?&](?:amp;)?size=)sm\b/, "$1lg") : html;
 }
 function moreFormatter(value, row) {
   return '<button type="button" class="moreBtn" data-song-id="' + String(row.id).trim() + '" title="More" aria-label="More actions" aria-haspopup="menu">' +
@@ -159,11 +155,7 @@ function moreFormatter(value, row) {
   function showLibrary() {
     view = { type: "library", id: null };
     rememberView();
-    playlistTable.bootstrapTable("load", library);
-    var sortName = playlistTable.attr("data-sort-name");
-    if (sortName) {
-      playlistTable.bootstrapTable("sortBy", { field: sortName, sortOrder: playlistTable.attr("data-sort-order") || "asc" });
-    }
+    songTable.loadLibrary(library);
     renderBar();
     renderHeader();
   }
@@ -174,8 +166,7 @@ function moreFormatter(value, row) {
       view = { type: "playlist", id: id };
       rememberView();
       var rows = idsFor(p.songs).map(function (sid) { return getSongByIndex(sid); });
-      playlistTable.bootstrapTable("load", rows);
-      playlistTable.bootstrapTable("sortReset");
+      songTable.load(rows);
       renderBar();
       renderHeader();
     };
@@ -195,8 +186,7 @@ function moreFormatter(value, row) {
     if (view.type === "playlist" && cache[view.id]) {
       var scrollY = window.scrollY;
       var rows = idsFor(cache[view.id].songs).map(function (sid) { return getSongByIndex(sid); });
-      playlistTable.bootstrapTable("load", rows);
-      playlistTable.bootstrapTable("sortReset");
+      songTable.load(rows);
       window.scrollTo(0, scrollY);
     }
     renderBar();
@@ -286,7 +276,7 @@ function moreFormatter(value, row) {
   document.getElementById("playlistHeader").addEventListener("error", hideBrokenCover, true);
 
   /* ─────────────────────────────── Hearts ────────────────────────────────── */
-  function refreshHearts() {
+  function updateHearts() {
     $("#playlistTable .favBtn").each(function () {
       var song = songOf($(this).data("song-id"));
       var on = !!song && favorites.has(song);
@@ -294,6 +284,9 @@ function moreFormatter(value, row) {
         .attr("title", on ? "Remove from Favorites" : "Add to Favorites")
         .find("svg").toggleClass("filled", on);
     });
+  }
+  function refreshHearts() {
+    updateHearts();
     updatePlayerHeart();
     if (window.songInfoPanel) songInfoPanel.refresh();
   }
@@ -735,7 +728,7 @@ function moreFormatter(value, row) {
     if (canEdit && view.type === "playlist" && cache[view.id] && canEditList(cache[view.id])) {
       var p = cache[view.id];
       var pos = p.songs.indexOf(song);
-      var sorted = !!playlistTable.bootstrapTable("getOptions").sortName;
+      var sorted = songTable.isSorted();
       items.push("-", { header: "This playlist" });
       items.push({ label: "Move up", icon: "arrow-up", disabled: pos <= 0 || sorted, run: function () { move(p.id, song, -1); } });
       items.push({ label: "Move down", icon: "arrow-down", disabled: pos === -1 || pos >= p.songs.length - 1 || sorted, run: function () { move(p.id, song, 1); } });
@@ -1048,8 +1041,7 @@ function moreFormatter(value, row) {
   }
   function reorderEnabled() {
     if (view.type !== "playlist" || !cache[view.id] || !canEditList(cache[view.id])) return false;
-    var opts = playlistTable.bootstrapTable("getOptions");
-    return !opts.sortName && !opts.searchText;
+    return !songTable.isSorted() && !songTable.searchText();
   }
 
   function setupRows() {
@@ -1059,6 +1051,7 @@ function moreFormatter(value, row) {
     if (window.currentIndex !== undefined) {
       rows.filter("[data-uniqueid='" + window.currentIndex + "']").addClass(activeClass).children().addClass(activeClass);
     }
+    updateHearts(); // rows hidden by a search may have missed a change
   }
 
   // Rows: drag onto a playlist pill (any view) or between rows (reorder).
@@ -1076,7 +1069,7 @@ function moreFormatter(value, row) {
       reorder(p.id, songs);
     }
   });
-  $("#playlistTable").on("post-body.bs.table", setupRows);
+  $("#playlistTable").on("songs:draw", setupRows);
 
   // Playlist pills (and "New playlist") accept songs dragged from the table
   // or the queue panel.
@@ -1148,7 +1141,7 @@ function moreFormatter(value, row) {
     // Show the whole library filtered by a search (the song info card's similar artists).
     searchLibrary: function (q) {
       if (view.type !== "library") showLibrary();
-      playlistTable.bootstrapTable("resetSearch", q);
+      songTable.search(q);
     },
     songOf: songOf,
     songChanged: updatePlayerHeart,

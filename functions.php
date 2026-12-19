@@ -121,8 +121,12 @@
         }
         
         try {
-            $mp3info  = new wapmorgan\Mp3Info\Mp3Info($file);
-            $duration = $mp3info->duration;
+            if (strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'mp3') {
+                $mp3info  = new wapmorgan\Mp3Info\Mp3Info($file);
+                $duration = $mp3info->duration;
+            } else {
+                $duration = (float) (songTagInfo($file)['playtime_seconds'] ?? 0);
+            }
             $minutes  = (int)floor($duration / 60);
             $secondsFloat = round(fmod($duration, 60));
             $seconds  = (int)$secondsFloat;
@@ -152,6 +156,29 @@
         return trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v) ?? '');
     }
 
+    /* ────────────────────────── FUNCTION: songTagInfo ───────────────────────── */
+    // getID3's reading of a file that isn't an MP3 (Ogg, Opus, FLAC, M4A, WAV...),
+    // with the tags of every format merged under 'comments'. [] when unreadable.
+    function songTagInfo(string $file): array {
+        if (!class_exists('getID3')) return [];
+        try {
+            $getID3 = new getID3();
+            $getID3->setOption(['encoding' => 'UTF-8']);
+            $info = $getID3->analyze($file);
+            getid3_lib::CopyTagsToComments($info);
+            return $info;
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    // Cache name for a song's metadata. "tags2:" marks non-MP3 entries read with
+    // songTagInfo(), so older entries without tags or duration are ignored.
+    function songMetaCacheKey(string $file, string $prefix = ''): string {
+        $isMp3 = strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'mp3';
+        return sha1(($isMp3 ? '' : 'tags2:') . $prefix . (realpath($file) ?: $file));
+    }
+
     /* ────────────────────────── FUNCTION: getSongMeta ───────────────────────── */
     // ID3 title/artist/album/year plus duration, read in one pass. Results are
     // cached in cache/meta/ (git-ignored) until the file changes. Missing tags are ''.
@@ -163,7 +190,7 @@
         }
         $mtime    = filemtime($file);
         $cacheDir = __DIR__ . '/cache/meta';
-        $cached   = $cacheDir . '/' . sha1(realpath($file) ?: $file) . '.json';
+        $cached   = $cacheDir . '/' . songMetaCacheKey($file) . '.json';
         if (is_file($cached) && filemtime($cached) >= $mtime) {
             $data = json_decode((string) @file_get_contents($cached), true);
             if (is_array($data)) {
@@ -187,7 +214,14 @@
                 $meta['duration'] = getDuration($file);
             }
         } else {
-            $meta['duration'] = getDuration($file);
+            $info = songTagInfo($file);
+            $tags = (array) ($info['comments'] ?? []);
+            $meta['title']  = $clean($tags['title'][0] ?? '');
+            $meta['artist'] = $clean($tags['artist'][0] ?? '');
+            $meta['album']  = $clean($tags['album'][0] ?? '');
+            $meta['year']   = $clean($tags['year'][0] ?? $tags['date'][0] ?? $tags['creation_date'][0] ?? '');
+            $d = (int) round((float) ($info['playtime_seconds'] ?? 0));
+            $meta['duration'] = sprintf("%d:%02d", intdiv($d, 60), $d % 60);
         }
 
         if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
@@ -213,7 +247,7 @@
         $details['size']     = filesize($file);
         $details['modified'] = filemtime($file);
         $cacheDir = __DIR__ . '/cache/meta';
-        $cached   = $cacheDir . '/' . sha1('details:' . (realpath($file) ?: $file)) . '.json';
+        $cached   = $cacheDir . '/' . songMetaCacheKey($file, 'details:') . '.json';
         if (is_file($cached) && filemtime($cached) >= $details['modified']) {
             $data = json_decode((string) @file_get_contents($cached), true);
             if (is_array($data)) {
@@ -243,6 +277,18 @@
             } catch (Throwable $e) {
                 // Keep what getSongMeta() found
             }
+        } else {
+            $info  = songTagInfo($file);
+            $tags  = (array) ($info['comments'] ?? []);
+            $audio = (array) ($info['audio'] ?? []);
+            $details['genre']   = songGenreName(songTagText($tags['genre'][0] ?? ''));
+            $details['track']   = songTagText($tags['track_number'][0] ?? $tags['tracknumber'][0] ?? '');
+            $details['comment'] = songTagText($tags['comment'][0] ?? $tags['description'][0] ?? '');
+            $details['seconds'] = (int) round((float) ($info['playtime_seconds'] ?? 0));
+            $details['bitrate'] = (int) round((float) ($audio['bitrate'] ?? $info['bitrate'] ?? 0) / 1000);
+            $details['sampleRate'] = (int) ($audio['sample_rate'] ?? 0);
+            $details['vbr']     = ($audio['bitrate_mode'] ?? '') === 'vbr';
+            $details['channels'] = [1 => 'Mono', 2 => 'Stereo'][(int) ($audio['channels'] ?? 0)] ?? '';
         }
 
         if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {

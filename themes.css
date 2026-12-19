@@ -72,7 +72,13 @@ html[data-app-theme="arctic"] {
 }
 
 /* ─────────────────────────────── Accents ──────────────────────────────── */
-/* "green" keeps Tabler's own success color. */
+/* The app's green (logo, favicon). Tabler 1.8 made its own success color darker. */
+html:root {
+  --tblr-success: #2fb344;
+  --tblr-success-rgb: 47, 179, 68;
+  --tblr-success-fg: #fff;
+  --tblr-success-text: var(--tblr-success);
+}
 html[data-accent="blue"]   { --tblr-success: #3b82f6; --tblr-success-rgb: 59, 130, 246; }
 html[data-accent="purple"] { --tblr-success: #a855f7; --tblr-success-rgb: 168, 85, 247; }
 html[data-accent="pink"]   { --tblr-success: #ec4899; --tblr-success-rgb: 236, 72, 153; }

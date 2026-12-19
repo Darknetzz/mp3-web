@@ -26,7 +26,7 @@ function lyricsSongPath($song): ?string {
 function lyricsCleanTitle(string $title): string {
     $t = preg_replace('/\s*[\(\[][^\)\]]*[\)\]]/u', '', $title);
     $t = preg_replace('/\s+(?:ft\.?|feat\.?|featuring)\s+.*$/iu', '', $t);
-    $t = preg_replace('/\.(mp3|m4a|ogg|flac|wav)$/iu', '', $t);
+    $t = preg_replace('/\.(mp3|m4a|ogg|oga|opus|flac|wav|aac|webm)$/iu', '', $t);
     return trim(preg_replace('/\s+/u', ' ', $t), " \t-–—_.");
 }
 

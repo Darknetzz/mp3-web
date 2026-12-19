@@ -282,7 +282,7 @@ function metaSaveCover(string $path, ?string $releaseId, ?string $groupId): bool
 /** Drop cover.php's cached covers (and "no cover" markers) for a song whose
  *  online cover came or went. Only called for songs without an embedded cover. */
 function metaForgetCovers(string $path): void {
-    foreach (glob(__DIR__ . '/cache/covers/' . sha1(realpath($path) ?: $path) . '-*') ?: [] as $f) @unlink($f);
+    foreach (glob(__DIR__ . '/cache/covers/' . songMetaCacheKey($path) . '-*') ?: [] as $f) @unlink($f);
 }
 
 /** Forget a song's cached lookup (its match changed). */

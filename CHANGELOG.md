@@ -8,6 +8,9 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
+- **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
+  works in grid view too, and the library's sort is remembered per browser. Changing the default sort
+  in Settings applies to the library only; a playlist on screen keeps its order.
 - **Listening sessions:** when joining, a guest can pick "My speaker" or "Host's speaker only". On the
   host's speaker, their device stays in sync but muted and works as a remote. A switch in the session
   changes this, and the choice is remembered per browser.
@@ -15,6 +18,10 @@ All notable changes to mp3-web are documented here. The format is based on
   another member host.
 - **What's new:** clicking the version number in the header shows this changelog.
 - **New playlist dialog** has description and image fields, the same as Edit details.
+- **Opus files** (`.opus`) are listed and accepted for upload by default. Installs that already saved
+  their settings can add `opus` under Settings → Library → File types.
+- **Tags, cover art and duration** are read from every audio format, not only MP3.
+- **Upload box** accepts every allowed file type, not only MP3.
 
 ### Changed
 
@@ -27,11 +34,17 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
 - The selection follows playback when the selected row is the song that was playing.
 - The song list only scrolls to the playing song when it is off screen.
-- Docker: base image is `php:8.5.12-apache`.
+- **Song table** uses DataTables instead of bootstrap-table. Search matches words in any order (put
+  a phrase in "quotes" to match it exactly), and a third click on a column header restores the
+  original order. The refresh button, which did nothing, is gone.
+- Updated jQuery (4.1), Tabler (1.8), qrcode-generator (2.0), Lucide icons, getID3 and phpdotenv.
+- Docker: base image is `php:8.6.1-apache`.
 
 ### Fixed
 
 - Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
+- Casting: the page follows the speaker to the next song after a playback error, instead of staying on
+  the old one. An error in a song's last seconds no longer reloads it.
 - Phones: long-press on a song opens its menu again.
 - Phones: the page header stays within the screen instead of zooming the whole page out.
 - Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.

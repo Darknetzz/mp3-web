@@ -43,9 +43,7 @@
       var update = { title: esc(d.title), artist: esc(d.artist), album: esc(d.album), year: esc(d.year) };
       if (row.cover) update.cover = String(row.cover).replace(/src="[^"]*"/, 'src="' + esc(d.cover) + '"');
       $.extend(row, update);
-      try {
-        $("#playlistTable").bootstrapTable("updateByUniqueId", { id: row.id, row: update });
-      } catch (e) {}
+      songTable.update(row.id);
     }
     coverChanged(song);
     if (song === window.songName) updateTitle(song);

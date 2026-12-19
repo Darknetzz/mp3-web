@@ -17,6 +17,7 @@
   var lastDuration     = 0;     // last known duration; remotePlayer resets it at idle
   var wasPlaying       = false; // speaker was playing/buffering before the last state change
   var loadingMedia     = false; // a load is in flight (the old track goes IDLE/INTERRUPTED)
+  var errorHandled     = false; // the current song's error was dealt with (the SDK repeats it)
   var userStopped      = false; // Stop was pressed (the track goes IDLE/CANCELLED)
   var resumeTimer      = null;  // pending "keep playing here" after casting stopped
   // The speaker's own queue: the songs after the current one are handed to it
@@ -39,7 +40,7 @@
   function flags() {
     return "t=" + Math.round(lastRemoteTime) + "/" + Math.round(lastDuration) +
       " wasPlaying=" + wasPlaying + " loading=" + loadingMedia + " stopped=" + userStopped +
-      " handled=" + finishedHandled;
+      " handled=" + finishedHandled + " error=" + errorHandled;
   }
 
   // Advance to the next song exactly once per track, whichever signal comes first.
@@ -68,27 +69,25 @@
     onSongEnded();
   }
 
-  // Signal 1: the media session reports idleReason FINISHED. getMediaSession()
-  // hides media once it has an idleReason, so keep our own reference to it.
+  // Signal 1: the media session reports idleReason FINISHED. Keep listening after
+  // the song ends or fails: the speaker may move on to a queued song by itself.
   function watchMedia(media) {
     if (!media || media === watchedMedia) return;
     watchedMedia = media;
     media.addUpdateListener(function () {
       if (media !== watchedMedia || !player.remote) return;
       checkAdvance(media);
-      if (media.playerState === chrome.cast.media.PlayerState.IDLE) {
-        if (media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
-          // Keep listening while the speaker may still move on to a queued song
-          if (!knownTail.length) watchedMedia = null;
-          trackFinished("idleReason FINISHED");
-        } else if (media.idleReason === chrome.cast.media.IdleReason.ERROR && !loadingMedia && !userStopped) {
-          // The speaker gave up mid-song, e.g. on a damaged spot in the file
-          watchedMedia = null;
-          castLog("speaker stopped with an error " + flags());
-          window.skipBadSpot(lastRemoteTime, "the speaker");
-        } else {
-          watchedMedia = null;
-        }
+      if (media.playerState !== chrome.cast.media.PlayerState.IDLE) return;
+      if (media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
+        if (!finishedHandled) trackFinished("idleReason FINISHED");
+      } else if (media.idleReason === chrome.cast.media.IdleReason.ERROR &&
+                 !loadingMedia && !userStopped && !errorHandled && !finishedHandled) {
+        errorHandled = true;
+        castLog("speaker stopped with an error " + flags());
+        // In the last seconds there is nothing left to skip to, and loading the
+        // song again would interrupt the speaker moving on to the next one.
+        if (nearEnd()) trackFinished("error near the end");
+        else window.skipBadSpot(lastRemoteTime, "the speaker"); // e.g. a damaged spot in the file
       }
     });
   }
@@ -111,20 +110,30 @@
     return null;
   }
 
+  // The songs the speaker went through to get to item `id`, that one included.
+  // [] when it isn't one we expected.
+  function passedSongs(id, file) {
+    for (var i = 0; i < knownTail.length; i++) {
+      if (knownTail[i].itemId === id) return knownTail.slice(0, i + 1);
+    }
+    // The speaker may not have reported its queue yet: go by what we gave it
+    var names = window.upcomingSongs().map(getSongNameByIndex);
+    var at    = file ? names.indexOf(file) : -1;
+    return names.slice(0, at + 1).map(function (name) { return { itemId: null, file: name }; });
+  }
+
   // Called on every media update: notices the speaker moving on to a queued song.
   function checkAdvance(media) {
     if (!media || !player.remote || loadingMedia) return;
     var id = media.currentItemId;
     if (id === undefined || id === null) return;
-    if (currentItemId !== null && id !== currentItemId) {
-      var passed = [];
-      for (var i = 0; i < knownTail.length; i++) {
-        passed.push(knownTail[i]);
-        if (knownTail[i].itemId === id) break;
-      }
-      if (!passed.length || passed[passed.length - 1].itemId !== id) passed = [];
+    var file = fileOf(media);
+    // Without a known item (the speaker moved on before it reported one), go by
+    // the song instead.
+    if (currentItemId !== null ? id !== currentItemId : (file && file !== songName)) {
+      var passed = passedSongs(id, file);
       currentItemId = id;
-      followSpeaker(passed, fileOf(media), media);
+      followSpeaker(passed, file, media);
     }
     currentItemId = id;
     var tail = tailOf(media);
@@ -147,9 +156,11 @@
     }
     if (file && file !== songName) showSpeakerSong(file);
     finishedHandled = false;
+    errorHandled    = false;
     userStopped     = false;
     lastRemoteTime  = 0;
     lastDuration    = (media.media && media.media.duration) || 0;
+    if (media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
     window.castQueue.sync();
   }
 
@@ -249,10 +260,12 @@
     mp3:  "audio/mpeg",
     ogg:  "audio/ogg",
     oga:  "audio/ogg",
+    opus: "audio/ogg",
     wav:  "audio/wav",
     m4a:  "audio/mp4",
     aac:  "audio/aac",
     flac: "audio/flac",
+    webm: "audio/webm",
   };
 
   function mimeFor(name) {
@@ -305,6 +318,7 @@
       // gets real artwork, or the app logo when the song has none.
       var token = ++loadToken;
       finishedHandled = false;
+      errorHandled    = false;
       userStopped     = false;
       loadingMedia    = true;
       lastRemoteTime  = startTime || 0;
@@ -326,11 +340,15 @@
       lastRemoteTime  = startTime || 0;
       session.loadMedia(request).then(
         function () {
+          if (token !== loadToken) return; // a newer song is loading
           loadingMedia = false;
-          var media = session.getMediaSession();
-          currentItemId = media && media.currentItemId !== undefined ? media.currentItemId : null;
+          var media = currentMedia();
+          // It may already have moved on to another song (checkAdvance follows it)
+          var same  = media && (fileOf(media) || name) === name;
+          currentItemId = same && media.currentItemId !== undefined ? media.currentItemId : null;
           knownTail     = [];
           watchMedia(media);
+          checkAdvance(media);
           window.castQueue.sync();
         },
         function (err) {
@@ -346,6 +364,7 @@
             return;
           }
           loadingMedia = false;
+          watchedMedia = null; // the old media's error must not be handled again
           console.error("Cast: load failed", err);
           showToast("Could not cast this song: " + (err && err.code ? err.code : err), "danger");
         }
@@ -396,11 +415,23 @@
 
   // The speaker's current media, or null when it has none it can play
   // (never loaded, load failed, finished, stopped or taken over by another app).
-  function currentMedia() {
-    var session = currentSession();
-    var media   = session && session.getMediaSession();
-    if (!media || media.playerState === chrome.cast.media.PlayerState.IDLE) return null;
-    return media;
+  // Not session.getMediaSession(): that hides media which ever had an idleReason,
+  // and the SDK doesn't clear it when the speaker goes on to its next queued song.
+  function currentMedia(of) {
+    var session = of || currentSession();
+    var all     = (session && session.getSessionObj().media) || [];
+    for (var i = all.length - 1; i >= 0; i--) {
+      if (all[i].playerState !== chrome.cast.media.PlayerState.IDLE) return all[i];
+    }
+    return null;
+  }
+
+  // Catch up with whatever the speaker plays now, also in a new media session.
+  function followCurrent() {
+    var media = currentMedia();
+    if (!media) return;
+    checkAdvance(media);
+    watchMedia(media);
   }
 
   // True while a load is in flight or the speaker has no usable media.
@@ -457,9 +488,9 @@
     castBtn().removeClass("btn-ghost-secondary").addClass("btn-primary");
 
     // Reloaded the page while already casting: adopt what the speaker is playing.
-    var media = session.getMediaSession();
+    var media = currentMedia(session);
     var MS = chrome.cast.media.PlayerState;
-    if (resumed && media && media.media && media.playerState !== MS.IDLE) {
+    if (resumed && media && media.media) {
       watchMedia(media);
       currentItemId  = media.currentItemId !== undefined ? media.currentItemId : null;
       knownTail      = tailOf(media) || [];
@@ -508,6 +539,7 @@
     knownTail     = [];
     watchedMedia  = null;
     loadingMedia  = false;
+    errorHandled  = false;
     userStopped   = false;
     wasPlaying    = false;
     lastDuration  = 0;
@@ -543,6 +575,7 @@
       if (!player.remote) return;
       var state = remotePlayer.playerState;
       var S = chrome.cast.media.PlayerState;
+      followCurrent();
       if (state === S.PLAYING) {
         wasPlaying = true;
         setPlayingUI(true);
@@ -578,11 +611,7 @@
     // The speaker may start a new media session for a queued song: follow it.
     controller.addEventListener(E.MEDIA_INFO_CHANGED, function () {
       if (!player.remote) return;
-      var session = currentSession();
-      var media   = session && session.getMediaSession();
-      if (!media) return;
-      checkAdvance(media);
-      watchMedia(media);
+      followCurrent();
     });
 
     controller.addEventListener(E.VOLUME_LEVEL_CHANGED, function () {

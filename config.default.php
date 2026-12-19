@@ -59,7 +59,7 @@ $config = [
         "scope"       => "global", // same for everyone; only admins change it
         "name"        => "File types",
         "description" => "Extensions that are listed and accepted for upload.",
-        "value"       => ["mp3", "ogg", "wav"],
+        "value"       => ["mp3", "ogg", "opus", "wav"],
         "type"        => "array",
         "audio_only"  => true, // only audio extensions are kept (see AUDIO_WHITELIST)
     ],

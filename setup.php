@@ -24,9 +24,9 @@ $hasSongs   = count(musicLibrary()) > 0;
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <meta name="theme-color" content="#2fb344">
     <title>Set up · mp3-web</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.4/dist/css/tabler.min.css" integrity="sha384-+YtspJF2L+4VLu1yrWfgSSmCUujhd1W+ji1C5TxKZeErkdVQQVTgKFBXiMcDf7VO" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler.min.css" integrity="sha384-gshLz5eAQtwUlZfDSwboFHhHku0RgNjy7FdHZRXdOEjqSDVHzEa+evUK4cQDhj0o" crossorigin="anonymous">
     <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?>">
-    <link rel="stylesheet" href="themes.css">
+    <link rel="stylesheet" href="themes.css?v=<?= @filemtime(__DIR__ . '/themes.css') ?>">
     <style id="themeVars"><?= $theme["css"] ?></style>
     <?= $theme["script"] ?>
   </head>
