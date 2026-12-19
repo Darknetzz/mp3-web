@@ -247,6 +247,7 @@ echo '
         </div>
         <div id="songartist" class="playerArtist playerSongInfo text-secondary" hidden></div>
         <small class="castStatus text-muted" style="display:none;"></small>
+        <small class="deviceStatus text-primary" style="display:none;"></small>
         <div class="sessionStatus text-muted small" style="display:none;"></div>
       </div>
       <canvas class="waveform" aria-hidden="true"'.(getConfig('show_waveform') ? '' : ' hidden').'></canvas>
@@ -294,6 +295,7 @@ echo '
 echo '
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary lyricsToggleBtn" data-pbtn="lyrics" aria-controls="lyricsPanel" aria-expanded="false" aria-label="Lyrics" title="Lyrics (Y)">'.icon('mic-vocal', margin: 0).'</button>
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary queueToggleBtn" data-pbtn="queue" aria-controls="queuePanel" aria-expanded="false" aria-label="Queue" title="Queue (Q)">'.icon('list-music', margin: 0).'</button>
+      <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary devicesBtn" aria-haspopup="menu" aria-label="Devices" title="Your devices" hidden>'.icon('monitor-speaker', margin: 0).'</button>
       <span class="castGroup" data-pbtn="cast" style="display:none;">
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary castBtn" title="Cast to a speaker" aria-label="Cast">'.icon('cast', margin: 0).'</button>
       </span>
@@ -504,6 +506,7 @@ echo '</div>'; // .appLayout
 <script src="cast.js?v=<?= @filemtime(__DIR__ . '/cast.js') ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
 <script src="session.js?v=<?= @filemtime(__DIR__ . '/session.js') ?>"></script>
+<script src="playersync.js?v=<?= @filemtime(__DIR__ . '/playersync.js') ?>"></script>
 <script src="dnd.js?v=<?= @filemtime(__DIR__ . '/dnd.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>

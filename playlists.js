@@ -1120,6 +1120,15 @@ function moreFormatter(value, row) {
 
   /* ───────────────────────────── Public API ──────────────────────────────── */
   window.playlistsUI = {
+    openMenu: openMenu,
+    // Ask for one line of text; run(text) when it is confirmed.
+    askText: function (title, value, run) {
+      openDialog(
+        '<h3 id="plDialogTitle">' + esc(title) + '</h3>' +
+        '<input type="text" class="form-control" maxlength="40" aria-labelledby="plDialogTitle" value="' + esc(value).replace(/"/g, "&quot;") + '">' +
+        '<div class="plDialogButtons"><button type="button" class="btn btn-outline-secondary btn-pill" data-dismiss>Cancel</button>' +
+        '<button type="submit" class="btn btn-primary btn-pill">Save</button></div>', run);
+    },
     currentView: function () { return { type: view.type, id: view.id }; },
     // Song ids of a playlist in order, or null if it isn't loaded yet.
     orderFor: function (id) {

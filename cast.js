@@ -43,7 +43,14 @@
   var misses           = 0;     // status requests in a row without an answer
   var overdueSince     = 0;     // when the song should have ended, by our clock
   var lastTick         = Date.now();
+  var speakerName      = "";
+  var foundSession     = null;  // connected at page load, but another device is playing
   var syncGen          = 0;     // bumped on disconnect: answers to older syncs are dropped
+
+  // player.remote can also be another device of the user (playersync.js).
+  function casting() {
+    return player.remote === remote;
+  }
 
   function castLog(msg) {
     console.log("Cast: " + msg);
@@ -57,8 +64,8 @@
 
   // Advance to the next song exactly once per track, whichever signal comes first.
   function trackFinished(source) {
-    if (finishedHandled || !player.remote || loadingMedia || userStopped) {
-      castLog("finish signal ignored (" + source + ") " + flags() + " remote=" + !!player.remote);
+    if (finishedHandled || !casting() || loadingMedia || userStopped) {
+      castLog("finish signal ignored (" + source + ") " + flags() + " remote=" + casting());
       return;
     }
     if (finishTimer) return; // already waiting for the speaker
@@ -69,7 +76,7 @@
       clearTimeout(finishTimer);
       finishTimer = setTimeout(function () {
         finishTimer = null;
-        if (!player.remote || currentItemId !== waitingOn) return;
+        if (!casting() || currentItemId !== waitingOn) return;
         castLog("speaker didn't move on by itself");
         knownTail = [];
         trackFinished(source + ", speaker queue didn't advance");
@@ -89,7 +96,7 @@
     watchedMedia = media;
     media.addUpdateListener(function () {
       if (media === deadMedia) deadMedia = null; // it spoke: not gone after all
-      if (media !== watchedMedia || !player.remote) return;
+      if (media !== watchedMedia || !casting()) return;
       checkAdvance(media);
       window.castQueue.sync();
       if (media.playerState !== chrome.cast.media.PlayerState.IDLE) return;
@@ -153,7 +160,7 @@
 
   // Called on every media update: notices the speaker moving on to a queued song.
   function checkAdvance(media) {
-    if (!media || !player.remote || loadingMedia) return;
+    if (!media || !casting() || loadingMedia) return;
     var id = media.currentItemId;
     if (id === undefined || id === null) return;
     var file = fileOf(media);
@@ -185,7 +192,7 @@
     } finally {
       catchingUp = false;
     }
-    if (file && file !== songName) showSpeakerSong(file);
+    if (file && file !== songName) showSong(file);
     finishedHandled = false;
     errorHandled    = false;
     userStopped     = false;
@@ -195,20 +202,6 @@
     lastDuration    = (media.media && media.media.duration) || 0;
     if (media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
     window.castQueue.sync();
-  }
-
-  // Show the song the speaker plays without loading it (UI only).
-  function showSpeakerSong(file) {
-    var index = findIndexByFilename(file);
-    if (index === null) return;
-    songName = file;
-    window.currentIndex = index;
-    updateTitle(file);
-    updateMediaMetadata(file);
-    $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
-    $("tr.songrow[data-uniqueid='" + index + "']").addClass(activeClass).children().addClass(activeClass);
-    if (window.songInfoPanel) songInfoPanel.refresh();
-    if (window.queuePanel) queuePanel.refresh();
   }
 
   // A song as an item in the speaker's queue. A cover that isn't known yet isn't
@@ -255,7 +248,7 @@
   // Make the speaker's queue after the current song match upcomingSongs().
   function runSync() {
     syncTimer = null;
-    if (!player.remote || loadingMedia || catchingUp || userStopped) return;
+    if (!casting() || loadingMedia || catchingUp || userStopped) return;
     if (syncBusy) { syncAgain = true; return; }
     if (Date.now() < syncRetryAt) {
       syncTimer = setTimeout(runSync, syncRetryAt - Date.now());
@@ -337,7 +330,7 @@
 
   window.castQueue = {
     sync: function () {
-      if (!player.remote) return;
+      if (!casting()) return;
       clearTimeout(syncTimer);
       syncTimer = setTimeout(runSync, 300);
     },
@@ -434,7 +427,7 @@
       if (files.length && !files.every(coverKnown) && !remote.warmed) {
         remote.warmed = true; // once per load
         warmCovers(files, function () {
-          if (token === loadToken && player.remote) remote.loadWithArt(url, name, startTime, autoplay, art, token, attempt);
+          if (token === loadToken && casting()) remote.loadWithArt(url, name, startTime, autoplay, art, token, attempt);
         });
         return;
       }
@@ -467,13 +460,13 @@
         if (answered) return;
         answered = true;
         clearTimeout(timeout);
-        if (token !== loadToken || !player.remote || !loadingMedia) return; // superseded, disconnected or playing
+        if (token !== loadToken || !casting() || !loadingMedia) return; // superseded, disconnected or playing
         // A session that has only just started sometimes refuses the first
         // load; one retry fixes it. Without the queue, in case that was it.
         if (!attempt) {
           castLog("load failed (" + (err && err.code ? err.code : err) + "), retrying");
           setTimeout(function () {
-            if (token !== loadToken || !player.remote || !loadingMedia) return;
+            if (token !== loadToken || !casting() || !loadingMedia) return;
             remote.loadWithArt(url, name, startTime, autoplay, art, token, 1);
           }, 1000);
           return;
@@ -598,7 +591,7 @@
   }
 
   function refreshStatus(why) {
-    if (refreshing || !player.remote || loadingMedia || userStopped) return;
+    if (refreshing || !casting() || loadingMedia || userStopped) return;
     var media = currentMedia();
     if (!media) return;
     var token = loadToken, lastSeen = lastTick, over = false;
@@ -609,7 +602,7 @@
       over = true;
       refreshing = false;
       clearTimeout(timeout);
-      if (!player.remote || token !== loadToken || loadingMedia) return;
+      if (!casting() || token !== loadToken || loadingMedia) return;
       if (answered && !nothing) {
         misses = 0;
         followCurrent();
@@ -652,7 +645,7 @@
   window.addEventListener("online", onWake);
   setInterval(function () {
     var now = Date.now();
-    if (!player.remote || !overdue()) overdueSince = 0;
+    if (!casting() || !overdue()) overdueSince = 0;
     else if (!overdueSince) overdueSince = now - lastTick > 30000 ? lastTick : now; // asleep meanwhile
     else if (now - overdueSince > 3000 && !finishTimer) refreshStatus("the song should have ended");
     lastTick = now;
@@ -664,7 +657,7 @@
   }
 
   function reloadCurrent(why) {
-    if (!songName || !player.remote) return;
+    if (!songName || !casting()) return;
     var at = nearEnd() ? 0 : lastRemoteTime;
     castLog(why + ", reloading " + songName + " at " + Math.round(at) + "s");
     remote.load(songUrl(songName), songName, at, true);
@@ -690,7 +683,14 @@
   }
 
   function onConnected(session, resumed) {
-    if (player.remote) return;
+    if (casting()) return;
+    // Another tab of this browser casts, or did before another device took over:
+    // leave the speaker alone.
+    if (resumed && window.playerSync && !playerSync.mayAdopt()) {
+      foundSession = session;
+      return;
+    }
+    foundSession = null;
     var audio = player.audio();
     // Read before `player.remote` is set. A local resume still pending (we're
     // switching from one speaker to another) counts as playing.
@@ -708,7 +708,8 @@
     showVolume(speakerVolume !== null && speakerVolume !== undefined ? speakerVolume : remotePlayer.volumeLevel);
 
     var device = session.getCastDevice();
-    $(".castStatus").text("Casting to " + (device ? device.friendlyName : "speaker")).show();
+    speakerName = device ? device.friendlyName : "speaker";
+    $(".castStatus").text("Casting to " + speakerName).show();
     castBtn().removeClass("btn-ghost-secondary").addClass("btn-primary");
 
     // Reloaded the page while already casting: adopt what the speaker is playing.
@@ -736,6 +737,7 @@
       setPlayingUI(media.playerState === MS.PLAYING || media.playerState === MS.BUFFERING);
       $(".ctrlBtn").prop("disabled", false);
       window.castQueue.sync(); // what follows may have changed since the page was left
+      if (window.playerSync) playerSync.castChanged(speakerName, true);
       return;
     }
 
@@ -744,12 +746,11 @@
       castLog("handing off " + songName + " at " + Math.round(state.time) + "s, playing=" + state.playing);
       player.load(songName, { startTime: state.time, autoplay: state.playing });
     }
+    if (window.playerSync) playerSync.castChanged(speakerName, !resumed);
   }
 
-  function onDisconnected() {
-    if (!player.remote) return;
-    var resumeAt      = lastRemoteTime;
-    var speakerPlayed = !!window.playing;
+  // Forget the speaker; this device's own player is next.
+  function resetCast() {
     loadToken++;              // drop a load still waiting for its cover / retry
     player.remote = null;
     clearTimeout(finishTimer);
@@ -780,6 +781,15 @@
 
     // Hand the volume slider back to the local player
     showVolume(player.localVolume());
+  }
+
+  function onDisconnected() {
+    foundSession = null;
+    if (!casting()) return;
+    var resumeAt      = lastRemoteTime;
+    var speakerPlayed = !!window.playing;
+    resetCast();
+    if (window.playerSync) playerSync.castChanged("", false);
 
     if (!songName) return;
     player.load(songName, { startTime: resumeAt, autoplay: false });
@@ -797,12 +807,33 @@
     }, 1500);
   }
 
+  // Another device of the user plays now (playersync.js): let go of the speaker,
+  // and don't go on here. When that device uses the same speaker, the music stays.
+  window.castRelease = function (newSpeaker) {
+    cancelLocalResume();
+    if (!casting()) return;
+    var context = cast.framework.CastContext.getInstance();
+    var stop    = newSpeaker !== speakerName;
+    castLog("another device took over, " + (stop ? "stopping the speaker" : "leaving the speaker to it"));
+    resetCast();
+    // Older versions of the Android app can't disconnect from here
+    if (context.endCurrentSession) context.endCurrentSession(stop);
+    else if (stop) controller.stop();
+  };
+
+  // The device that started the speaker is gone, and this page is connected to
+  // it as well: take over.
+  window.castAdopt = function () {
+    if (!foundSession || foundSession !== currentSession() || !currentMedia(foundSession)) return;
+    onConnected(foundSession, true);
+  };
+
   /* ─────────────────────────── Remote player events ───────────────────────── */
   function bindRemoteEvents() {
     var E = cast.framework.RemotePlayerEventType;
 
     controller.addEventListener(E.PLAYER_STATE_CHANGED, function () {
-      if (!player.remote) return;
+      if (!casting()) return;
       var state = remotePlayer.playerState;
       var S = chrome.cast.media.PlayerState;
       followCurrent();
@@ -824,13 +855,13 @@
     });
 
     controller.addEventListener(E.CURRENT_TIME_CHANGED, function () {
-      if (!player.remote) return;
+      if (!casting()) return;
       if (remotePlayer.currentTime > 0) lastRemoteTime = remotePlayer.currentTime;
       updateTime();
     });
 
     controller.addEventListener(E.DURATION_CHANGED, function () {
-      if (!player.remote || !remotePlayer.duration) return;
+      if (!casting() || !remotePlayer.duration) return;
       lastDuration = remotePlayer.duration;
       duration = remotePlayer.duration;
       $(".audioDuration").text(formatTime(duration));
@@ -840,12 +871,12 @@
 
     // The speaker may start a new media session for a queued song: follow it.
     controller.addEventListener(E.MEDIA_INFO_CHANGED, function () {
-      if (!player.remote) return;
+      if (!casting()) return;
       followCurrent();
     });
 
     controller.addEventListener(E.VOLUME_LEVEL_CHANGED, function () {
-      if (!player.remote) return;
+      if (!casting()) return;
       showVolume(remotePlayer.volumeLevel);
     });
   }
@@ -952,8 +983,7 @@
 
   window.castKeepAlive = {
     update: function (isPlaying) {
-      var casting = window.player && player.isRemote && player.isRemote();
-      if (!casting) {
+      if (!casting()) {
         if (keepAlive) keepAlive.pause();
         return;
       }
@@ -973,7 +1003,7 @@
   };
   ["pointerdown", "keydown"].forEach(function (type) {
     document.addEventListener(type, function () {
-      if (keepAlive && keepAlive.paused && window.playing && player.isRemote()) {
+      if (keepAlive && keepAlive.paused && window.playing && casting()) {
         window.castKeepAlive.update(true);
       }
     }, true);

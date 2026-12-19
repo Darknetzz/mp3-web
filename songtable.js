@@ -25,6 +25,7 @@ window.songTable = (function () {
   var MARKS    = "table-active text-success songSelected plDropBefore plDropAfter";
   var api = null, table = null, columns = [], grid = false;
   var sortSelect = null, currentSort = "", inLibrary = true, libraryRows = null;
+  var sorted = {};                     // the last answer of sortedIds
 
   /* ─────────────────────────────── Sort values ────────────────────────────── */
   var sortValue = {
@@ -240,6 +241,35 @@ window.songTable = (function () {
       if (inLibrary) libraryRows = api.rows({ order: "applied" }).data().toArray();
       inLibrary = false;
       replaceRows(rows, []);
+    },
+    // The library's sort as "field:dir" ("" for folder order), also while a
+    // playlist is shown.
+    librarySortKey: function () {
+      if (inLibrary) return sortKey();
+      var s = librarySort();
+      return s.field ? s.field + ":" + (s.dir === "desc" ? "desc" : "asc") : "";
+    },
+    // The ids of these rows in the given order, whatever the table shows. null
+    // when it can't be sorted that way.
+    sortedIds: function (rows, key) {
+      var sort = parseSort(key), i = indexOf(sort.field);
+      if (key !== "" && i === -1) return null;
+      if (sorted.rows === rows && sorted.key === key) return sorted.ids;
+      var list = rows.slice();
+      if (key !== "") {
+        var toSort  = sortValue[columns[i].sort];
+        var compare = new Intl.Collator().compare;
+        var values  = new Map(rows.map(function (r) {
+          return [r, toSort ? toSort(r[sort.field]) : String(r[sort.field] == null ? "" : r[sort.field]).trim().toLowerCase()];
+        }));
+        var flip = sort.dir === "desc" ? -1 : 1;
+        list.sort(function (a, b) {
+          var x = values.get(a), y = values.get(b);
+          return flip * (toSort ? x - y : compare(x, y));
+        });
+      }
+      sorted = { rows: rows, key: key, ids: list.map(function (r) { return String(r.id); }) };
+      return sorted.ids;
     },
     remove: function (id) { api.rows(byId(id)).remove().draw(false); },
     // Redraw a song after its row object changed.

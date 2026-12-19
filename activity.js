@@ -19,7 +19,7 @@
   var last = { song: null, playing: null, at: 0 };
 
   function report(force) {
-    if (!sharing) return;
+    if (!sharing || player.isMirror()) return; // the device that plays reports it
     var song = window.songName || null;
     var isPlaying = !!window.playing && !!song;
     var now = Date.now();
@@ -36,7 +36,7 @@
   setInterval(function () { report(false); }, CHECK_EVERY);
   // Paused or stopped when the tab closes: say so, so others don't see a stale "playing".
   window.addEventListener("pagehide", function () {
-    if (!sharing || !last.song || !navigator.sendBeacon) return;
+    if (!sharing || player.isMirror() || !last.song || !navigator.sendBeacon) return;
     var fd = new FormData();
     fd.append("action", "nowPlaying");
     fd.append("csrf_token", csrfToken);

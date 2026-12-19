@@ -485,6 +485,7 @@ body.player-top .audio-player-container {
   display: none;
 }
 .playerTitle .castStatus,
+.playerTitle .deviceStatus,
 .playerTitle .sessionStatus {
   display: block;
   font-size: .75rem;

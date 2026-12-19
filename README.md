@@ -38,6 +38,7 @@ Taken with a generated demo library.
 - [x] Media keys and OS media overlay (title, play/pause, next/previous, seek) via the Media Session API
 - [x] Keyboard shortcuts (see below)
 - [x] Remembers the current song, position, loop and shuffle across page refreshes
+- [x] **One player on all your devices**: pick up on your phone what the PC plays, and control it from there (see [Your devices](#your-devices))
 - [x] **Listen together**: shared sessions where every device plays the same song in sync (see below)
 - [x] **Playlists** and **Favorites**, shared on the server, with drag-to-reorder and M3U import/export (see below)
 - [x] Queue ("Add to queue" and "Play next"), shuffle and loop
@@ -249,6 +250,23 @@ Everyone signs in with their own account (turn this off with the *Require sign-i
 - Accounts are stored in a SQLite database, `data/mp3web.sqlite` (or `$DATA_DIR`), which must be writable by the
   web server. Song and cover links carry a signed token, so Cast devices and exported `.m3u` playlists work without
   a session.
+
+### Your devices
+
+Playback belongs to your account. One device plays or casts, and everywhere else you are signed in shows the same
+song, position and queue, and works as a remote for it: play, pause, seek, skip, queue and volume.
+
+- The **devices button** in the playbar lists your devices. Pick one to move the music there, or *Play here*.
+- **Nothing playing?** A device you open has your last song, position and queue ready, paused.
+- **Play** on a remote starts the music where it was. If that device is gone, or has been paused for over 10 minutes,
+  it starts on the device in your hand instead.
+- **Casting** from a remote moves the music to the speaker and makes that device the active one.
+- **Play separately on this device** (in the same menu) gives a browser or phone its own player, so two things can play
+  on one account. The choice is remembered per browser. A listening session is also separate while it lasts.
+- Moving music *to* a phone or browser that hasn't been touched yet may need a tap there: browsers don't let a page
+  start sound by itself.
+- A device that loses its connection while casting leaves the speaker playing until it is back.
+- Needs an account: it is off when sign-in is turned off and in demo mode.
 
 ### Listening sessions
 
@@ -505,6 +523,7 @@ VERSION  = "vX.Y.Z"
 | `stream.php` | Streams a song (`?file=<song key>`) with `Range` support, so folders outside the web root play, seek and cast |
 | `cover.php` | Cover art endpoint (`?file=<song key>&size=sm\|lg`), cached in `cache/covers/` |
 | `sessions.php` | Listening sessions: storage (locked JSON files), membership, host handover, sync API |
+| `playersync.php`, `playersync.js` | One player per account: the active device's state, commands from the others, moving playback |
 | `playlists.php` | Playlists and Favorites: storage (locked JSON files), M3U import/export |
 | `lyrics.php` | Lyrics lookup on LRCLIB (ID3 tags / file name matching) with a disk cache |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
@@ -539,6 +558,7 @@ VERSION  = "vX.Y.Z"
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
+| `tests/` | Tests for `playersync.*`: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
 | `Dockerfile` | Container image definition |
 | `IMPROVEMENTS.md` | Notes on known issues and suggested improvements |
 
@@ -547,7 +567,8 @@ VERSION  = "vX.Y.Z"
 All actions live in `api.php`. Responses are JSON shaped like
 `{ "status": "success" | "error" | "conflict", "statuscode": 0 | 1, "response": "<message, may contain HTML>", "data": {...} }`
 (`statuscode` is `1` only for `error`). `conflict` is returned by `sessionUpdate` and `reorderPlaylist` when the
-`if_version` you sent is out of date; `data` then holds the current state. `exportPlaylist` is the exception: it
+`if_version` you sent is out of date, and by `playerSync` when another device is active; `data` then holds the
+current state. `exportPlaylist` is the exception: it
 returns an `.m3u` file.
 
 The action is passed as `action` in the query string or POST body. Actions marked POST require a POST with a valid
@@ -583,6 +604,10 @@ setting is `demo`, every action returns an error.
 | `listSessions` | GET | | Public sessions with active listeners |
 | `sessionState` | GET | | Current session state (polled by members) |
 | `sessionUpdate` | POST | `state` (JSON), optional `if_version` | Publish playback state; `if_version` makes it compare-and-swap |
+| `playerSync` | POST | `device` (16 hex digits), `name`, `kind`, optional `cast`, `version`, `state` (JSON), `claim`, `ack`, `released` | Heartbeat of one of your devices. Returns the active device, its state (if newer than `version`), your devices and commands to run. Only the active device may send `state`; others get `conflict` |
+| `playerCommand` | POST | `device`, `command` (JSON, e.g. `{"do":"pause"}`) | Ask the active device to do something. Dropped after 15 seconds |
+| `playerTransfer` | POST | `device`, `target`, optional `playing` | Move playback to another of your devices |
+| `playerBye` | POST | `device`, optional `position`, `leave` | The device closes or goes separate |
 | `setDisplayName` | POST | `name` (max 30 characters) | Set your display name; also updates it in your current session |
 | `sessionSettings` | POST | `allow_all` | Host only: let everyone control playback |
 | `setUserPrefs` | POST | `prefs` (JSON object) | Save session defaults: `session_allow_all`, `session_public`, `session_name`, `session_share_playback`. Unknown keys are ignored; returns the full set |

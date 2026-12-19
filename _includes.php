@@ -80,6 +80,7 @@
     include_once('library.php');
     include_once('sessions.php');
     include_once('playlists.php');
+    include_once('playersync.php');
     include_once('activity.php');
     include_once('history.php');
     include_once('lyrics.php');

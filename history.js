@@ -74,6 +74,12 @@
       cur = null;
       return;
     }
+    // Another device plays it, and counts it
+    if (player.isMirror()) {
+      send(cur);
+      cur = null;
+      return;
+    }
     if (cur && cur.song !== song) {
       // The bit between the last tick and the change
       if (moving && cur.dur) cur.seconds += Math.min(wall, TICK / 1000, Math.max(0, cur.dur - cur.pos));

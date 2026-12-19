@@ -8,6 +8,9 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
+- **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
+  others show the same song, position and queue and work as a remote. The devices button in the playbar
+  moves the music between them. *Play separately on this device* gives a browser or phone its own player.
 - **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
   on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
   also when the phone is locked.

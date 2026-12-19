@@ -43,6 +43,8 @@ ICONS = [
     "radio", "share-2", "lock", "key-round", "user-cog", "log-in",
     # session members (make host, remove)
     "crown", "user-x",
+    # the user's devices
+    "monitor-speaker", "monitor", "smartphone", "unlink",
 ]
 
 # Toolbar buttons of the song table (songtable.js)

@@ -80,6 +80,8 @@
   var sessionCode           = <?= json_encode(sessionValidCode($_SESSION['session_code'] ?? null) ? $_SESSION['session_code'] : null) ?>;
   var displayName           = <?= json_encode(sessionDisplayName()) ?>;
   var userPrefs             = <?= json_encode(userPrefs()) ?>;
+  // The account's player, shared by its devices (playersync.js); null without an account
+  var playerShare           = <?= json_encode(playerSyncEnabled() ? playerView(currentUserId(), '') : null) ?>;
 
   /* ───────────────────────── Listening session hooks ──────────────────────── */
   // session.js defines window.sessionSync. These stay no-ops outside a session.
@@ -92,6 +94,12 @@
   }
   function sessionChanged(override) {
     if (window.sessionSync) sessionSync.localChange(override);
+    if (window.playerSync) playerSync.changed(override);
+  }
+  // Another of the user's devices is playing (playersync.js): it carries out the
+  // command instead of this page. True when it was passed on.
+  function forwarded(command) {
+    return !!(window.playerSync && playerSync.forward(command));
   }
   // Called when the current song finishes (locally or on a Cast speaker).
   // True while the next song starts because the last one finished, so
@@ -170,6 +178,10 @@
     isRemote: function() {
       return this.remote !== null;
     },
+    // `remote` is another device of this user, not a speaker (playersync.js)
+    isMirror: function() {
+      return !!(this.remote && this.remote.mirror);
+    },
     load: function(name, opts) {
       opts = opts || {};
       var autoplay  = opts.autoplay !== false;
@@ -216,6 +228,7 @@
           // Some browsers fire "play" before refusing: don't leave the button on Pause.
           if (self.audio().paused) setPlayingUI(false);
           if (window.sessionSync) sessionSync.playBlocked();
+          if (window.playerSync) playerSync.playBlocked();
         }
       });
     },
@@ -303,7 +316,8 @@
       playPauseBtn.html(playIconHTML);
       changeFavicon("favicon_pause.ico?v=<?= @filemtime(__DIR__ . '/favicon_pause.ico') ?>");
     }
-    if ('mediaSession' in navigator) {
+    // Not for another device's music: it has its own media controls
+    if ('mediaSession' in navigator && !player.isMirror()) {
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
     }
     if (window.waveform) {
@@ -331,7 +345,7 @@
   /* ─────────────────────── FUNCTION: updateMediaMetadata ──────────────────── */
   // Artwork is the song's cover once known (see resolveCover), else the app logo.
   function updateMediaMetadata(title) {
-    if (!('mediaSession' in navigator) || typeof MediaMetadata === "undefined") return;
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === "undefined" || player.isMirror()) return;
     var art  = coverKnown(title) ? coverCache[title] : null;
     var info = songInfo(title);
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -428,6 +442,8 @@
   function sameContext(a, b) {
     return a.type === b.type && (a.type === "library" || a.id === b.id);
   }
+  // playContext.sort: the library's order on the device the song was picked on,
+  // when that is another one (playersync.js).
   function setContextFromView() {
     var view = currentView();
     playContext = { type: view.type, id: view.id };
@@ -435,6 +451,10 @@
   // Song ids of the current context, in play order.
   function contextOrder() {
     initLibrary();
+    if (playContext.type === "library" && playContext.sort != null && playContext.sort !== songTable.librarySortKey()) {
+      var sorted = songTable.sortedIds(library, playContext.sort);
+      if (sorted) return sorted;
+    }
     if (sameContext(playContext, currentView())) {
       return songTable.rows().map(function(r) { return String(r.id); });
     }
@@ -449,7 +469,7 @@
 
   /* ─────────────────────────── FUNCTION: saveState ────────────────────────── */
   function saveState() {
-    if (!rememberPosition) return;
+    if (!rememberPosition || player.isMirror()) return;
     try {
       localStorage.setItem(stateKey, JSON.stringify({
         filename: songName,
@@ -464,6 +484,7 @@
   /* ────────────────────────── FUNCTION: restoreState ──────────────────────── */
   function restoreState() {
     if (sessionCode) return; // the session's state wins
+    if (window.playerSync && playerSync.restore()) return; // the account's player
     var applyStartToggles = function() {
       if (startLoop && !loop) toggleLoop();
       if (startShuffle && !shuffle) toggleShuffle();
@@ -680,6 +701,25 @@
     queueChanged();
   }
 
+  /* ─────────────────────────── FUNCTION: showSong ─────────────────────────── */
+  // Show a song as the current one without loading it: something else plays it
+  // (a speaker, or another device). null: nothing.
+  function showSong(file) {
+    var index = file ? findIndexByFilename(file) : null;
+    if (file && index === null) return;
+    $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
+    songName = file || null;
+    window.currentIndex = index === null ? undefined : index;
+    updateTitle(file || undefined);
+    if (file) {
+      updateMediaMetadata(file);
+      $("tr.songrow[data-uniqueid='" + index + "']").addClass(activeClass).children().addClass(activeClass);
+    }
+    if (window.playlistsUI) playlistsUI.songChanged();
+    if (window.songInfoPanel) songInfoPanel.refresh();
+    if (window.queuePanel) queuePanel.refresh();
+  }
+
   /* ─────────────────────────── FUNCTION: playSong ─────────────────────────── */
   function playSong(index, opts) {
     opts = opts || {};
@@ -691,6 +731,7 @@
       showToast("That song is no longer in the library.", "danger");
       return;
     }
+    if (forwarded({ "do": "play", song: playingRow._song, position: opts.startTime || 0, autoplay: opts.autoplay !== false })) return;
     $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
 
     // Play history: opts.history "back"/"forward" is Previous/Next walking it;
@@ -729,7 +770,7 @@
 
   /* ─────────────────────────── FUNCTION: pauseSong ────────────────────────── */
   function pauseSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "pause" })) return;
     player.pause();
     saveState();
     sessionChanged({ playing: false });
@@ -741,7 +782,7 @@
     // blocked) starts listening here. It must not change the session.
     if (window.sessionSync && sessionSync.listenHere()) return;
     if (!songName) return;
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "resume" })) return;
     updateTitle(songName);
     player.play();
     sessionChanged({ playing: true });
@@ -779,7 +820,7 @@
 
   /* ─────────────────────────── FUNCTION: stopSong ─────────────────────────── */
   function stopSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "stop" })) return;
     player.stop();
     window.currentIndex = undefined;
     songName = null;
@@ -813,7 +854,7 @@
   }
   function prevSong() {
     if (sessionBlocked()) return;
-    if (!songName) return;
+    if (!songName || forwarded({ "do": "prev" })) return;
     if (player.getTime() > RESTART_AFTER) {
       restartSong();
       return;
@@ -835,7 +876,7 @@
 
   /* ─────────────────────────── FUNCTION: nextSong ─────────────────────────── */
   function nextSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "next" })) return;
     if (queue.length > 0) {
       var nextQueueIndex = queue.shift();
       playSong(nextQueueIndex);
@@ -1003,11 +1044,13 @@
   }
 
   /* ───────────────────────── FUNCTION: toggleAutoplay ─────────────────────── */
-  function toggleAutoplay() {
+  function toggleAutoplay(opts) {
     autoplayNext = !autoplayNext;
     try { localStorage.setItem("autoplayNext", autoplayNext ? "1" : "0"); } catch (e) {}
     updateAutoplayBtn();
     if (window.castQueue) castQueue.sync();
+    if (window.playerSync) playerSync.changed();
+    if (opts && opts.silent) return;
     showToast("Autoplay " + (autoplayNext ? "on: the next song plays automatically" : "off: playback stops after each song"), "info");
   }
 

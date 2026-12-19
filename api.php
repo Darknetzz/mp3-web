@@ -283,6 +283,12 @@ do {
         listenClear();
     }
 
+    /* ──────────────── One player per account, on every device ──────────── */
+    if (in_array($action, ['playerSync', 'playerCommand', 'playerTransfer', 'playerBye'], true)) {
+        require_csrf_token();
+        playerApi($action, $_POST);
+    }
+
     /* ──────────────────────── Folder picker (settings) ─────────────────── */
     // Sub-folders of a folder on the server (names only, no files), for
     // choosing music folders. Starts at the app folder.

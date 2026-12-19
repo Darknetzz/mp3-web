@@ -305,7 +305,7 @@
   // (player.load removes the clip's src attribute when the real song loads.)
   var SILENT_WAV = "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
   function unlockAudio() {
-    if (player.isRemote()) return;
+    if (player.isRemote() && !player.isMirror()) return;
     var a = player.audio();
     if (!a || !a.paused || $("#audioSource").attr("src")) return; // a song is loaded: leave it alone
     var restore = function () {
@@ -480,6 +480,7 @@
   /* ─────────────────────────── Enter / exit ───────────────────────────────── */
   function enterSession(v, opts) {
     opts = opts || {};
+    if (window.playerSync) playerSync.suspend(); // not shared with the user's other devices
     sessionCode = v.code;
     appliedVersion = 0;
     myVersion = 0;
@@ -503,6 +504,7 @@
     appliedVersion = 0;
     renderUI();
     if (message) showToast(message, "info");
+    if (window.playerSync) playerSync.resume();
   }
 
   /* ───────────────────────────── Public API ───────────────────────────────── */
@@ -565,6 +567,7 @@
     return true;
   };
   window.sessionSync = api;
+  api.unlockAudio = unlockAudio; // playersync.js
   api.join = function (code) { join(code); }; // the Activity panel's "Listen along"
 
   /* ───────────────────────────── Modal wiring ─────────────────────────────── */

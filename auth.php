@@ -150,6 +150,36 @@ function authMigrate(PDO $db): void {
             throw $e;
         }
     }
+    // One player per account, shared by the user's devices (playersync.php)
+    if ($version < 3) {
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS player_state (
+                user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                device_id  TEXT NOT NULL DEFAULT '',
+                state      TEXT NOT NULL DEFAULT '{}',
+                version    INTEGER NOT NULL DEFAULT 0,
+                updated_ms INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS player_devices (
+                user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                device_id    TEXT NOT NULL,
+                name         TEXT NOT NULL DEFAULT '',
+                kind         TEXT NOT NULL DEFAULT '',
+                cast_name    TEXT NOT NULL DEFAULT '',
+                last_seen_ms INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (user_id, device_id)
+            );
+            CREATE TABLE IF NOT EXISTS player_commands (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                device_id  TEXT NOT NULL,
+                command    TEXT NOT NULL,
+                created_ms INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS player_commands_user ON player_commands(user_id, id);
+            PRAGMA user_version = 3;
+        ");
+    }
 }
 
 function metaGet(string $key): ?string {
