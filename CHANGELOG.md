@@ -6,6 +6,12 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Resuming after a device disappeared:** when the playing device crashed or lost its connection, the song
+  counted as still playing, and the next device started it at the very end. It now goes on from where
+  the device was last heard from.
+
 ## [2.1.0] - 2026-12-19
 
 One player shared by all your devices, listening history and profiles, drag-and-drop covers and uploads.
