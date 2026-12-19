@@ -1280,6 +1280,9 @@
     }
     document.addEventListener("dragenter", function(e) {
       if (!isFileDrag(e) || document.querySelector(".modal.show")) return;
+      // Images go on a cover (dnd.js); opening the box would move it away.
+      var items = Array.from(e.dataTransfer.items || []);
+      if (items.length && items.every(function(i) { return i.type.startsWith("image/"); })) return;
       var box = document.getElementById("uploadCollapse");
       if (box) (window.bootstrap || window.tabler).Collapse.getOrCreateInstance(box, { toggle: false }).show(); // Tabler: no global bootstrap
     });

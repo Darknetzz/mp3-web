@@ -302,7 +302,7 @@ echo '
       <div class="modal-body">
         <div class="songEditLayout">
           <div class="songEditCoverCol">
-            <button type="button" class="coverThumb songEditCover" data-cover="choose" title="Choose a cover image" aria-label="Choose a cover image">
+            <button type="button" class="coverThumb songEditCover" data-cover="choose" title="Choose or drop a cover image" aria-label="Choose a cover image">
               <img class="coverImg" alt="" hidden>
             </button>
             <input type="file" class="songEditCoverInput" accept="image/jpeg,image/png,image/gif,image/webp" hidden>

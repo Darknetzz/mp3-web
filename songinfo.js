@@ -410,6 +410,8 @@
   window.songInfoPanel = {
     toggle: toggle,
     openFor: openFor,
+    // The library song on the card, or null
+    song: function () { return isOpen() && shown && findIndexByFilename(shown) !== null ? shown : null; },
     close: function () { if (isOpen()) setOpen(false); },
     // Song changed or play state changed (js.php), or favorites changed (playlists.js).
     refresh: function () {

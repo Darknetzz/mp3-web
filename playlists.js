@@ -241,7 +241,7 @@ function moreFormatter(value, row) {
       : p.shared ? ' · ' + lucideIcon('share-2', 'me-1') + (p.collab ? 'Shared, everyone can edit' : 'Shared with everyone') : '';
     header.html(
       (editable
-        ? '<button type="button" class="plCover" data-action="edit" title="Edit details" aria-label="Edit playlist details">' + coverHtml(p) +
+        ? '<button type="button" class="plCover" data-action="edit" title="Edit details, or drop an image here" aria-label="Edit playlist details">' + coverHtml(p) +
           '<span class="plCoverEdit">' + lucideIcon('pencil') + '</span></button>'
         : '<span class="plCover">' + coverHtml(p) + '</span>') +
       '<div class="plHeaderText">' +
@@ -410,10 +410,12 @@ function moreFormatter(value, row) {
     form.append("csrf_token", csrfToken);
     form.append("id", id);
     form.append("image", file);
-    dialog.find(".plEditPreview").addClass("plBusy");
+    var covers = dialog.find(".plEditPreview");
+    if (view.id === id) covers = covers.add("#playlistHeader .plCover");
+    covers.addClass("plBusy");
     $.ajax({ url: apiURL, type: "POST", data: form, processData: false, contentType: false, dataType: "json" })
       .then(afterImageChange, function () { showToast("Could not upload the image.", "danger"); })
-      .always(function () { dialog.find(".plEditPreview").removeClass("plBusy"); });
+      .always(function () { covers.removeClass("plBusy"); });
   }
 
   function removeImage(id) {
@@ -901,7 +903,7 @@ function moreFormatter(value, row) {
       '<h3 id="plDialogTitle">Edit details</h3>' +
       '<div class="plEdit">' +
         '<div class="plEditImage">' +
-          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose image" aria-label="Choose image">' + coverHtml(p) +
+          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image">' + coverHtml(p) +
             '<span class="plCoverEdit">' + lucideIcon('image') + '</span></button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove"' + (p.image ? "" : ' style="display:none"') + '>Remove image</button>' +
         '</div>' +
@@ -921,6 +923,7 @@ function moreFormatter(value, row) {
       }
     );
     dialog.addClass("plDialogWide");
+    dialogImage = function (file) { uploadImage(id, file); };
     dialog.find("[data-image=choose]").on("click", function () { chooseImage(id); });
     dialog.find("[data-image=remove]").on("click", function () { removeImage(id); });
   }
@@ -942,7 +945,7 @@ function moreFormatter(value, row) {
       '<h3 id="plDialogTitle">New playlist</h3>' +
       '<div class="plEdit">' +
         '<div class="plEditImage">' +
-          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose image" aria-label="Choose image"></button>' +
+          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image"></button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove" style="display:none">Remove image</button>' +
         '</div>' +
         '<div class="plEditFields">' +
@@ -966,6 +969,7 @@ function moreFormatter(value, row) {
     );
     dialog.addClass("plDialogWide");
     setPreview(null);
+    dialogImage = setPreview;
     var picker = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(dialog.find(".plDialog"));
     picker.on("change", function () { if (this.files && this.files[0]) setPreview(this.files[0]); });
     dialog.find("[data-image=choose]").on("click", function () { picker.val("").trigger("click"); });
@@ -990,11 +994,13 @@ function moreFormatter(value, row) {
   var dialog = $('<div class="plDialogBackdrop" style="display:none;"><form class="plDialog" role="dialog" aria-modal="true" aria-labelledby="plDialogTitle"></form></div>').appendTo(document.body);
   dialog[0].addEventListener("error", hideBrokenCover, true);
   var dialogSubmit = null;
+  var dialogImage = null;   // takes an image dropped on the dialog, if it has one
   var dialogReturnFocus = null;
 
   function openDialog(html, onSubmit) {
     dialogReturnFocus = document.activeElement;
     dialogSubmit = onSubmit;
+    dialogImage = null;
     dialog.removeClass("plDialogWide");
     dialog.find(".plDialog").html(html);
     dialog.show();
@@ -1022,6 +1028,12 @@ function moreFormatter(value, row) {
   });
   dialog.on("click", "[data-dismiss]", closeDialog);
   dialog.on("mousedown", function (e) { if (e.target === this) closeDialog(); });
+
+  // Drop an image on the open playlist's header, or on the dialog with its details
+  dnd.imageDropTarget("#playlistHeader", function (file) { uploadImage(view.id, file); }, function () {
+    return !window.demoMode && view.type === "playlist" && canEditList(cache[view.id]);
+  });
+  dnd.imageDropTarget(dialog.find(".plDialog"), function (file) { dialogImage(file); }, function () { return !!dialogImage; });
 
   function confirmDialog(title, text, confirmLabel, onConfirm) {
     openDialog(

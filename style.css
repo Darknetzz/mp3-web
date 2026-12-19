@@ -1688,6 +1688,14 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
   background: rgba(0, 0, 0, 0.35);
 }
 
+/* An image file is held over something with a cover (dnd.imageDropTarget) */
+.dz-drag-hover .plCover,
+.dz-drag-hover .siCover,
+.dz-drag-hover .songEditCover {
+  outline: 3px dashed var(--tblr-success);
+  outline-offset: 3px;
+}
+
 /* Edit details dialog */
 .plDialogWide .plDialog { width: min(560px, 100%); }
 .plEdit {

@@ -18,6 +18,11 @@
  *
  * dnd.songDropTarget(root, selector, onDrop(id, el)) makes elements accept
  * a song dragged from any sortable list.
+ *
+ * dnd.imageDropTarget(el, onFile(file), enabled()) makes an element accept an
+ * image file dragged in from outside the page (Dropzone.js). `el` must stay in
+ * the page: attach it to a container whose content is re-rendered, not to the
+ * cover itself. It has .dz-drag-hover while an image is over it.
  * ────────────────────────────────────────────────────────────────────────── */
 window.dnd = (function () {
   "use strict";
@@ -108,9 +113,47 @@ window.dnd = (function () {
       });
   }
 
+  function imageDropTarget(el, onFile, enabled) {
+    el = $(el)[0];
+    if (!el || !window.Dropzone) return;
+    // Capture, and before Dropzone's own listeners: it would take any drag
+    ["dragenter", "dragover", "drop"].forEach(function (type) {
+      el.addEventListener(type, function (e) {
+        var types = e.dataTransfer ? Array.from(e.dataTransfer.types) : [];
+        var files = songId === null && types.indexOf("Files") !== -1;
+        if (files && enabled()) return;
+        e.stopImmediatePropagation();
+        if (!files) return;
+        e.preventDefault(); // or the browser leaves the page to open the file
+        e.dataTransfer.dropEffect = "none";
+      }, true);
+    });
+    // Dropzone takes the drop and checks the file; the caller does the upload.
+    new Dropzone(el, {
+      url: apiURL,
+      clickable: false,
+      disablePreviews: true,
+      createImageThumbnails: false,
+      autoQueue: false,
+      autoProcessQueue: false,
+      maxFiles: 1,
+      maxFilesize: 8, // MiB, as in playlists.php and songedit.php
+      acceptedFiles: "image/jpeg,image/png,image/gif,image/webp",
+      dictInvalidFileType: "Choose a JPEG, PNG, GIF or WebP image.",
+      dictFileTooBig: "That image is too large (max {{maxFilesize}} MB).",
+      dictMaxFilesExceeded: "Drop one image at a time.",
+      accept: function (file, done) { done(); onFile(file); },
+      init: function () {
+        this.on("drop", function () { this.removeAllFiles(true); }); // forget the last drop
+        this.on("error", function (file, message) { showToast(message, "danger"); });
+      }
+    });
+  }
+
   return {
     sortable: sortable,
     songDropTarget: songDropTarget,
+    imageDropTarget: imageDropTarget,
     song: function () { return songId; }
   };
 })();
