@@ -172,6 +172,14 @@
         }
     }
 
+    // An MP3's comment. Read with getID3 because Mp3Info decodes every comment that
+    // isn't Latin-1 as UTF-16, which turns UTF-8 ones into random Chinese characters.
+    function songMp3Comment(string $file): string {
+        $tags = songTagInfo($file)['tags'] ?? [];
+        $all  = (array) ($tags['id3v2']['comment'] ?? $tags['id3v1']['comment'] ?? []);
+        return songTagText(reset($all));
+    }
+
     // Cache name for a song's metadata. "tags2:" marks non-MP3 entries read with
     // songTagInfo(), so older entries without tags or duration are ignored.
     function songMetaCacheKey(string $file, string $prefix = ''): string {
@@ -234,6 +242,7 @@
     // Everything the song info card shows: getSongMeta() plus genre, track,
     // comment and the audio stream (bitrate, sample rate, channels). Cached in
     // cache/meta/ under its own key, so the song table's lighter read stays cheap.
+    // ("details2:": older entries may hold garbled MP3 comments.)
     function getSongDetails(string $file, bool $raw = false): array {
         $details = getSongMeta($file, true) + [
             'genre' => '', 'track' => '', 'comment' => '', 'seconds' => 0,
@@ -247,7 +256,7 @@
         $details['size']     = filesize($file);
         $details['modified'] = filemtime($file);
         $cacheDir = __DIR__ . '/cache/meta';
-        $cached   = $cacheDir . '/' . songMetaCacheKey($file, 'details:') . '.json';
+        $cached   = $cacheDir . '/' . songMetaCacheKey($file, 'details2:') . '.json';
         if (is_file($cached) && filemtime($cached) >= $details['modified']) {
             $data = json_decode((string) @file_get_contents($cached), true);
             if (is_array($data)) {
@@ -262,7 +271,7 @@
                 $tags = (array) $info->tags;
                 $details['genre']   = songGenreName(songTagText($tags['genre'] ?? ''));
                 $details['track']   = songTagText($tags['track'] ?? '');
-                $details['comment'] = songTagText($tags['comment'] ?? '');
+                $details['comment'] = songMp3Comment($file);
                 $details['seconds'] = (int) round((float) $info->duration);
                 $details['bitrate'] = (int) round((int) $info->bitRate / 1000);
                 $details['sampleRate'] = (int) $info->sampleRate;
