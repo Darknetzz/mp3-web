@@ -31,6 +31,10 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
 - The selection follows playback when the selected row is the song that was playing.
 - The song list only scrolls to the playing song when it is off screen.
+- **Song table** uses DataTables instead of bootstrap-table. Search matches words in any order (put
+  a phrase in "quotes" to match it exactly), and a third click on a column header restores the
+  original order. The refresh button, which did nothing, is gone.
+- Updated jQuery (4.1), Tabler (1.8), qrcode-generator (2.0), Lucide icons, getID3 and phpdotenv.
 - Docker: base image is `php:8.5.12-apache`.
 
 ### Fixed

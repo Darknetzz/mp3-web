@@ -498,6 +498,7 @@ VERSION  = "vX.Y.Z"
 | `waveform.js` | Playbar waveform (Web Audio analyser) |
 | `session.js` | Listening session sync and session modal |
 | `playlists.js` | Playlist bar and views, ⋯ song menu, favorites, drag-to-reorder |
+| `songtable.js` | Song table (DataTables): columns, sorting, search, List/Grid view |
 | `queue.js` | Queue side panel: now playing, queue (drag to reorder), next from the play context |
 | `lyrics.js` | Lyrics panel: synced highlighting, click to seek |
 | `style.css` | Custom styles |

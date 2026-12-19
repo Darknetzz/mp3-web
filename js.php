@@ -146,18 +146,6 @@
   }
   window.skipBadSpot = skipBadSpot;
 
-  /* ───────────────────────── Table sorters (bootstrap-table) ──────────────── */
-  function durationSorter(a, b) {
-    var secs = function(v) {
-      var parts = String(v).replace(/<[^>]*>/g, "").trim().split(":").map(Number);
-      return parts.reduce(function(acc, n) { return acc * 60 + (isNaN(n) ? 0 : n); }, 0);
-    };
-    return secs(a) - secs(b);
-  }
-  function sizeSorter(a, b) {
-    return (parseFloat(String(a).replace(/<[^>]*>/g, "")) || 0) - (parseFloat(String(b).replace(/<[^>]*>/g, "")) || 0);
-  }
-
   /* ─────────────────────────── FUNCTION: songUrl ──────────────────────────── */
   // Absolute, encoded URL for a song (Cast devices need an absolute URL).
   // stream.php serves it, since music folders can be outside the web root.
@@ -414,7 +402,7 @@
   var libraryByName = {};   // file name -> String(id)
   function initLibrary() {
     if (library) return;
-    library = playlistTable.bootstrapTable('getData').slice();
+    library = songTable.rows();
     library.forEach(function(row) {
       row.id = String(row.id).trim();
       var name = urldecode(row.filename).trim();
@@ -448,7 +436,7 @@
   function contextOrder() {
     initLibrary();
     if (sameContext(playContext, currentView())) {
-      return playlistTable.bootstrapTable('getData').map(function(r) { return String(r.id); });
+      return songTable.rows().map(function(r) { return String(r.id); });
     }
     if (playContext.type === "playlist" && window.playlistsUI) {
       var ids = playlistsUI.orderFor(playContext.id);
@@ -686,7 +674,7 @@
     delete libraryByName[row._song];
     queue = queue.filter(function(q) { return String(q) !== id; });
     if (selectedId === id) selectedId = null;
-    playlistTable.bootstrapTable('removeByUniqueId', id);
+    songTable.remove(id);
     queueChanged();
   }
 
@@ -1275,15 +1263,6 @@
       setPlayerExpanded(on);
       try { localStorage.setItem("playerExpanded", on ? "1" : "0"); } catch (e) {}
     });
-    // List / Grid view of the songs (bootstrap-table's card view), remembered per browser
-    var savedGrid = false;
-    try { savedGrid = localStorage.getItem("songView") === "grid"; } catch (e) {}
-    if (savedGrid && !playlistTable.bootstrapTable("getOptions").cardView) {
-      playlistTable.bootstrapTable("toggleView");
-    }
-    playlistTable.on("toggle.bs.table", function(e, cardView) {
-      try { localStorage.setItem("songView", cardView ? "grid" : "list"); } catch (err) {}
-    });
     // Pad the page by the playbar's real height so it never covers the last songs
     function syncPlayerHeight() {
       if (!playerBar[0]) return;
@@ -1299,9 +1278,7 @@
       toggleFade(target);
     });
 
-    /* ───────────────────────────── Cursor pointer ───────────────────────────── */
-    $('#playlistTable').on('post-body.bs.table', function () {
-      $('#playlistTable').find('td[data-field="name"]').addClass('cursor-pointer');
+    playlistTable.on('songs:draw', function () {
       if (selectedId !== null) selectSong(selectedId); // keep the selection after re-renders
     });
 
@@ -1320,10 +1297,8 @@
     window.addEventListener("pagehide", saveState);
 
     /* ──────────────────────── NOTE: table event listeners ──────────────────────── */
-    playlistTable.on('click-cell.bs.table', function (e, field, value, row, $element) {
-      // e: Event object
+    playlistTable.on('songs:click', function (e, field, row, $element) {
       // field: The field name of the clicked cell
-      // value: The value of the clicked cell
       // row: The entire row data object
       // $element: The jQuery object of the clicked cell element
 
@@ -1369,7 +1344,7 @@
 
     // Double-click (double-tap on most touch browsers) plays the song
     var noDblClick = ['favorite', 'more', 'delete', 'download', 'queue', 'cover'];
-    playlistTable.on('dbl-click-cell.bs.table', function (e, field, value, row) {
+    playlistTable.on('songs:dblclick', function (e, field, row) {
       if (noDblClick.indexOf(field) !== -1) return;
       selectSong(String(row.id).trim());
       playSelected();
@@ -1635,8 +1610,8 @@
       if (key === "compact_rows") playlistTable.toggleClass("table-sm", asBool(value));
       if (key === "default_sort" || key === "default_sort_order") {
         var sortName = settingValue("default_sort");
-        if (["name", "duration", "size", "date"].indexOf(sortName) !== -1 && playlistTable.data("bootstrap.table")) {
-          playlistTable.bootstrapTable("sortBy", { field: sortName, sortOrder: settingValue("default_sort_order") === "desc" ? "desc" : "asc" });
+        if (["name", "duration", "size", "date"].indexOf(sortName) !== -1) {
+          songTable.sortBy(sortName, settingValue("default_sort_order"));
         }
       }
       if (playerClassKeys[key]) {

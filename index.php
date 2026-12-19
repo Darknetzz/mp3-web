@@ -15,27 +15,18 @@ $me = currentUser();
     <meta name="theme-color" content="#2fb344">
     <title><?= getConfig("site_title") ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="https://code.jquery.com/jquery-4.0.0.min.js" integrity="sha384-fgGyf7Mo7DURSOMnOy7ed+dkq5Job205Gnzu6QIg0BOHKaqt4D76Dt8VlDCzcMHV" crossorigin="anonymous"></script>
+    <script src="https://code.jquery.com/jquery-4.1.0.min.js" integrity="sha384-UGSi5euAzE1p4sK41+yKs3vtdPcidmaW6fY2NUITZkjIPyMVUUYB/BV4A5Oa8uu2" crossorigin="anonymous"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.4/dist/js/tabler.min.js" integrity="sha384-kpYFZpKE7QEV4IYuIatS6xC/fQcrKph3wb7YPoOznHj5g5Kwa+RhX+/zrGUmm9k/" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.4/dist/css/tabler.min.css" integrity="sha384-+YtspJF2L+4VLu1yrWfgSSmCUujhd1W+ji1C5TxKZeErkdVQQVTgKFBXiMcDf7VO" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/js/tabler.min.js" integrity="sha384-N/fjpVdsc0ozKU5ZhJwvVGDvKPDt5qYyHUsJK7CQ52qHUPv2aXpDIruH0PRR78ak" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler.min.css" integrity="sha384-gshLz5eAQtwUlZfDSwboFHhHku0RgNjy7FdHZRXdOEjqSDVHzEa+evUK4cQDhj0o" crossorigin="anonymous">
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.28.0/dist/bootstrap-table.min.js" integrity="sha384-8rz2EDULrxGjqTDNDyKc9zEpyD/RthtjiBdE5Prl4FF0Qdevv//gAu603sSFABcK" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.28.0/dist/bootstrap-table.min.css" integrity="sha384-0sajwRCyTnwBOV6ttb9YAE5jXLlpx/g/XFmbZmz3nGaTSdo0vx0i4i8K60gPnIAy" crossorigin="anonymous">
-    <script>
-      // Lucide icons for bootstrap-table's toolbar (masks defined in assets/icons/table.css)
-      $.extend($.fn.bootstrapTable.defaults, {
-        iconsPrefix: "lucide-i",
-        formatToggleOn: function () { return "Grid view"; },
-        formatToggleOff: function () { return "List view"; },
-        icons: {
-          refresh: "icon-refresh-cw", toggleOff: "icon-layout-grid", toggleOn: "icon-list",
-          columns: "icon-columns-3", search: "icon-search", clearSearch: "icon-trash-2",
-          detailOpen: "icon-plus", detailClose: "icon-minus", fullscreen: "icon-maximize",
-          paginationSwitchDown: "icon-chevron-down", paginationSwitchUp: "icon-chevron-up"
-        }
-      });
-    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-bs5@3.1.8/css/dataTables.bootstrap5.min.css" integrity="sha384-OZKa6QSlaaq/LGR1sBFkYhC0c/nacIFh1chsblhDUxggC9Zb0XLEEMs95i1Kydnt" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-buttons-bs5@4.1.4/css/buttons.bootstrap5.min.css" integrity="sha384-ys2qCyYVNhn8VsCr+WK5mt1Q9u/v8xEwSANgSdv34gDwFq1GjCLL56QiAKzXpzXk" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/datatables.net@3.1.8/js/dataTables.min.js" integrity="sha384-db9oumPM423EegB6BjeUhpz9Z4frvJn1awTYn6d+g4tWBZR2yCZJapTLThWOLHCd" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/datatables.net-bs5@3.1.8/js/dataTables.bootstrap5.min.js" integrity="sha384-2JCJ65zPWIsFF9Flk2ZSwukEbtRkZygX6+sTerFFqbL7dwPDVsMf2FR3r3XDAub0" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons@4.1.4/js/dataTables.buttons.min.js" integrity="sha384-RlrRYdhbKJjszH4xMfbJwGszbO+bM6ptOYW1lqORYh+g2JZaxA8D+CwxSVq/zyi+" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons-bs5@4.1.4/js/buttons.bootstrap5.min.js" integrity="sha384-hHInxvsn5D3K6vnAgjuiSpnXcnLKxNnMDzSqfgEIbLWrwbx+hG5C+wBEGARfUeSU" crossorigin="anonymous"></script>
+    <script src="songtable.js?v=<?= @filemtime(__DIR__ . '/songtable.js') ?>"></script>
     <link rel="stylesheet" href="assets/icons/table.css?v=<?= @filemtime(__DIR__ . '/assets/icons/table.css') ?>">
 
     <script src="https://unpkg.com/dropzone@6.3.5/dist/dropzone-min.js" integrity="sha384-wHTterC8uaPhGVKg8kmSlqcmI8CCFkOI+Mn51O3udobTBX0vQLs6a18vJqh0AnW3" crossorigin="anonymous"></script>
@@ -68,14 +59,16 @@ $musicFiles = musicLibrary(); // song key => absolute path, from every music fol
 
 $columns = [
   "id" => [
-    "card"     => false,
+    "class"    => "text-muted",
     "name"     => "#",
     "sortable" => true,
+    "sort"     => "number",
     "field"    => "id",
     "visible"  => false,
     "align"    => null,
   ],
   "cover" => [
+    "class"    => "coverCell",
     "name"       => "",
     "field"      => "cover",
     "visible"    => true,
@@ -83,18 +76,18 @@ $columns = [
     "switchable" => false,
     "searchable" => false,
     "width"      => 48,
-    "textFormatter" => "coverFormatter",
+    "formatter" => "coverFormatter",
   ],
   "name" => [
+    "class"    => "cursor-pointer",
     "name"          => "Name",
     "sortable"      => true,
     "field"         => "name",
     "visible"       => true,
     "align"         => null,
-    "textFormatter" => "nameFormatter",
+    "formatter" => "nameFormatter",
   ],
   "filename" => [
-    "card"     => false,
     "name"     => "Filename",
     "sortable" => true,
     "field"    => "filename",
@@ -102,7 +95,6 @@ $columns = [
     "align"    => null,
   ],
   "folder" => [
-    "card"     => false,
     "name"     => "Folder",
     "sortable" => true,
     "field"    => "folder",
@@ -115,7 +107,6 @@ $columns = [
     "field"    => "title",
     "visible"  => false,
     "align"    => null,
-    "card"     => false,
   ],
   "artist" => [
     "name"     => "Artist",
@@ -123,7 +114,6 @@ $columns = [
     "field"    => "artist",
     "visible"  => false,
     "align"    => null,
-    "card"     => false,
   ],
   "album" => [
     "name"     => "Album",
@@ -131,7 +121,6 @@ $columns = [
     "field"    => "album",
     "visible"  => false,
     "align"    => null,
-    "card"     => false,
   ],
   "year" => [
     "name"     => "Year",
@@ -139,28 +128,27 @@ $columns = [
     "field"    => "year",
     "visible"  => false,
     "align"    => null,
-    "card"     => false,
   ],
   "duration" => [
-    "card"     => false,
+    "class"    => "durationCol",
     "name"     => "Duration",
     "sortable" => true,
     "field"    => "duration",
-    "sorter"   => "durationSorter",
+    "sort"     => "duration",
     "visible"  => true,
     "align"    => null,
   ],
   "size" => [
-    "card"     => false,
+    "class"    => "sizeCol",
     "name"     => "Size",
     "sortable" => true,
     "field"    => "size",
-    "sorter"   => "sizeSorter",
+    "sort"     => "number",
     "visible"  => false,
     "align"    => null,
   ],
   "date" => [
-    "card"     => false,
+    "class"    => "dateCol",
     "name"     => "Date",
     "sortable" => true,
     "field"    => "date",
@@ -173,9 +161,13 @@ $columns = [
     "visible"   => true,
     "align"     => "center",
     "formatter" => "favoriteFormatter",
+    "searchable" => false,
+    "switchable" => false,
+    "width"      => 44,
   ],
   "queue" => [
-    "card"     => false,
+    "class"   => "action",
+    "searchable" => false,
     "name"    => "Queue",
     "field"   => "queue",
     "visible" => true,
@@ -187,16 +179,21 @@ $columns = [
     "visible"   => true,
     "align"     => "center",
     "formatter" => "moreFormatter",
+    "searchable" => false,
+    "switchable" => false,
+    "width"      => 44,
   ],
   "download" => [
-    "card"     => false,
+    "class"   => "action",
+    "searchable" => false,
     "name"    => "Download",
     "field"   => "download",
     "visible" => false,
     "align"   => "center",
   ],
   "delete" => [
-    "card"     => false,
+    "class"   => "action",
+    "searchable" => false,
     "name"    => "Delete",
     "field"   => "delete",
     "visible" => false,
@@ -425,53 +422,26 @@ if (!$navSidebar) {
 }
 echo '
 <div id="playlistHeader" class="playlistHeader" style="display:none;"></div>
-<div id="toolbar"></div>
-<table id="playlistTable" data-toolbar="#toolbar" class="table table-striped'.(getConfig('compact_rows') ? ' table-sm' : '').'"'.$sortAttrs.'
-  data-toggle="table" 
-  data-search="true"  
-  data-show-refresh="true"
-  data-show-toggle="true"
-  data-show-columns="true"
-  data-show-columns-toggle-all="true"
-  data-show-export="true"
-  data-unique-id="id"
-  data-escape="false"
->
+<table id="playlistTable" class="table table-striped'.(getConfig('compact_rows') ? ' table-sm' : '').'"'.$sortAttrs.'>
   <thead id="playlistHead">
-  <tr>
-  ';
+  <tr>';
+  $tableColumns = []; // read by songtable.js
   foreach ($columns as $key => $column) {
-    $visible  = isset($column['visible']) && $column['visible'] ? 'true' : 'false';
-    $sortable = isset($column['sortable']) && $column['sortable'] ? 'true' : '';
-    $align    = isset($column['align']) ? $column['align'] : '';
-    $name     = isset($column['name']) ? htmlspecialchars($column['name']) : '';
-    $sorter   = isset($column['sorter']) ? ' data-sorter="'.$column['sorter'].'"' : '';
-    $sorter  .= isset($column['formatter']) ? ' data-formatter="'.$column['formatter'].'" data-switchable="false" data-width="44"' : '';
-    $sorter  .= isset($column['switchable']) && !$column['switchable'] && !isset($column['formatter']) ? ' data-switchable="false"' : '';
-    $sorter  .= isset($column['searchable']) && !$column['searchable'] ? ' data-searchable="false"' : '';
-    $sorter  .= isset($column['card']) && !$column['card'] ? ' data-card-visible="false"' : '';
-    $sorter  .= isset($column['width']) ? ' data-width="'.(int) $column['width'].'"' : '';
-    // A formatter for a text column: search still matches the plain value, not the markup
-    $sorter  .= isset($column['textFormatter']) ? ' data-formatter="'.$column['textFormatter'].'" data-search-formatter="false"' : '';
-    echo '<th 
-      data-sortable="'.$sortable.'"
-      data-align="'.$align.'"
-      data-field="'.$key.'"'.$sorter.'
-      data-visible="'.$visible.'"
-      data-sortable="'.$sortable.'"
-      data-align="'.$align.'">
-        '.$name.'</th>';
+    $tableColumns[] = [
+      'field'      => $key,
+      'visible'    => !empty($column['visible']),
+      'sortable'   => !empty($column['sortable']),
+      'searchable' => $column['searchable'] ?? true,
+      'switchable' => $column['switchable'] ?? true,
+      'width'      => $column['width'] ?? null,
+      'className'  => trim(($column['class'] ?? '').(($column['align'] ?? '') === 'center' ? ' text-center' : '')),
+      'sort'       => $column['sort'] ?? null,
+      'formatter'  => $column['formatter'] ?? null,
+    ];
+    echo '<th data-field="'.$key.'">'.htmlspecialchars($column['name'] ?? '').'</th>';
   }
-    // <th data-sortable="true" data-field="id" data-visible="false">#</th>
-    // <th data-sortable="true" data-field="name">Name</th>
-    // <th data-sortable="true" data-field="filename" data-visible="false">Filename</th>
-    // <th data-sortable="true" data-field="duration">Duration</th>
-    // <th data-sortable="true" data-field="size" data-visible="false">Size</th>
-    // <th data-sortable="true" data-field="date" data-visible="false">Date</th>
-    // <th data-field="queue" data-align="center">Queue</th>
-    // <th data-field="download" data-visible="false" data-align="center">Download</th>
-    // <th data-field="delete" data-visible="false" data-align="center">Delete</th>
   echo '</tr>
+  </thead>
   <tbody id="playlistBody">
   ';
 $i = 1;
@@ -518,6 +488,7 @@ foreach ($musicFiles as $file => $filePath) {
     $i++;
 }
 echo '</tbody></table>';
+echo '<script>window.songColumns = '.json_encode($tableColumns).';</script>';
 echo '</div></div>';
 echo '</div>'; // .appLayout
 ?>
@@ -531,7 +502,7 @@ echo '</div>'; // .appLayout
 <script src="audiograph.js?v=<?= @filemtime(__DIR__ . '/audiograph.js') ?>"></script>
 <script src="waveform.js?v=<?= @filemtime(__DIR__ . '/waveform.js') ?>"></script>
 <script src="cast.js?v=<?= @filemtime(__DIR__ . '/cast.js') ?>"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
 <script src="session.js?v=<?= @filemtime(__DIR__ . '/session.js') ?>"></script>
 <script src="dnd.js?v=<?= @filemtime(__DIR__ . '/dnd.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>

@@ -266,7 +266,7 @@
 
   // The "Next from" list follows the table when the context is the shown view
   // (sorting, searching, switching playlists).
-  $("#playlistTable").on("post-body.bs.table", refresh);
+  $("#playlistTable").on("songs:draw", refresh);
 
   /* ──────────────────────────────── Startup ──────────────────────────────── */
   window.queuePanel = { refresh: refresh, toggle: toggle, open: function () { setOpen(true); }, close: function () { if (isOpen()) setOpen(false); } };
