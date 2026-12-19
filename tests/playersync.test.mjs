@@ -21,7 +21,7 @@ async function account() {
   const admin = await new Client(server.url).login("anna", "test-anna");
   const made = await admin.api("usersCreate", { username: name, password: "test-" + name, role: "user" });
   assert.equal(made.status, "success", made.response);
-  return () => new Client(server.url).login(name, "test-" + name);
+  return Object.assign(() => new Client(server.url).login(name, "test-" + name), { user: name });
 }
 
 const pages = [];
@@ -99,7 +99,7 @@ async function open(signIn, { storage = {}, locks } = {}) {
   vm.createContext(w);
   vm.runInContext(script, w, { filename: "playersync.js" });
   const page = {
-    w, audio, log, storage,
+    w, audio, log, storage, user: signIn.user,
     get remote() { return !!w.player.remote?.mirror; },
     close() { timers.forEach(clearTimeout); w.setTimeout = () => 0; },
   };
@@ -157,6 +157,22 @@ test("casting from a remote takes over, and the old device goes quiet", async ()
   await until("b lets go of the speaker", () => b.remote);
   assert.ok(b.log.includes("released to Kitchen"), b.log.join());
   assert.equal(b.audio.paused, true);
+});
+
+test("a page opened after the playing device vanished starts where it was", async () => {
+  const signIn = await account();
+  const a = await open(signIn);
+  a.w.playSong(0, { startTime: 20 });
+  const user = `(SELECT id FROM users WHERE username = '${a.user}')`;
+  await until("a is active", () => server.sql(`SELECT * FROM player_state WHERE user_id = ${user}`).length);
+  a.close();
+  await new Promise((r) => setTimeout(r, 300)); // a request still on its way
+  server.sql(`UPDATE player_state SET updated_ms = updated_ms - 3600000 WHERE user_id = ${user}`);
+  server.sql(`UPDATE player_devices SET last_seen_ms = last_seen_ms - 3570000 WHERE user_id = ${user}`);
+  const b = await open(signIn);
+  assert.equal(b.remote, false);
+  assert.equal(b.w.songName, SONGS[0]);
+  assert.ok(Math.abs(b.w.player.getTime() - 50) < 3, "at " + b.w.player.getTime());
 });
 
 test("playing separately leaves the other device alone", async () => {

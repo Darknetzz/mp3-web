@@ -154,7 +154,9 @@
   function positionNow() {
     if (!state || !state.song) return 0;
     var p = +state.position || 0;
-    if (state.playing && !state.waiting_for) p += Math.max(0, now() - stateAt) / 1000;
+    // The active device vanished: nobody knows whether it played on
+    var until = view.lost_ms ? Math.min(now(), view.lost_ms) : now();
+    if (state.playing && !state.waiting_for) p += Math.max(0, until - stateAt) / 1000;
     return state.duration ? Math.min(p, state.duration) : p;
   }
   // Until the active device answers, show what it will probably say.

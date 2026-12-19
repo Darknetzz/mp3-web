@@ -123,6 +123,40 @@ test("closing the page pauses, unless it casts", async () => {
   assert.equal(dev.alive, false);
 });
 
+// As if the device last reported and was last heard from this long ago
+const vanish = (device, reported, seen) => {
+  server.sql(`UPDATE player_state SET updated_ms = updated_ms - ${reported}`);
+  age(device, seen);
+};
+const near = (value, expected) => assert.ok(Math.abs(value - expected) < 3, `${value} is not about ${expected}`);
+
+test("the position stops when the playing device vanishes", async () => {
+  await sync(A, { state: state(), claim: 1 });
+  vanish(A, 3600000, 3480000); // heard from for two minutes after the report
+  const b = await sync(B);
+  near((b.data.lost_ms - b.data.updated_ms) / 1000, 120);
+  const t = await anna.api("playerTransfer", { device: B, target: B });
+  near(t.data.state.position, 130);
+  assert.equal(t.data.lost_ms, null);
+});
+
+test("a vanished device that comes back goes on from where it was", async () => {
+  await sync(A, { state: state(), claim: 1 });
+  vanish(A, 3600000, 3480000);
+  const a = await sync(A);
+  near(a.data.state.position, 130);
+  near((a.data.server_ms - a.data.updated_ms) / 1000, 0);
+  assert.equal(a.data.lost_ms, null);
+});
+
+test("a speaker plays on without its page, for a while", async () => {
+  await sync(A, { state: state(), claim: 1, cast: "Kitchen" });
+  vanish(A, 120000, 120000);
+  assert.equal((await sync(B)).data.lost_ms, null);
+  vanish(A, 3600000, 3600000);
+  assert.notEqual((await sync(B)).data.lost_ms, null);
+});
+
 test("accounts don't see or reach each other", async () => {
   await sync(A, { state: state(), claim: 1 });
   const b = await sync(B, {}, bob);

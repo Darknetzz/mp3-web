@@ -10,6 +10,7 @@
 
 const PLAYER_ALIVE_MS       = 45000;      // not heard from for this long: the device is gone
 const PLAYER_SEEN_EVERY_MS  = 10000;      // don't write last_seen more often than this
+const PLAYER_SPEAKER_MS     = 1800000;    // a speaker whose page is gone may still play (SPEAKER_MS in playersync.js)
 const PLAYER_COMMAND_TTL_MS = 15000;      // a device that wakes up later doesn't run it
 const PLAYER_COMMAND_KEEP   = 60000;      // ... but the sender can still see it went unanswered
 const PLAYER_COMMAND_MAX    = 65536;      // bytes
@@ -86,11 +87,24 @@ function playerAlive(?array $device, int $now): bool {
     return $device !== null && $now - (int) $device['last_seen_ms'] <= PLAYER_ALIVE_MS;
 }
 
+/**
+ * When the active device vanished while playing: the last time it was heard
+ * from. Nobody knows whether it played on, so the position stops there. Null
+ * while it is there, or while a speaker may still be playing without its page.
+ */
+function playerLostAt(array $row, int $now): ?int {
+    $device = playerDevice((int) $row['user_id'], (string) $row['device_id']);
+    if (playerAlive($device, $now)) return null;
+    $updated = (int) $row['updated_ms'];
+    if ($device && $device['cast_name'] !== '' && $now - $updated < PLAYER_SPEAKER_MS) return null;
+    return max($updated, (int) ($device['last_seen_ms'] ?? 0));
+}
+
 /** The state with the position it has at $now. */
 function playerStateAt(array $row, int $now): array {
     $state = json_decode((string) $row['state'], true) ?: [];
     if (!empty($state['playing'])) {
-        $state['position'] += ($now - (int) $row['updated_ms']) / 1000;
+        $state['position'] += ((playerLostAt($row, $now) ?? $now) - (int) $row['updated_ms']) / 1000;
         if (!empty($state['duration'])) $state['position'] = min($state['position'], $state['duration']);
     }
     return $state;
@@ -127,6 +141,7 @@ function playerView(int $user, string $me, int $known = -1): array {
         "active"     => $active,
         "version"    => $version,
         "updated_ms" => (int) $row['updated_ms'],
+        "lost_ms"    => playerLostAt($row, $now),
         "state"      => $version !== $known ? (json_decode((string) $row['state'], true) ?: null) : null,
         "devices"    => $devices,
         "commands"   => $commands,
@@ -212,7 +227,15 @@ function playerSync(int $user, string $me, array $in): void {
             return false;
         });
     } else {
-        playerTouch($user, $me, $in, $now);
+        playerLocked(function () use ($user, $me, $in, $now) {
+            // Back after it vanished: go on from where it was last heard from
+            $row = playerRow($user);
+            if ($row['device_id'] === $me && playerLostAt($row, $now) !== null) {
+                $state = playerStateAt($row, $now);
+                if (!empty($state['playing'])) playerRowSave($user, $me, $state, $now);
+            }
+            playerTouch($user, $me, $in, $now);
+        });
     }
     $known = $denied ? -1 : (int) ($in['version'] ?? -1);
     apiResponse($denied ? "conflict" : "success", $denied ? "Another device is playing." : "ok", playerView($user, $me, $known));
