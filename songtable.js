@@ -244,8 +244,13 @@ window.songTable = (function () {
     remove: function (id) { api.rows(byId(id)).remove().draw(false); },
     // Redraw a song after its row object changed.
     update: function (id) { api.rows(byId(id)).invalidate("data").draw(false); },
-    // Used when the default_sort setting changes; replaces the remembered sort.
-    sortBy: function (field, dir) { saveSort(field + ":" + dir); api.order(orderFor({ field: field, dir: dir })).draw(); },
+    // Used when the default_sort setting changes; replaces the library's remembered
+    // sort ("" for folder order). A playlist on screen keeps its order.
+    sortBy: function (field, dir) {
+      var order = orderFor({ field: field, dir: dir });
+      saveSort(order.length ? field + ":" + order[0][1] : "");
+      if (inLibrary) api.order(order).draw();
+    },
     isSorted: function () { return api.order().some(function (o) { return !!o[1]; }); },
     search: function (text) {
       api.search(text).draw();

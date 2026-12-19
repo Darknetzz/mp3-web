@@ -40,7 +40,7 @@
   function flags() {
     return "t=" + Math.round(lastRemoteTime) + "/" + Math.round(lastDuration) +
       " wasPlaying=" + wasPlaying + " loading=" + loadingMedia + " stopped=" + userStopped +
-      " handled=" + finishedHandled;
+      " handled=" + finishedHandled + " error=" + errorHandled;
   }
 
   // Advance to the next song exactly once per track, whichever signal comes first.
@@ -340,6 +340,7 @@
       lastRemoteTime  = startTime || 0;
       session.loadMedia(request).then(
         function () {
+          if (token !== loadToken) return; // a newer song is loading
           loadingMedia = false;
           var media = currentMedia();
           // It may already have moved on to another song (checkAdvance follows it)
@@ -363,6 +364,7 @@
             return;
           }
           loadingMedia = false;
+          watchedMedia = null; // the old media's error must not be handled again
           console.error("Cast: load failed", err);
           showToast("Could not cast this song: " + (err && err.code ? err.code : err), "danger");
         }
@@ -415,8 +417,8 @@
   // (never loaded, load failed, finished, stopped or taken over by another app).
   // Not session.getMediaSession(): that hides media which ever had an idleReason,
   // and the SDK doesn't clear it when the speaker goes on to its next queued song.
-  function currentMedia() {
-    var session = currentSession();
+  function currentMedia(of) {
+    var session = of || currentSession();
     var all     = (session && session.getSessionObj().media) || [];
     for (var i = all.length - 1; i >= 0; i--) {
       if (all[i].playerState !== chrome.cast.media.PlayerState.IDLE) return all[i];
@@ -486,9 +488,9 @@
     castBtn().removeClass("btn-ghost-secondary").addClass("btn-primary");
 
     // Reloaded the page while already casting: adopt what the speaker is playing.
-    var media = session.getMediaSession();
+    var media = currentMedia(session);
     var MS = chrome.cast.media.PlayerState;
-    if (resumed && media && media.media && media.playerState !== MS.IDLE) {
+    if (resumed && media && media.media) {
       watchMedia(media);
       currentItemId  = media.currentItemId !== undefined ? media.currentItemId : null;
       knownTail      = tailOf(media) || [];
@@ -537,6 +539,7 @@
     knownTail     = [];
     watchedMedia  = null;
     loadingMedia  = false;
+    errorHandled  = false;
     userStopped   = false;
     wasPlaying    = false;
     lastDuration  = 0;

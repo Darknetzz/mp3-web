@@ -443,7 +443,7 @@
       if (ids && ids.length) return ids;
     }
     return (songTable.libraryRows() || library)
-      .filter(function(r) { return library.indexOf(r) !== -1; }) // skip deleted songs
+      .filter(function(r) { return libraryById[r.id] === r; }) // skip deleted songs
       .map(function(r) { return r.id; });
   }
 
@@ -1614,6 +1614,8 @@
         var sortName = settingValue("default_sort");
         if (["name", "duration", "size", "date"].indexOf(sortName) !== -1) {
           songTable.sortBy(sortName, settingValue("default_sort_order"));
+        } else if (key === "default_sort") {
+          songTable.sortBy("", ""); // none: back to folder order
         }
       }
       if (playerClassKeys[key]) {

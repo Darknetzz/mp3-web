@@ -9,7 +9,8 @@ All notable changes to mp3-web are documented here. The format is based on
 ### Added
 
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
-  works in grid view too, and the library's sort is remembered per browser.
+  works in grid view too, and the library's sort is remembered per browser. Changing the default sort
+  in Settings applies to the library only; a playlist on screen keeps its order.
 - **Listening sessions:** when joining, a guest can pick "My speaker" or "Host's speaker only". On the
   host's speaker, their device stays in sync but muted and works as a remote. A switch in the session
   changes this, and the choice is remembered per browser.
