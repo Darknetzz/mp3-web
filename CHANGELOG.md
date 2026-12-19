@@ -6,6 +6,10 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-19
+
+One player shared by all your devices, listening history and profiles, drag-and-drop covers and uploads.
+
 ### Added
 
 - **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
@@ -62,6 +66,7 @@ All notable changes to mp3-web are documented here. The format is based on
   original order. The refresh button, which did nothing, is gone.
 - Updated jQuery (4.1), Tabler (1.8), qrcode-generator (2.0), Lucide icons, getID3 and phpdotenv.
 - Docker: base image is `php:8.6.1-apache`.
+- **License:** mp3-web is now licensed under [AGPL-3.0-or-later](LICENSE).
 
 ### Fixed
 
@@ -296,7 +301,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...dev
+[2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Darknetzz/mp3-web/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/Darknetzz/mp3-web/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/Darknetzz/mp3-web/compare/v1.4.3...v1.4.4
