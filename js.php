@@ -13,6 +13,12 @@
     return '<svg class="lucide icon-' + name + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false">' +
            '<use href="' + ICON_SPRITE + '#' + name + '"></use></svg>';
   }
+  // A user's round picture: their image (avatar: its token, or null) over their initial
+  function userAvatarHtml(id, name, avatar, cls) {
+    var span = $('<span class="userAvatar" aria-hidden="true"></span>').addClass(cls || "").text(String(name || "").charAt(0).toUpperCase());
+    if (avatar) span.append($('<img alt="" onerror="this.remove()">').attr("src", "api.php?action=userAvatar&id=" + id + "&v=" + encodeURIComponent(avatar)));
+    return span[0].outerHTML;
+  }
   var pauseIconHTML         = '<?= icon('pause', filled: true) ?>';
   var playIconHTML          = '<?= icon('play', filled: true) ?>';
   var playing               = false;
@@ -34,9 +40,10 @@
   var successClass          = "text-success border border-success is-valid";
   var csrfToken             = '<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
   var demoMode              = <?= json_encode(getConfig("env") === "demo") ?>; // file and playlist actions are disabled
+  var uploadMax             = <?= json_encode(uploadMaxBytes()) ?>; // bytes per request, 0: no limit
   // Signed-in user (or the stand-in when login is off). isAdminUser only hides
   // controls; the server checks every action itself.
-  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn()] : null) ?>;
+  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn(), "track_history" => !empty(currentUser()['track_history']), "avatar_crop" => (string) (currentUser()['avatar_crop'] ?? '')] : null) ?>;
   var isAdminUser           = <?= json_encode(isAdmin()) ?>;
   // Cast devices and external players have no session: media URLs carry a signed token.
   var mediaToken            = <?= json_encode(authRequired() ? streamToken() : "") ?>;
@@ -80,6 +87,8 @@
   var sessionCode           = <?= json_encode(sessionValidCode($_SESSION['session_code'] ?? null) ? $_SESSION['session_code'] : null) ?>;
   var displayName           = <?= json_encode(sessionDisplayName()) ?>;
   var userPrefs             = <?= json_encode(userPrefs()) ?>;
+  // The account's player, shared by its devices (playersync.js); null without an account
+  var playerShare           = <?= json_encode(playerSyncEnabled() ? playerView(currentUserId(), '') : null) ?>;
 
   /* ───────────────────────── Listening session hooks ──────────────────────── */
   // session.js defines window.sessionSync. These stay no-ops outside a session.
@@ -92,6 +101,12 @@
   }
   function sessionChanged(override) {
     if (window.sessionSync) sessionSync.localChange(override);
+    if (window.playerSync) playerSync.changed(override);
+  }
+  // Another of the user's devices is playing (playersync.js): it carries out the
+  // command instead of this page. True when it was passed on.
+  function forwarded(command) {
+    return !!(window.playerSync && playerSync.forward(command));
   }
   // Called when the current song finishes (locally or on a Cast speaker).
   // True while the next song starts because the last one finished, so
@@ -170,6 +185,10 @@
     isRemote: function() {
       return this.remote !== null;
     },
+    // `remote` is another device of this user, not a speaker (playersync.js)
+    isMirror: function() {
+      return !!(this.remote && this.remote.mirror);
+    },
     load: function(name, opts) {
       opts = opts || {};
       var autoplay  = opts.autoplay !== false;
@@ -216,6 +235,7 @@
           // Some browsers fire "play" before refusing: don't leave the button on Pause.
           if (self.audio().paused) setPlayingUI(false);
           if (window.sessionSync) sessionSync.playBlocked();
+          if (window.playerSync) playerSync.playBlocked();
         }
       });
     },
@@ -303,7 +323,8 @@
       playPauseBtn.html(playIconHTML);
       changeFavicon("favicon_pause.ico?v=<?= @filemtime(__DIR__ . '/favicon_pause.ico') ?>");
     }
-    if ('mediaSession' in navigator) {
+    // Not for another device's music: it has its own media controls
+    if ('mediaSession' in navigator && !player.isMirror()) {
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
     }
     if (window.waveform) {
@@ -331,7 +352,7 @@
   /* ─────────────────────── FUNCTION: updateMediaMetadata ──────────────────── */
   // Artwork is the song's cover once known (see resolveCover), else the app logo.
   function updateMediaMetadata(title) {
-    if (!('mediaSession' in navigator) || typeof MediaMetadata === "undefined") return;
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === "undefined" || player.isMirror()) return;
     var art  = coverKnown(title) ? coverCache[title] : null;
     var info = songInfo(title);
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -400,6 +421,7 @@
   var library     = null;   // rows in folder order
   var libraryById = {};     // String(id) -> row
   var libraryByName = {};   // file name -> String(id)
+  var nextSongId    = 1;    // for songs added later; ids are never reused
   function initLibrary() {
     if (library) return;
     library = songTable.allRows();
@@ -409,7 +431,26 @@
       row._song = name;
       libraryById[row.id] = row;
       libraryByName[name] = row.id;
+      nextSongId = Math.max(nextSongId, Number(row.id) + 1);
     });
+  }
+  // Add uploaded songs (songRow() in functions.php) to the library and the page.
+  function addToLibrary(rows) {
+    initLibrary();
+    rows = rows.filter(function(row) {
+      row._song = urldecode(row.filename).trim();
+      if (findIndexByFilename(row._song) !== null) return false;
+      row.id = String(nextSongId++);
+      libraryById[row.id] = row;
+      libraryByName[row._song] = row.id;
+      return true;
+    });
+    if (!rows.length) return;
+    library = library.concat(rows);
+    songTable.add(rows);
+    $("#noMusic").remove();
+    if (window.playlistsUI) playlistsUI.libraryChanged(rows.map(function(row) { return row._song; }));
+    queueChanged();
   }
 
   /* ──────────────────────── FUNCTION: findIndexByFilename ─────────────────── */
@@ -428,6 +469,8 @@
   function sameContext(a, b) {
     return a.type === b.type && (a.type === "library" || a.id === b.id);
   }
+  // playContext.sort: the library's order on the device the song was picked on,
+  // when that is another one (playersync.js).
   function setContextFromView() {
     var view = currentView();
     playContext = { type: view.type, id: view.id };
@@ -435,6 +478,10 @@
   // Song ids of the current context, in play order.
   function contextOrder() {
     initLibrary();
+    if (playContext.type === "library" && playContext.sort != null && playContext.sort !== songTable.librarySortKey()) {
+      var sorted = songTable.sortedIds(library, playContext.sort);
+      if (sorted) return sorted;
+    }
     if (sameContext(playContext, currentView())) {
       return songTable.rows().map(function(r) { return String(r.id); });
     }
@@ -449,7 +496,7 @@
 
   /* ─────────────────────────── FUNCTION: saveState ────────────────────────── */
   function saveState() {
-    if (!rememberPosition) return;
+    if (!rememberPosition || player.isMirror()) return;
     try {
       localStorage.setItem(stateKey, JSON.stringify({
         filename: songName,
@@ -464,6 +511,7 @@
   /* ────────────────────────── FUNCTION: restoreState ──────────────────────── */
   function restoreState() {
     if (sessionCode) return; // the session's state wins
+    if (window.playerSync && playerSync.restore()) return; // the account's player
     var applyStartToggles = function() {
       if (startLoop && !loop) toggleLoop();
       if (startShuffle && !shuffle) toggleShuffle();
@@ -599,12 +647,18 @@
     row.addClass("songSelected");
     if (opts && opts.scroll && row[0]) ensureRowVisible(row[0]);
   }
+  // The user picked a row: an open song info panel shows it. Not part of
+  // selectSong, which also runs on redraws and when playback moves on.
+  function showSelectedInfo(delay) {
+    if (selectedId !== null && window.songInfoPanel) songInfoPanel.select(getSongNameByIndex(selectedId), delay);
+  }
   function moveSelection(delta) {
     var rows = songRows();
     if (!rows.length) return;
     var idx = rows.index(rows.filter(".songSelected"));
     idx = idx < 0 ? (delta > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, idx + delta));
     selectSong(rows.eq(idx).attr("data-uniqueid"), { scroll: true });
+    showSelectedInfo(200);
   }
   // Scroll a row into view, keeping clear of the fixed playbar.
   function ensureRowVisible(row) {
@@ -630,6 +684,12 @@
   }
   // Title and artist to show for a song file: its ID3 tags when it has them,
   // else the display name and no artist. Tag cells are server-escaped HTML.
+  // Room for the song info panel above the queue or lyrics panel? Otherwise only
+  // one of them is open. Same condition as "Stacked panels" in style.css.
+  function panelsStack() {
+    return window.matchMedia("(min-width: 577px) and (min-height: 600px)").matches;
+  }
+
   function songInfo(name) {
     var id  = name ? findIndexByFilename(name) : null;
     var row = id !== null ? getSongByIndex(id) : null;
@@ -680,6 +740,25 @@
     queueChanged();
   }
 
+  /* ─────────────────────────── FUNCTION: showSong ─────────────────────────── */
+  // Show a song as the current one without loading it: something else plays it
+  // (a speaker, or another device). null: nothing.
+  function showSong(file) {
+    var index = file ? findIndexByFilename(file) : null;
+    if (file && index === null) return;
+    $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
+    songName = file || null;
+    window.currentIndex = index === null ? undefined : index;
+    updateTitle(file || undefined);
+    if (file) {
+      updateMediaMetadata(file);
+      $("tr.songrow[data-uniqueid='" + index + "']").addClass(activeClass).children().addClass(activeClass);
+    }
+    if (window.playlistsUI) playlistsUI.songChanged();
+    if (window.songInfoPanel) songInfoPanel.refresh();
+    if (window.queuePanel) queuePanel.refresh();
+  }
+
   /* ─────────────────────────── FUNCTION: playSong ─────────────────────────── */
   function playSong(index, opts) {
     opts = opts || {};
@@ -691,6 +770,7 @@
       showToast("That song is no longer in the library.", "danger");
       return;
     }
+    if (forwarded({ "do": "play", song: playingRow._song, position: opts.startTime || 0, autoplay: opts.autoplay !== false })) return;
     $("tr.songrow").removeClass(activeClass).children().removeClass(activeClass);
 
     // Play history: opts.history "back"/"forward" is Previous/Next walking it;
@@ -713,9 +793,9 @@
     }
     updateTitle(songName);
     updateMediaMetadata(songName);
+    window.currentIndex = index; // before loading: a speaker also gets what follows it
     player.load(songName, { autoplay: opts.autoplay !== false, startTime: opts.startTime || 0 });
     var activeRow = $("tr.songrow[data-uniqueid='" + index + "']");
-    window.currentIndex = index;
     activeRow.addClass(activeClass).children().addClass(activeClass);
     // A selection on the song that was playing follows playback to the new
     // song; a selection the user made elsewhere is left alone.
@@ -729,7 +809,7 @@
 
   /* ─────────────────────────── FUNCTION: pauseSong ────────────────────────── */
   function pauseSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "pause" })) return;
     player.pause();
     saveState();
     sessionChanged({ playing: false });
@@ -741,7 +821,7 @@
     // blocked) starts listening here. It must not change the session.
     if (window.sessionSync && sessionSync.listenHere()) return;
     if (!songName) return;
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "resume" })) return;
     updateTitle(songName);
     player.play();
     sessionChanged({ playing: true });
@@ -779,7 +859,7 @@
 
   /* ─────────────────────────── FUNCTION: stopSong ─────────────────────────── */
   function stopSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "stop" })) return;
     player.stop();
     window.currentIndex = undefined;
     songName = null;
@@ -813,7 +893,7 @@
   }
   function prevSong() {
     if (sessionBlocked()) return;
-    if (!songName) return;
+    if (!songName || forwarded({ "do": "prev" })) return;
     if (player.getTime() > RESTART_AFTER) {
       restartSong();
       return;
@@ -835,7 +915,7 @@
 
   /* ─────────────────────────── FUNCTION: nextSong ─────────────────────────── */
   function nextSong() {
-    if (sessionBlocked()) return;
+    if (sessionBlocked() || forwarded({ "do": "next" })) return;
     if (queue.length > 0) {
       var nextQueueIndex = queue.shift();
       playSong(nextQueueIndex);
@@ -880,14 +960,21 @@
   // Shuffle picks made ahead of time, in order, after the song `after`. nextSong
   // follows them, so the page and the speaker agree on what comes next.
   var shufflePlan = { after: null, picks: [] };
-  var CONTINUE_AHEAD = 3; // songs after the queue to hand to a speaker
+  var UPCOMING_MAX = 20; // songs to hand to a speaker
   function upcomingSongs(max) {
-    max = max || 20;
+    max = max || UPCOMING_MAX;
     if (!songName || window.currentIndex === undefined || window.currentIndex === null) return [];
     if (window.sessionSync && sessionSync.active()) return [];
     var cur = String(currentIndex);
-    if (loop) return [cur];
-    if (!autoplayNext) return [];
+    if (loop) return new Array(max).fill(cur);
+    return autoplayNext ? songsAhead(max) : [];
+  }
+
+  // What Next plays from here on, whether or not it starts by itself: the
+  // queue, the songs stepped back from, then the context. Also lists the
+  // shuffle picks in the queue panel.
+  function songsAhead(max) {
+    var cur = String(currentIndex);
     var ids = [];
     for (var i = 0; i < queue.length && ids.length < max; i++) {
       var q = String(queue[i]);
@@ -896,14 +983,14 @@
     }
     // Playing a queued song clears the forward path, so it only counts right away.
     if (!ids.length) {
-      for (var f = forwardHistory.length - 1; f >= 0; f--) {
+      for (var f = forwardHistory.length - 1; f >= 0 && ids.length < max; f--) {
         var id = forwardHistory[f];
-        if (id !== cur && getSongByIndex(id)) { ids.push(id); return ids; }
+        if (id !== (ids.length ? ids[ids.length - 1] : cur) && getSongByIndex(id)) ids.push(id);
       }
     }
     var order = contextOrder();
     if (!order.length) return ids;
-    var want = Math.min(max - ids.length, CONTINUE_AHEAD);
+    var want = max - ids.length;
     var last = ids.length ? ids[ids.length - 1] : cur;
     if (shuffle) {
       if (shufflePlan.after !== last) shufflePlan = { after: last, picks: [] };
@@ -913,7 +1000,9 @@
       }
       while (picks.length < want) {
         var prev = picks.length ? picks[picks.length - 1] : last;
-        var pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
+        // No song twice in the plan, unless there are too few
+        var pool = order.filter(function(o) { return o !== last && picks.indexOf(o) === -1; });
+        if (!pool.length) pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
         picks.push(pool[Math.floor(Math.random() * pool.length)]);
       }
       return ids.concat(picks.slice(0, want));
@@ -924,6 +1013,14 @@
       ids.push(order[pos]);
     }
     return ids;
+  }
+
+  // A shuffle pick further down the plan is about to be played: go on from there.
+  function skipShuffleTo(id) {
+    var at = shuffle && !queue.length ? shufflePlan.picks.indexOf(String(id)) : -1;
+    if (at === -1) return;
+    shufflePlan.picks.splice(0, at + 1);
+    shufflePlan.after = String(id);
   }
 
   // The speaker moved on to song `id` by itself (its own queue): do what
@@ -986,11 +1083,13 @@
   }
 
   /* ───────────────────────── FUNCTION: toggleAutoplay ─────────────────────── */
-  function toggleAutoplay() {
+  function toggleAutoplay(opts) {
     autoplayNext = !autoplayNext;
     try { localStorage.setItem("autoplayNext", autoplayNext ? "1" : "0"); } catch (e) {}
     updateAutoplayBtn();
     if (window.castQueue) castQueue.sync();
+    if (window.playerSync) playerSync.changed();
+    if (opts && opts.silent) return;
     showToast("Autoplay " + (autoplayNext ? "on: the next song plays automatically" : "off: playback stops after each song"), "info");
   }
 
@@ -1188,7 +1287,21 @@
             showToast("Unexpected upload response: " + res, "danger");
             return;
           }
-          showToast(res.response, res.statuscode !== 0 ? "danger" : "success");
+          var results = (res.data && res.data.results) || [];
+          addToLibrary(results.map(function(r) { return r.data && r.data.row; }).filter(Boolean));
+          var batch = files[0].batch;
+          results.forEach(function(r) {
+            var song = r.data && r.data.song;
+            if (batch && song) batch.onSong(song);
+            else if (r.status !== "success") showToast(r.response, "danger");
+          });
+          if (!results.length || (!batch && res.statuscode === 0)) showToast(res.response, res.statuscode !== 0 ? "danger" : "success");
+        });
+        // Also after a refused or failed file
+        this.on("completemultiple", function(files) {
+          files.forEach(function(f) {
+            if (f.batch && --f.batch.left === 0) f.batch.onDone();
+          });
         });
         // Rejected in the browser (wrong type, too big) or the request failed.
         // A browser-side rejection has no xhr; the message is a plain string.
@@ -1200,6 +1313,20 @@
         });
       }
     });
+
+    // Upload files dropped elsewhere (on a playlist) through the same queue and
+    // checks. onSong(song) is called for each one now in the library, in order,
+    // and onDone() after the last file.
+    var uploadBox = $("#musicDropzone")[0];
+    if (uploadBox && !demoMode) {
+      window.uploadFiles = function(files, onSong, onDone) {
+        var batch = { left: files.length, onSong: onSong, onDone: onDone };
+        files.forEach(function(file) {
+          file.batch = batch;
+          uploadBox.dropzone.addFile(file);
+        });
+      };
+    }
 
     // What's new: load the changelog the first time the dialog opens.
     $("#changelogModal").on("show.bs.modal", function() {
@@ -1220,6 +1347,9 @@
     }
     document.addEventListener("dragenter", function(e) {
       if (!isFileDrag(e) || document.querySelector(".modal.show")) return;
+      // Images go on a cover (dnd.js); opening the box would move it away.
+      var items = Array.from(e.dataTransfer.items || []);
+      if (items.length && items.every(function(i) { return i.type.startsWith("image/"); })) return;
       var box = document.getElementById("uploadCollapse");
       if (box) (window.bootstrap || window.tabler).Collapse.getOrCreateInstance(box, { toggle: false }).show(); // Tabler: no global bootstrap
     });
@@ -1323,6 +1453,7 @@
         // Ignore the second click of a double-click so the song doesn't restart.
         var now = Date.now();
         selectSong(rowid);
+        showSelectedInfo();
         if (lastCoverPlay.id === rowid && now - lastCoverPlay.at < 500) return;
         lastCoverPlay = { id: rowid, at: now };
         setContextFromView();
@@ -1339,6 +1470,7 @@
       } else {
         // Single click only selects; focus the table so ↑/↓/Enter act on it
         selectSong(rowid);
+        showSelectedInfo();
         playlistTable[0].focus({ preventScroll: true });
       }
     });

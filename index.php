@@ -247,6 +247,7 @@ echo '
         </div>
         <div id="songartist" class="playerArtist playerSongInfo text-secondary" hidden></div>
         <small class="castStatus text-muted" style="display:none;"></small>
+        <small class="deviceStatus text-primary" style="display:none;"></small>
         <div class="sessionStatus text-muted small" style="display:none;"></div>
       </div>
       <canvas class="waveform" aria-hidden="true"'.(getConfig('show_waveform') ? '' : ' hidden').'></canvas>
@@ -294,9 +295,7 @@ echo '
 echo '
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary lyricsToggleBtn" data-pbtn="lyrics" aria-controls="lyricsPanel" aria-expanded="false" aria-label="Lyrics" title="Lyrics (Y)">'.icon('mic-vocal', margin: 0).'</button>
       <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary queueToggleBtn" data-pbtn="queue" aria-controls="queuePanel" aria-expanded="false" aria-label="Queue" title="Queue (Q)">'.icon('list-music', margin: 0).'</button>
-      <span class="castGroup" data-pbtn="cast" style="display:none;">
-        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary castBtn" title="Cast to a speaker" aria-label="Cast">'.icon('cast', margin: 0).'</button>
-      </span>
+      <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary devicesBtn" data-pbtn="cast" aria-label="Play on another device or speaker" title="Play on…" hidden>'.icon('monitor-speaker', margin: 0).'</button>
     </div>
   </div>
 </div>
@@ -384,7 +383,7 @@ echo '
           '.icon("users").'
           <span class="badge bg-green text-green-fg sessionBadge ms-1" style="display:none;"></span>
         </button>
-      </div>'.(isSignedIn() ? userMenusHtml($me) : '').'
+      </div>'.(isSignedIn() ? userMenusHtml($me) : androidAppLink('btn btn-sm btn-pill btn-outline-primary')).'
     </div>
   </div>
 <div class="card-body">
@@ -414,8 +413,8 @@ if (in_array($sortColumn, ['name', 'duration', 'size', 'date'], true)) {
 
 
 if (empty($musicFiles)) {
-    echo '<p>No music files found.</p>';
-    echo '<p>Add a music folder in Settings → Library, or upload some music files.</p>';
+    echo '<div id="noMusic"><p>No music files found.</p>';
+    echo '<p>Add a music folder in Settings → Library, or upload some music files.</p></div>';
 }
 if (!$navSidebar) {
   echo '<div id="playlistBar" class="playlistBar" aria-label="Playlists"></div>';
@@ -446,46 +445,10 @@ echo '
   ';
 $i = 1;
 foreach ($musicFiles as $file => $filePath) {
-    $urlFilename = urlencode($file);
-    $folder      = dirname($file) === '.' ? '' : dirname($file);
-
-    if (!getConfig("include_file_extension")) {
-      $audioName = pathinfo($file, PATHINFO_FILENAME);
-    } else {
-      $audioName = pathinfo($file, PATHINFO_FILENAME) . "." . pathinfo($file, PATHINFO_EXTENSION);
-    }
-    # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
-    $mtime    = filemtime($filePath);
-    $meta     = getSongMeta($filePath);  # ID3 tags + duration, cached in cache/meta/
-    $coverSrc = 'cover.php?file='.rawurlencode($file).'&amp;size=sm&amp;v='.songCoverVersion($filePath);
-    # TODO: Fix `data-value` attribute
-    echo '
-    <tr class="songrow hover-pointer" data-filename="'.htmlspecialchars($audioName, ENT_QUOTES, 'UTF-8').'">
-      <td class="text-muted">
-        '.($i).'
-      </td>
-      <td class="coverCell"><span class="coverThumb"><img class="coverImg" src="'.$coverSrc.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.icon('play', margin: 0, filled: true).icon('pause', margin: 0, filled: true).'</span></span></td>
-      <td>
-        '.htmlspecialchars($audioName).'
-      </td>
-      <td>
-        '.$urlFilename.'
-      </td>
-      <td>'.htmlspecialchars($folder).'</td>
-      <td>'.htmlspecialchars($meta['title']).'</td>
-      <td>'.htmlspecialchars($meta['artist']).'</td>
-      <td>'.htmlspecialchars($meta['album']).'</td>
-      <td>'.htmlspecialchars($meta['year']).'</td>
-      <td class="durationCol">'.$meta['duration'].'</td>
-      <td class="sizeCol">'.round(filesize($filePath) / 1024 / 1024).'MB</td>
-      <td class="dateCol">'.date("Y-m-d H:i:s", $mtime).'</td>
-      <td class="action"></td>
-      <td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-primary queueBtn">'.icon('circle-plus', margin: 0).'</a></td>
-      <td class="action"></td>
-      <td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-success downloadBtn">'.icon('download', margin: 0).'</a></td>
-      '.(isAdmin() ? '<td class="action"><a href="javascript:void(0);" data-filename="' . $urlFilename . '" class="link-danger deleteBtn">'.icon('trash-2', margin: 0).'</a></td>' : '').'
-    </tr>';
-    $i++;
+    $row = songRow((string) $file, $filePath, $i++);
+    echo '<tr class="songrow hover-pointer">';
+    foreach ($columns as $key => $column) echo '<td>'.$row[$key].'</td>';
+    echo '</tr>';
 }
 echo '</tbody></table>';
 echo '<script>window.songColumns = '.json_encode($tableColumns).';</script>';
@@ -504,7 +467,9 @@ echo '</div>'; // .appLayout
 <script src="cast.js?v=<?= @filemtime(__DIR__ . '/cast.js') ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
 <script src="session.js?v=<?= @filemtime(__DIR__ . '/session.js') ?>"></script>
+<script src="playersync.js?v=<?= @filemtime(__DIR__ . '/playersync.js') ?>"></script>
 <script src="dnd.js?v=<?= @filemtime(__DIR__ . '/dnd.js') ?>"></script>
+<script src="imagecrop.js?v=<?= @filemtime(__DIR__ . '/imagecrop.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>
 <script src="lyrics.js?v=<?= @filemtime(__DIR__ . '/lyrics.js') ?>"></script>
@@ -512,6 +477,7 @@ echo '</div>'; // .appLayout
 <?php if (isAdmin()): ?><script src="songedit.js?v=<?= @filemtime(__DIR__ . '/songedit.js') ?>"></script><?php endif; ?>
 <script src="account.js?v=<?= @filemtime(__DIR__ . '/account.js') ?>"></script>
 <script src="activity.js?v=<?= @filemtime(__DIR__ . '/activity.js') ?>"></script>
+<script src="history.js?v=<?= @filemtime(__DIR__ . '/history.js') ?>"></script>
 <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" async></script>
 
 </html>

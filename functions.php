@@ -172,6 +172,14 @@
         }
     }
 
+    // An MP3's comment. Read with getID3 because Mp3Info decodes every comment that
+    // isn't Latin-1 as UTF-16, which turns UTF-8 ones into random Chinese characters.
+    function songMp3Comment(string $file): string {
+        $tags = songTagInfo($file)['tags'] ?? [];
+        $all  = (array) ($tags['id3v2']['comment'] ?? $tags['id3v1']['comment'] ?? []);
+        return songTagText(reset($all));
+    }
+
     // Cache name for a song's metadata. "tags2:" marks non-MP3 entries read with
     // songTagInfo(), so older entries without tags or duration are ignored.
     function songMetaCacheKey(string $file, string $prefix = ''): string {
@@ -234,6 +242,7 @@
     // Everything the song info card shows: getSongMeta() plus genre, track,
     // comment and the audio stream (bitrate, sample rate, channels). Cached in
     // cache/meta/ under its own key, so the song table's lighter read stays cheap.
+    // ("details2:": older entries may hold garbled MP3 comments.)
     function getSongDetails(string $file, bool $raw = false): array {
         $details = getSongMeta($file, true) + [
             'genre' => '', 'track' => '', 'comment' => '', 'seconds' => 0,
@@ -247,7 +256,7 @@
         $details['size']     = filesize($file);
         $details['modified'] = filemtime($file);
         $cacheDir = __DIR__ . '/cache/meta';
-        $cached   = $cacheDir . '/' . songMetaCacheKey($file, 'details:') . '.json';
+        $cached   = $cacheDir . '/' . songMetaCacheKey($file, 'details2:') . '.json';
         if (is_file($cached) && filemtime($cached) >= $details['modified']) {
             $data = json_decode((string) @file_get_contents($cached), true);
             if (is_array($data)) {
@@ -262,7 +271,7 @@
                 $tags = (array) $info->tags;
                 $details['genre']   = songGenreName(songTagText($tags['genre'] ?? ''));
                 $details['track']   = songTagText($tags['track'] ?? '');
-                $details['comment'] = songTagText($tags['comment'] ?? '');
+                $details['comment'] = songMp3Comment($file);
                 $details['seconds'] = (int) round((float) $info->duration);
                 $details['bitrate'] = (int) round((int) $info->bitRate / 1000);
                 $details['sampleRate'] = (int) $info->sampleRate;
@@ -557,6 +566,42 @@
         apiResponse("success", "The file " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . " has been removed.");
     }
 
+    /* ──────────────────────────── FUNCTION: songRow ─────────────────────────── */
+    // One row of the song table: the cells' HTML keyed by column (index.php). Uploads
+    // send it to the page, which adds the song without a reload.
+    function songRow(string $key, string $path, int $id = 0): array {
+        $esc    = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+        $url    = urlencode($key);
+        $folder = dirname($key) === '.' ? '' : dirname($key);
+        $name   = pathinfo($key, PATHINFO_FILENAME);
+        if (getConfig("include_file_extension")) $name .= "." . pathinfo($key, PATHINFO_EXTENSION);
+        # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
+        $cover = 'cover.php?file='.rawurlencode($key).'&amp;size=sm&amp;v='.songCoverVersion($path);
+        $meta  = getSongMeta($path);  # ID3 tags + duration, cached in cache/meta/
+        $link  = function (string $class, string $icon) use ($url) {
+            return '<a href="javascript:void(0);" data-filename="'.$url.'" class="'.$class.'">'.icon($icon, margin: 0).'</a>';
+        };
+        return [
+            "id"       => (string) $id,
+            "cover"    => '<span class="coverThumb"><img class="coverImg" src="'.$cover.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.icon('play', margin: 0, filled: true).icon('pause', margin: 0, filled: true).'</span></span>',
+            "name"     => $esc($name),
+            "filename" => $url,
+            "folder"   => $esc($folder),
+            "title"    => $esc($meta['title']),
+            "artist"   => $esc($meta['artist']),
+            "album"    => $esc($meta['album']),
+            "year"     => $esc($meta['year']),
+            "duration" => (string) $meta['duration'],
+            "size"     => round(filesize($path) / 1024 / 1024).'MB',
+            "date"     => date("Y-m-d H:i:s", filemtime($path)),
+            "favorite" => "",
+            "queue"    => $link('link-primary queueBtn', 'circle-plus'),
+            "more"     => "",
+            "download" => $link('link-success downloadBtn', 'download'),
+            "delete"   => isAdmin() ? $link('link-danger deleteBtn', 'trash-2') : "",
+        ];
+    }
+
     /* ─────────────────────────── FUNCTION: listSongs ────────────────────────── */
     function listSongs(): void {
         $songs = [];
@@ -724,6 +769,11 @@
 
         if (file_exists($targetFile)) {
             $result = ["status" => "error", "response" => "Sorry, file <code>".htmlspecialchars($filename, ENT_QUOTES, 'UTF-8')."</code> already exists.", "data" => []];
+            // The very same file: tell which song it is, so it can still go on a playlist
+            if (filesize($targetFile) === filesize($file["tmp_name"])
+                && hash_file('xxh128', $targetFile) === hash_file('xxh128', $file["tmp_name"])) {
+                $result["data"] = ["same" => true, "song" => $filename, "row" => songRow($filename, $targetFile)];
+            }
             if ($returnResult) return $result;
             apiResponse("error", $result["response"]);
         }
@@ -736,14 +786,24 @@
 
         $result = [
             "status" => "success",
-            "response" => "The file ". basename($targetFile). " has been uploaded. <a href='' class='btn btn-primary'>Refresh</a>",
+            "response" => "The file ". basename($targetFile). " has been uploaded.",
             "data" => [
                 "file"      => basename($targetFile),
+                "song"      => $filename, // its key: uploads go to the top of the first folder
+                "row"       => songRow($filename, $targetFile),
                 "fileArray" => $file
             ]
         ];
         if ($returnResult) return $result;
         apiResponse("success", $result["response"], $result["data"]);
+    }
+
+    /* ───────────────────────── FUNCTION: androidAppLink ─────────────────────── */
+    // Link to the Android app, for Android browsers only: "; wv" is a WebView, which is what the app itself uses.
+    function androidAppLink(string $class): string {
+        $agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+        if (!str_contains($agent, 'Android') || str_contains($agent, '; wv')) return '';
+        return '<a href="'.ANDROID_APP_URL.'" class="'.$class.'" title="Get the Android app">'.icon("download", 1, 0).' Get the app</a>';
     }
 
 ?><?php
@@ -767,16 +827,156 @@
       </div>
       <div class="dropdown userMenu">
         <button type="button" class="btn btn-sm btn-pill btn-ghost-secondary userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Signed in as '.$esc($me['username']).'">
-          <span class="userAvatar" aria-hidden="true">'.$esc(mb_strtoupper(mb_substr($name, 0, 1))).'</span>
+          '.userAvatarHtml($me, 'myAvatar').'
           <span class="d-none d-lg-inline userMenuName">'.$esc($name).'</span>
         </button>
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-header">'.$esc($me['username']).($admin ? ' · admin' : '').'</span>
+          <a href="#" class="dropdown-item openProfile">'.icon("user", 1, 0).' Profile</a>
           <a href="#settings-account" class="dropdown-item openSettingsSection" data-section="settings-account">'.icon("user-cog", 1, 0).' Account</a>'.($admin ? '
-          <a href="#settings-users" class="dropdown-item openSettingsSection" data-section="settings-users">'.icon("users", 1, 0).' Users</a>' : '').'
+          <a href="#settings-users" class="dropdown-item openSettingsSection" data-section="settings-users">'.icon("users", 1, 0).' Users</a>' : '').androidAppLink('dropdown-item').'
           <div class="dropdown-divider"></div>
           <a href="#" class="dropdown-item logoutBtn">'.icon("log-out", 1, 0).' Sign out</a>
         </div>
       </div>';
     }
+
+/* ─────────────────────────── Positioned images ──────────────────────────── */
+const SQUARE_IMAGE_MAX_BYTES = 8388608;
+const SQUARE_IMAGE_TYPES = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+
+/** Check an uploaded image and make it a square JPEG of at most $size px (as is
+ *  without GD). Returns [extension, bytes]; answers with an error when it's no good. */
+function squareImageUpload(array $file, int $size): array {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        apiResponse("error", "The image could not be uploaded.");
+    }
+    if ($file['size'] > SQUARE_IMAGE_MAX_BYTES) {
+        apiResponse("error", "That image is too large (max 8 MB).");
+    }
+    $data = (string) file_get_contents($file['tmp_name']);
+    $info = @getimagesizefromstring($data);
+    $ext  = $info ? array_search($info['mime'], SQUARE_IMAGE_TYPES, true) : false;
+    if ($ext === false || $info[0] < 1 || $info[1] < 1) {
+        apiResponse("error", "Choose a JPEG, PNG, GIF or WebP image.");
+    }
+    $src = function_exists('imagecreatefromstring') ? @imagecreatefromstring($data) : false;
+    if ($src === false) return [$ext, $data];
+    [$w, $h] = [$info[0], $info[1]];
+    $side = min($w, $h);
+    $out  = min($size, $side);
+    $dst  = imagecreatetruecolor($out, $out);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // flatten transparency
+    imagecopyresampled($dst, $src, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $out, $out, $side, $side);
+    ob_start();
+    imagejpeg($dst, null, 85);
+    return ['jpg', (string) ob_get_clean()];
+}
+
+const CROP_SOURCE_TYPES = ['jpg', 'gif', 'webp'];
+const CROP_SOURCE_MAX_BYTES = 41943040; // an animated one; imagecrop.js has the same limit
+
+/** The whole image a square was cut from (imagecrop.js), kept so it can be
+ *  adjusted again: ["data" => bytes, "ext" => "jpg", "crop" => "x,y,size"], or null.
+ *  A JPEG, or an animated GIF/WebP as it was uploaded. */
+function cropSourceUpload(array $file, $crop): ?array {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > CROP_SOURCE_MAX_BYTES) return null;
+    if (!is_string($crop) || !preg_match('/^[01]\.\d{1,6}(,[01]\.\d{1,6}){2}$/', $crop)) return null;
+    $data = (string) file_get_contents($file['tmp_name']);
+    $ext  = ['image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'][@getimagesizefromstring($data)['mime'] ?? ''] ?? null;
+    if ($ext === null || ($ext === 'jpg' ? strlen($data) > 8388608 : count(animationDelays($data)) < 2)) return null;
+    return ['data' => $data, 'ext' => $ext, 'crop' => $crop];
+}
+
+/** How long each frame of a GIF or WebP shows, in ms. At most one: not animated. */
+function animationDelays(string $data): array {
+    $out = [];
+    $len = strlen($data);
+    if (strncmp($data, 'GIF8', 4) === 0 && $len > 13) {
+        $table = function (int $flags): int { return $flags & 0x80 ? 3 << (($flags & 7) + 1) : 0; };
+        $p = 13 + $table(ord($data[10]));
+        $delay = 0;
+        while ($p + 10 < $len) {
+            $block = ord($data[$p]);
+            if ($block === 0x21) {            // extension; F9 has the next frame's delay
+                if (ord($data[$p + 1]) === 0xF9) $delay = unpack('v', $data, $p + 4)[1];
+                $p += 2;
+            } elseif ($block === 0x2C) {      // frame. Browsers and ffmpeg show 0 and 10 ms as 100 ms
+                $out[] = $delay < 2 ? 100 : $delay * 10;
+                $delay = 0;
+                $p += 11 + $table(ord($data[$p + 9]));
+            } else {
+                break;
+            }
+            while ($p < $len && ($n = ord($data[$p])) > 0) $p += $n + 1;
+            $p++;
+        }
+    } elseif (strncmp($data, 'RIFF', 4) === 0) {
+        foreach (webpFrames($data) as $p) $out[] = unpack('V', substr($data, $p + 20, 3) . "\0")[1];
+    }
+    return $out;
+}
+
+/** Where the frames (ANMF chunks) of an animated WebP start. */
+function webpFrames(string $data): array {
+    $out = [];
+    for ($p = 12; $p + 24 <= strlen($data); $p += 8 + $size + ($size & 1)) {
+        $size = unpack('V', $data, $p + 4)[1];
+        if (substr($data, $p, 4) === 'ANMF') $out[] = $p;
+    }
+    return $out;
+}
+
+/** The chosen square of an animated image (from cropSourceUpload) as an animated
+ *  WebP of at most $max px, or null when it isn't animated or ffmpeg can't do it. */
+function cropAnimation(?array $source, int $max): ?string {
+    if (!$source || $source['ext'] === 'jpg' || !function_exists('exec')) return null;
+    [$w, $h] = getimagesizefromstring($source['data']);
+    [$x, $y, $size] = array_map('floatval', explode(',', $source['crop']));
+    $short = min($w, $h);
+    $side  = max(1, min($short, (int) round($size * $short)));
+    $x     = min($w - $side, (int) round($x * $w));
+    $y     = min($h - $side, (int) round($y * $h));
+    $out   = min($max, $side);
+    // On white, like the still image. Times in ms: every frame keeps its own delay.
+    $filter = "settb=1/1000,crop=$side:$side:$x:$y:exact=1,scale=$out:$out:flags=lanczos,format=rgba,split[a][b];"
+            . "[a]drawbox=c=white:t=fill:replace=1[w];[w][b]overlay=format=auto,settb=1/1000";
+    $in  = tempnam(sys_get_temp_dir(), 'crop');
+    $tmp = tempnam(sys_get_temp_dir(), 'crop');
+    file_put_contents($in, $source['data']);
+    // The format is fixed, so that ffmpeg reads the upload as nothing else
+    $cmd = ['timeout', '40', 'ffmpeg', '-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file',
+            '-f', $source['ext'] === 'gif' ? 'gif' : 'webp_anim', '-i', 'file:' . $in, '-vf', $filter, '-fps_mode', 'passthrough',
+            '-enc_time_base', '1:1000', '-c:v', 'libwebp_anim', '-quality', '75', '-compression_level', '2', '-loop', '0',
+            '-f', 'webp', 'file:' . $tmp];
+    exec(implode(' ', array_map('escapeshellarg', $cmd)) . ' 2>&1', $log, $code);
+    $data = (string) file_get_contents($tmp);
+    @unlink($in);
+    @unlink($tmp);
+    $frames = webpFrames($data);
+    if ($code !== 0 || count($frames) < 2) {
+        error_log('mp3-web: animated image not cropped (' . $code . '): ' . implode(' ', array_slice($log, 0, 3)));
+        return null;
+    }
+    // ffmpeg guesses how long the last frame shows; set what is left of the original's time
+    $delays = animationDelays($data);
+    $last   = array_sum(animationDelays($source['data'])) - array_sum($delays) + end($delays);
+    if ($last > 0 && $last < 1 << 24) $data = substr_replace($data, substr(pack('V', $last), 0, 3), end($frames) + 20, 3);
+    return $data;
+}
+
+/** Send image bytes for the crop dialog. Never cached: the URL stays the same. */
+function cropSourceSend(?string $data): void {
+    $mime = $data ? (@getimagesizefromstring($data)['mime'] ?? '') : '';
+    header('Cache-Control: no-store');
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($data));
+    header('X-Content-Type-Options: nosniff');
+    echo $data;
+    exit;
+}
 ?>

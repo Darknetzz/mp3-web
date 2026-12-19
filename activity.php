@@ -36,7 +36,7 @@ function activityList(): void {
     $me  = currentUserId();
     $now = (int) round(microtime(true) * 1000);
     session_write_close();
-    $st = db()->prepare('SELECT p.*, u.username, u.display_name FROM presence p JOIN users u ON u.id = p.user_id
+    $st = db()->prepare('SELECT p.*, u.username, u.display_name, u.avatar FROM presence p JOIN users u ON u.id = p.user_id
                          WHERE u.share_playing = 1 AND p.user_id != ? AND p.updated_ms >= ? ORDER BY p.playing DESC, p.updated_ms DESC');
     $st->execute([$me, $now - ACTIVITY_FRESH_MS]);
     $library = musicLibrary();
@@ -54,6 +54,8 @@ function activityList(): void {
         }
         $list[] = [
             "user"     => userDisplayName($row),
+            "user_id"  => (int) $row['user_id'],
+            "avatar"   => userAvatar($row),
             "song"     => $song,
             "title"    => (string) ($meta['title'] ?? '') ?: pathinfo($song, PATHINFO_FILENAME),
             "artist"   => (string) ($meta['artist'] ?? ''),

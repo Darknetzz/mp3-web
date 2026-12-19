@@ -26,6 +26,8 @@
         }
     }
 
+    const ANDROID_APP_URL = 'https://gitlab.roste.org/kriss/mp3-web-android/-/releases/permalink/latest/downloads/mp3-web.apk';
+
     $env     = $_ENV['ENV'];
     $version = $_ENV['VERSION'];
 
@@ -78,7 +80,9 @@
     include_once('library.php');
     include_once('sessions.php');
     include_once('playlists.php');
+    include_once('playersync.php');
     include_once('activity.php');
+    include_once('history.php');
     include_once('lyrics.php');
     include_once('metadata.php');
     include_once('songedit.php');

@@ -6,8 +6,30 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-19
+
+One player shared by all your devices, listening history and profiles, drag-and-drop covers and uploads.
+
 ### Added
 
+- **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
+  others show the same song, position and queue and work as a remote. The devices button in the playbar
+  moves the music between them, and to a speaker. *Play separately on this device* gives a browser or phone its own player.
+- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
+  on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
+  also when the phone is locked.
+- **Listening history and profile:** turn on "Keep my listening history" under Settings → Account, and your
+  profile (in the user menu) shows minutes listened, plays, most played songs and artists, and what you
+  played recently. It is off by default, only you can see it, and you can clear it at any time.
+- **Edit your profile:** change your display name and add a profile image, from your profile or under
+  Settings → Account. Others see the image in the Activity panel, listening sessions and the user list.
+- **Drop an image to set a cover:** drag an image file onto a playlist's header or its details dialog, or
+  (admins) onto the song info card or the song editor.
+- **Drop audio files on a playlist** (admins): on one in the sidebar, on *New playlist* or on the open
+  playlist. They are uploaded and added to it in one go.
+- **Position images:** when you pick a playlist image or song cover, drag and zoom to choose which part
+  shows. *Adjust* changes it later, from the original image. Animated GIFs and WebPs keep moving (needs
+  `ffmpeg` on the server).
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
   works in grid view too, and the library's sort is remembered per browser. Changing the default sort
   in Settings applies to the library only; a playlist on screen keeps its order.
@@ -25,13 +47,18 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Devices and Cast are one button** in the playbar. Its menu lists your devices and *Cast to a speaker…*.
+- **Song info card** stays open above the queue or the lyrics. Small windows still show one at a time.
+- **Queue panel** lists the next 20 songs when shuffle is on. Shuffle no longer repeats a song within them.
 - **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
   A file dropped next to the box no longer makes the browser leave the page.
-- **Casting:** upcoming songs (the queue plus a few after it) are added to the speaker's own queue,
+- **Casting:** the next 20 songs (the queue and what follows it) are added to the speaker's own queue,
   so it moves on by itself even when the phone is locked. The page catches up when it wakes.
 - **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on
   this device and on a Cast speaker. If a song keeps failing, the player moves on to the next one.
+- **Uploaded songs** show up right away. No refresh, so the music keeps playing.
 - **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
+- **Song info card:** while it is open, selecting another song in the list shows that song.
 - The selection follows playback when the selected row is the song that was playing.
 - The song list only scrolls to the playing song when it is off screen.
 - **Song table** uses DataTables instead of bootstrap-table. Search matches words in any order (put
@@ -39,17 +66,25 @@ All notable changes to mp3-web are documented here. The format is based on
   original order. The refresh button, which did nothing, is gone.
 - Updated jQuery (4.1), Tabler (1.8), qrcode-generator (2.0), Lucide icons, getID3 and phpdotenv.
 - Docker: base image is `php:8.6.1-apache`.
+- **License:** mp3-web is now licensed under [AGPL-3.0-or-later](LICENSE).
 
 ### Fixed
 
+- Dragging a playlist in the sidebar shows a clear line where it will land. It was almost invisible.
 - Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
 - Casting: the page follows the speaker to the next song after a playback error, instead of staying on
   the old one. An error in a song's last seconds no longer reloads it.
+- Casting from a locked phone: the next songs are sent together with the first one, so the speaker no
+  longer stops after the current song. When the phone wakes, the page asks the speaker what it plays.
+- Casting: the player no longer keeps showing a song as playing when the speaker stopped, got stuck or
+  failed to load it. Pressing Play then loads the song again. A slow cover no longer holds up a song.
 - Phones: long-press on a song opens its menu again.
 - Phones: the page header stays within the screen instead of zooming the whole page out.
 - Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.
 - Playlist rows no longer show a grab cursor on hover.
 - The cover play overlay no longer sticks on the selected row with a mouse.
+- MP3 comments stored as UTF-8 no longer show up as random Chinese characters.
+- Covers embedded in older MP3 tags (ID3v2.2) now show up, and *Save to file* keeps them.
 
 ## [2.0.0] - 2026-11-12
 
@@ -266,7 +301,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...dev
+[2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Darknetzz/mp3-web/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/Darknetzz/mp3-web/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/Darknetzz/mp3-web/compare/v1.4.3...v1.4.4

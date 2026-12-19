@@ -101,6 +101,26 @@ function songOverrideCoverFile(string $file): ?string {
     return is_file($path) ? $path : null;
 }
 
+/** A file kept beside an override cover (may not exist): src.<ext>, the original it
+ *  was cut from, or anim.webp, its animated version. The cover itself is a still. */
+function songCoverSibling(string $cover, string $suffix): string {
+    return preg_replace('/\.jpg$/', '', $cover) . '.' . $suffix;
+}
+
+/** The original an override cover was cut from, or null. */
+function songCoverSourcePath(string $cover): ?string {
+    foreach (CROP_SOURCE_TYPES as $ext) {
+        if (is_file($path = songCoverSibling($cover, "src.$ext"))) return $path;
+    }
+    return null;
+}
+
+function songUnlinkCover(string $cover): void {
+    if ($src = songCoverSourcePath($cover)) @unlink($src);
+    @unlink(songCoverSibling($cover, 'anim.webp'));
+    @unlink($cover);
+}
+
 /** Latest change to a song's cover: the file, an online cover, an edited one.
  *  Used as cover.php's version (?v=) and ETag. */
 function songCoverVersion(string $path): int {
@@ -108,14 +128,14 @@ function songCoverVersion(string $path): int {
     foreach ([metaCoverFile($path), songOverrideCoverFile($path)] as $f) {
         if ($f) $v = max($v, (int) filemtime($f));
     }
-    return $v;
+    return $v + 1;   // +1: browsers kept "no cover" answers from before ID3v2.2 covers were read
 }
 
 /** Forget a deleted song's override and cover. */
 function songForgetOverride(string $file): void {
     if (!songOverride($file)) return;
     $cover = songOverrideCoverFile($file);
-    if ($cover) @unlink($cover);
+    if ($cover) songUnlinkCover($cover);
     if (is_dir(SONGEDIT_DIR) && is_writable(SONGEDIT_DIR)) {
         songUpdateOverride($file, function () { return []; });
     }
@@ -217,14 +237,20 @@ function songWriteTags(string $path, array $fields, ?string $cover): array {
 
     // Embedded pictures: keep, replace or drop
     $pics = [];
-    foreach ((array) ($info['id3v2']['APIC'] ?? []) as $pic) {
+    // (PIC is ID3v2.2's name for APIC.)
+    foreach (array_merge((array) ($info['id3v2']['APIC'] ?? []), (array) ($info['id3v2']['PIC'] ?? [])) as $pic) {
         if (!empty($pic['data'])) {
-            $pics[] = ['data' => $pic['data'], 'picturetypeid' => $pic['picturetypeid'] ?? 3,
-                       'description' => $pic['description'] ?? '', 'mime' => $pic['image_mime'] ?? 'image/jpeg'];
+            // The description is in the frame's own encoding; written as another one, it breaks the picture.
+            $desc = getid3_lib::iconv_fallback($pic['encoding'] ?? 'ISO-8859-1', 'UTF-8', (string) ($pic['description'] ?? ''));
+            if ($desc !== '') $desc = "\xFF\xFE" . getid3_lib::iconv_fallback('UTF-8', 'UTF-16LE', $desc);
+            $pics[] = ['data' => $pic['data'], 'picturetypeid' => $pic['picturetypeid'] ?? 3, 'encodingid' => 1,
+                       'description' => $desc, 'mime' => $pic['image_mime'] ?? 'image/jpeg'];
         }
     }
     if ($cover !== null) {
-        $pics = array_values(array_filter($pics, function ($p) { return (int) $p['picturetypeid'] !== 3; }));
+        $other = array_values(array_filter($pics, function ($p) { return (int) $p['picturetypeid'] !== 3; }));
+        // No front cover: the app shows the first picture, so that is the one to replace.
+        $pics = count($other) === count($pics) ? array_slice($pics, 1) : $other;
         if ($cover !== '') {
             $mime = (@getimagesizefromstring($cover)['mime'] ?? 'image/jpeg');
             array_unshift($pics, ['data' => $cover, 'picturetypeid' => 3, 'description' => 'Cover', 'mime' => $mime]);
@@ -255,6 +281,7 @@ function songEditInfo($song): array {
         'tagged'      => array_intersect_key($tagged, array_flip(SONGEDIT_FIELDS)),
         'override'    => array_intersect_key($o, array_flip(array_merge(SONGEDIT_FIELDS, ['mbid']))),
         'coverEdited' => songOverrideCoverFile($path) !== null,
+        'coverCrop'   => songOverrideCoverFile($path) ? ($o['coverCrop'] ?? null) : null,
         'coverSource' => songOverrideCoverFile($path) ? 'edited'
             : (metaHasEmbeddedCover($path) ? 'file' : (metaCoverFile($path) ? 'online' : 'none')),
         'writeBlocker' => songWriteBlocker($path),
@@ -313,7 +340,7 @@ function songSaveToFile($song, array $post, array $files): void {
     songRemoveOverrideCover($path);
     songUpdateOverride($path, function ($o) use ($mbid) {
         foreach (SONGEDIT_FIELDS as $f) unset($o[$f]);
-        unset($o['cover']);
+        unset($o['cover'], $o['coverCrop']);
         if ($mbid !== null) $o['mbid'] = $mbid;
         return $o;
     });
@@ -323,22 +350,52 @@ function songSaveToFile($song, array $post, array $files): void {
 }
 
 /** Upload or remove the edited cover (an override; the file isn't touched). */
-function songSetCover($song, array $files, bool $remove): void {
-    $path = songEditPath($song);
+function songSetCover($song, array $files, bool $remove, $crop = ''): void {
+    $path  = songEditPath($song);
+    $still = false;
     if ($remove) {
         songRemoveOverrideCover($path);
     } else {
-        $data = songEditCoverBytes($files['cover'] ?? []);
+        $data   = songEditCoverBytes($files['cover'] ?? []);
+        $source = cropSourceUpload($files['source'] ?? [], $crop);
+        $anim   = null;
+        if ($source && $source['ext'] !== 'jpg') {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // this can take some seconds
+            $anim  = cropAnimation($source, 512); // cover.php's large size
+            $still = $anim === null;
+        }
         songEditEnsureDir(SONGEDIT_COVER_DIR);
         songRemoveOverrideCover($path);
         $name = sha1(songKeyOf($path)) . '-' . substr(sha1($data), 0, 8) . '.jpg';
         if (@file_put_contents(SONGEDIT_COVER_DIR . '/' . $name, $data, LOCK_EX) === false) {
             apiResponse("error", "The image could not be saved.");
         }
-        songUpdateOverride($path, function ($o) use ($name) { $o['cover'] = $name; return $o; });
+        // The original, so that the cover can be adjusted later
+        $cover = SONGEDIT_COVER_DIR . '/' . $name;
+        $kept  = $source && @file_put_contents(songCoverSibling($cover, 'src.' . $source['ext']), $source['data'], LOCK_EX) !== false;
+        if ($anim !== null && @file_put_contents(songCoverSibling($cover, 'anim.webp'), $anim, LOCK_EX) === false) $still = true;
+        songUpdateOverride($path, function ($o) use ($name, $kept, $source) {
+            $o['cover'] = $name;
+            $o['coverCrop'] = $kept ? $source['crop'] : null;
+            return $o;
+        });
     }
     metaForgetCovers($path);
-    apiResponse("success", $remove ? "Cover removed." : "Cover updated.", songEditResult($path));
+    apiResponse("success", $remove ? "Cover removed." : ($still ? "Cover updated, but the animation could not be kept." : "Cover updated."), songEditResult($path));
+}
+
+/** Send what a song's cover can be adjusted from: the original, else the cover itself. */
+function songCoverSource($song): void {
+    $path = songEditPath($song);
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $data = null;
+    if ($edited = songOverrideCoverFile($path)) {
+        $src  = songCoverSourcePath($edited);
+        $data = (string) @file_get_contents(!empty(songOverride($path)['coverCrop']) && $src ? $src : $edited);
+    }
+    if (!$data) $data = metaEmbeddedCover($path);
+    if (!$data && ($online = metaCoverFile($path))) $data = (string) @file_get_contents($online);
+    cropSourceSend($data ?: null);
 }
 
 /** The lyrics lookup for a song is stale (its name changed). */
@@ -348,9 +405,9 @@ function songForgetLyrics(string $path): void {
 
 function songRemoveOverrideCover(string $path): void {
     $f = songOverrideCoverFile($path);
-    if ($f) @unlink($f);
+    if ($f) songUnlinkCover($f);
     if (songOverride($path)['cover'] ?? '') {
-        songUpdateOverride($path, function ($o) { unset($o['cover']); return $o; });
+        songUpdateOverride($path, function ($o) { unset($o['cover'], $o['coverCrop']); return $o; });
     }
 }
 

@@ -119,6 +119,84 @@ function authMigrate(PDO $db): void {
             PRAGMA user_version = 1;
         ");
     }
+    if ($version < 2) {
+        // Listening history (history.php). ALTER can't be repeated, so check the
+        // version again under the write lock: another request may have been first.
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) {
+                $db->exec("
+                    ALTER TABLE users ADD COLUMN track_history INTEGER NOT NULL DEFAULT 0;
+                    CREATE TABLE plays (
+                        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        play_id    TEXT NOT NULL,
+                        song       TEXT NOT NULL,
+                        title      TEXT NOT NULL DEFAULT '',
+                        artist     TEXT NOT NULL DEFAULT '',
+                        duration   INTEGER NOT NULL DEFAULT 0,
+                        seconds    REAL NOT NULL DEFAULT 0,
+                        counted    INTEGER NOT NULL DEFAULT 0,
+                        started_at INTEGER NOT NULL,
+                        UNIQUE(user_id, play_id)
+                    );
+                    CREATE INDEX plays_user_time ON plays(user_id, started_at);
+                    PRAGMA user_version = 2;
+                ");
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+    // One player per account, shared by the user's devices (playersync.php)
+    if ($version < 3) {
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS player_state (
+                user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                device_id  TEXT NOT NULL DEFAULT '',
+                state      TEXT NOT NULL DEFAULT '{}',
+                version    INTEGER NOT NULL DEFAULT 0,
+                updated_ms INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS player_devices (
+                user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                device_id    TEXT NOT NULL,
+                name         TEXT NOT NULL DEFAULT '',
+                kind         TEXT NOT NULL DEFAULT '',
+                cast_name    TEXT NOT NULL DEFAULT '',
+                last_seen_ms INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (user_id, device_id)
+            );
+            CREATE TABLE IF NOT EXISTS player_commands (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                device_id  TEXT NOT NULL,
+                command    TEXT NOT NULL,
+                created_ms INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS player_commands_user ON player_commands(user_id, id);
+            PRAGMA user_version = 3;
+        ");
+    }
+    // Profile images: "avatar" is the image's cache-busting token ('' = none)
+    if ($version < 4) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 4) {
+                $db->exec("
+                    ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT '';
+                    ALTER TABLE users ADD COLUMN avatar_crop TEXT NOT NULL DEFAULT '';
+                    PRAGMA user_version = 4;
+                ");
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
 }
 
 function metaGet(string $key): ?string {
@@ -182,12 +260,32 @@ function userNames(): array {
     return $names;
 }
 
+/** The token of a user's profile image, or null without one. */
+function userAvatar(array $u): ?string {
+    return ($u['avatar'] ?? '') !== '' ? (string) $u['avatar'] : null;
+}
+
+/** id => profile image token, for every user with an image. */
+function userAvatars(): array {
+    static $avatars = null;
+    return $avatars ??= db()->query("SELECT id, avatar FROM users WHERE avatar != ''")->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+/** A user's round picture: their image over their initial (userAvatarHtml in js.php does the same). */
+function userAvatarHtml(array $u, string $class = ''): string {
+    $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $img = userAvatar($u) === null ? ''
+        : '<img src="api.php?action=userAvatar&amp;id=' . (int) $u['id'] . '&amp;v=' . $esc($u['avatar']) . '" alt="" onerror="this.remove()">';
+    return '<span class="userAvatar ' . $esc($class) . '" aria-hidden="true">' . $esc(mb_strtoupper(mb_substr(userDisplayName($u), 0, 1))) . $img . '</span>';
+}
+
 /** What the browser may see about a user. */
 function userPublic(array $u): array {
     return [
         "id"            => (int) $u['id'],
         "username"      => (string) $u['username'],
         "display_name"  => userDisplayName($u),
+        "avatar"        => userAvatar($u),
         "role"          => (string) $u['role'],
         "share_playing" => !empty($u['share_playing']),
         "created"       => (int) ($u['created'] ?? 0),
@@ -239,7 +337,7 @@ function userCreate(string $username, string $password, string $role = 'user', s
 
 /** Update some columns of a user. */
 function userUpdate(int $id, array $fields): void {
-    $allowed = ['display_name', 'password_hash', 'role', 'share_playing', 'settings', 'prefs', 'playlist_layout', 'last_login', 'username'];
+    $allowed = ['display_name', 'password_hash', 'role', 'share_playing', 'track_history', 'settings', 'prefs', 'playlist_layout', 'last_login', 'username', 'avatar', 'avatar_crop'];
     $sets = [];
     $vals = [];
     foreach ($fields as $col => $val) {
@@ -609,7 +707,7 @@ function authRequireRealUser(): array {
     return $u;
 }
 
-/** API: change your own display name / password / sharing. */
+/** API: change your own display name / password / sharing / listening history. */
 function accountUpdate(array $post): void {
     $u = authRequireRealUser();
     $fields = [];
@@ -621,6 +719,9 @@ function accountUpdate(array $post): void {
         if (!$fields['share_playing']) {
             db()->prepare('DELETE FROM presence WHERE user_id = ?')->execute([(int) $u['id']]);
         }
+    }
+    if (array_key_exists('track_history', $post)) {
+        $fields['track_history'] = filter_var($post['track_history'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
     }
     if (isset($post['new_password']) && $post['new_password'] !== '') {
         if (!password_verify((string) ($post['current_password'] ?? ''), $u['password_hash'])) {
@@ -634,6 +735,75 @@ function accountUpdate(array $post): void {
     userUpdate((int) $u['id'], $fields);
     $msg = isset($fields['password_hash']) ? "Password changed." : "Saved.";
     apiResponse("success", $msg, ["user" => userPublic(userRow((int) $u['id']))]);
+}
+
+/* ──────────────────────────── Profile image ─────────────────────────────── */
+// DATA_DIR/avatars/<user id>.jpg, and .src.jpg: the original, for adjusting it later.
+const AVATAR_SIZE = 256;
+
+function avatarPath(int $id, string $ext = 'jpg'): string {
+    return dataDir() . '/avatars/' . $id . '.' . $ext;
+}
+
+function avatarRemoveFiles(int $id): void {
+    foreach (['jpg', 'src.jpg'] as $ext) {
+        if (is_file(avatarPath($id, $ext))) @unlink(avatarPath($id, $ext));
+    }
+}
+
+/** API: your own profile, with the crop for the image dialog. */
+function profileResponse(string $msg, int $id): void {
+    $u = userRow($id);
+    apiResponse("success", $msg, ["user" => userPublic($u) + ["avatar_crop" => (string) $u['avatar_crop']]]);
+}
+
+/** API: set your profile image. $source: the original it was cut from (cropSourceUpload). */
+function setAvatar(array $file, ?array $source): void {
+    $id = (int) authRequireRealUser()['id'];
+    [$ext, $data] = squareImageUpload($file, AVATAR_SIZE);
+    if ($ext !== 'jpg') apiResponse("error", "Choose a JPEG image (the server can't convert others).");
+    $dir = dirname(avatarPath($id));
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (@file_put_contents(avatarPath($id), $data, LOCK_EX) === false) {
+        apiResponse("error", "The image could not be saved.");
+    }
+    $kept = $source && @file_put_contents(avatarPath($id, 'src.jpg'), $source['data'], LOCK_EX) !== false;
+    if (!$kept && is_file(avatarPath($id, 'src.jpg'))) @unlink(avatarPath($id, 'src.jpg'));
+    userUpdate($id, ['avatar' => substr(sha1($data), 0, 10), 'avatar_crop' => $kept ? $source['crop'] : '']);
+    profileResponse("Profile image updated.", $id);
+}
+
+/** API: remove your profile image. */
+function removeAvatar(): void {
+    $id = (int) authRequireRealUser()['id'];
+    avatarRemoveFiles($id);
+    userUpdate($id, ['avatar' => '', 'avatar_crop' => '']);
+    profileResponse("Profile image removed.", $id);
+}
+
+/** Send a user's profile image (not JSON). The page adds &v=<token>, so it caches for good. */
+function sendAvatar($id): void {
+    $path = avatarPath((int) $id);
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // let images load in parallel
+    if (!is_file($path)) {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        exit;
+    }
+    header('Content-Type: image/jpeg');
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: private, max-age=' . (isset($_GET['v']) ? 31536000 : 300));
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
+}
+
+/** Send the original of your own profile image, for the crop dialog. */
+function sendAvatarSource(): void {
+    $id = (int) authRequireRealUser()['id'];
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $path = is_file(avatarPath($id, 'src.jpg')) ? avatarPath($id, 'src.jpg') : avatarPath($id);
+    cropSourceSend(is_file($path) ? (string) file_get_contents($path) : null);
 }
 
 /* ───────────────────────────── User admin ───────────────────────────────── */
@@ -688,6 +858,7 @@ function usersDelete(array $post): void {
     // Their private playlists go with them; shared ones pass to you so others keep them.
     if (defined('PLAYLIST_DIR')) playlistsOfDeletedUser($id, currentUserId());
     db()->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
+    avatarRemoveFiles($id);
     apiResponse("success", "Deleted " . htmlspecialchars($u['username'], ENT_QUOTES, 'UTF-8') . ".", ["id" => $id]);
 }
 

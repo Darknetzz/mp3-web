@@ -4,7 +4,7 @@
  * rest of the play context ("Next from: …") in play order.
  *
  * Uses globals from js.php: queue, currentIndex, playContext, contextOrder,
- * shuffle, loop, playSong, getSongByIndex, getSongNameByIndex, songTitle,
+ * shuffle, loop, songsAhead, skipShuffleTo, UPCOMING_MAX, playSong, getSongByIndex, getSongNameByIndex, songTitle,
  * coverUrl, sessionBlocked, sessionChanged, queueChanged, lucideIcon.
  * js.php calls queuePanel.refresh() (through queueChanged) whenever the queue,
  * the song or the play order changes, including from a listening session.
@@ -81,8 +81,15 @@
     panel.find(".qpContextName").text(contextName());
     var hint = panel.find(".qpHint");
     var cHtml = "";
-    if (shuffle) {
+    if (shuffle && window.sessionSync && sessionSync.active()) {
+      // Another member may be the one picking
       hint.text("Shuffle is on: songs are picked at random from here.").prop("hidden", false);
+    } else if (shuffle) {
+      hint.text((loop ? "Repeat is on: the current song plays again until you skip it. " : "") +
+        "Shuffle is on: these were picked at random and play in this order.").prop("hidden", false);
+      if (hasSong) {
+        songsAhead(queue.length + UPCOMING_MAX).slice(queue.length).forEach(function (id) { cHtml += itemHtml(id, "context"); });
+      }
     } else {
       hint.text(loop ? "Repeat is on: the current song plays again until you skip it." : "").prop("hidden", !loop);
       var ids = upcomingFromContext();
@@ -114,7 +121,7 @@
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on, opts) {
     if (on && window.lyricsPanel) lyricsPanel.close();
-    if (on && window.songInfoPanel) songInfoPanel.close();
+    if (on && window.songInfoPanel && !panelsStack()) songInfoPanel.close();
     panel.prop("hidden", !on);
     $("body").toggleClass("queue-open", on);
     $(".queueToggleBtn").toggleClass("active", on).attr("aria-expanded", on ? "true" : "false");
@@ -163,7 +170,10 @@
   function playItem(li) {
     var kind = li.data("kind");
     if (kind === "queue") playQueued(+li.data("pos"));
-    else if (kind === "context") playSong(String(li.data("id")));
+    else if (kind === "context") {
+      skipShuffleTo(li.data("id"));
+      playSong(String(li.data("id")));
+    }
   }
 
   /* ─────────────────────────── Drag to reorder ───────────────────────────── */

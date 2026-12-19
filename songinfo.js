@@ -3,8 +3,9 @@
  * audio details, file info and the playlists it is in.
  *
  * Opened by clicking the song in the playbar (follows the current song) or
- * "Song info" in a row's menu (shows that song until closed). Shares the
- * queue/lyrics panels' spot: opening one closes the others.
+ * "Song info" in a row's menu (shows that song). While open, it switches to the
+ * song selected in the list; the playing song follows playback again. Sits
+ * above the queue or lyrics panel; on small windows only one of them is open.
  * Uses globals from js.php: songName, playing, toggleSong, findIndexByFilename,
  * getSongByIndex, songInfo, coverUrl, coverChanged, selectSong, playSelected, downloadSong,
  * lucideIcon.
@@ -19,12 +20,13 @@
   var body = panel.find(".songInfoBody");
   var heading = panel.find(".songInfoHeading");
 
-  var pinned = null;   // song file shown when opened from a row menu; null = follow the playbar
+  var pinned = null;   // song file picked from a row (menu or selection); null = follow the playbar
   var shown = null;    // song file currently rendered
   var cache = {};      // song → API data, for this page load
   var online = {};     // song → online metadata (MusicBrainz & co.), for this page load
   var request = null;
   var onlineRequest = null;
+  var selectTimer = null;
 
   function esc(str) {
     return $("<div>").text(str == null ? "" : String(str)).html();
@@ -54,6 +56,7 @@
   // The hero (cover, title, actions) comes from the library row right away;
   // the details below it from the API.
   function render(song) {
+    if (song !== shown) body.scrollTop(0);
     shown = song;
     if (!song || findIndexByFilename(song) === null) {
       heading.text("Song info");
@@ -348,10 +351,12 @@
 
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on) {
-    if (on) {
+    clearTimeout(selectTimer);
+    if (on && !panelsStack()) {
       if (window.queuePanel) queuePanel.close();
       if (window.lyricsPanel) lyricsPanel.close();
-    } else {
+    }
+    if (!on) {
       pinned = null;
       shown = null;
     }
@@ -368,6 +373,7 @@
   }
   // From the playbar or the I key: follow the current song.
   function toggle() {
+    clearTimeout(selectTimer);
     if (isOpen() && !pinned) {
       setOpen(false);
       return;
@@ -377,9 +383,32 @@
     else setOpen(true);
     panel.find(".songInfoClose").trigger("focus");
   }
+  function pin(song) {
+    pinned = song && song !== window.songName ? song : null;
+  }
+  // Show the current song: in full if it changed, else only its buttons.
+  function update() {
+    var song = currentSong();
+    if (song !== shown) render(song);
+    else renderActions();
+  }
+  // A row was selected: show its song if the panel is open, leaving the focus
+  // in the list. The delay is for arrow keys, so that rows passed on the way
+  // are not looked up.
+  function select(song, delay) {
+    clearTimeout(selectTimer);
+    if (!song || !isOpen()) return;
+    if (delay) {
+      selectTimer = setTimeout(function () { select(song); }, delay);
+      return;
+    }
+    pin(song);
+    update();
+  }
   // From a row menu: show this song.
   function openFor(song) {
-    pinned = song && song !== window.songName ? song : null;
+    clearTimeout(selectTimer);
+    pin(song);
     if (isOpen()) render(currentSong());
     else setOpen(true);
     panel.find(".songInfoClose").trigger("focus");
@@ -410,13 +439,15 @@
   window.songInfoPanel = {
     toggle: toggle,
     openFor: openFor,
+    select: select,
+    // The library song on the card, or null
+    song: function () { return isOpen() && shown && findIndexByFilename(shown) !== null ? shown : null; },
     close: function () { if (isOpen()) setOpen(false); },
     // Song changed or play state changed (js.php), or favorites changed (playlists.js).
     refresh: function () {
       if (!isOpen()) return;
-      var song = currentSong();
-      if (song !== shown) render(song);
-      else renderActions();
+      if (pinned === window.songName) pinned = null;   // now playing: follow it
+      update();
     },
     // The song's info was edited (songedit.js): look everything up again.
     songEdited: function (song) {

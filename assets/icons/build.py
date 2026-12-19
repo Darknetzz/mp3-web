@@ -36,13 +36,15 @@ ICONS = [
     # song info card (online metadata)
     "external-link", "disc-3", "globe", "save", "triangle-alert",
     # playlist customization
-    "pin", "pin-off", "image-off",
+    "pin", "pin-off", "image-off", "crop",
     # music folders (settings)
     "folder", "folder-plus", "corner-left-up",
     # accounts, sharing, activity
     "radio", "share-2", "lock", "key-round", "user-cog", "log-in",
     # session members (make host, remove)
     "crown", "user-x",
+    # the user's devices
+    "monitor-speaker", "monitor", "smartphone", "unlink",
 ]
 
 # Toolbar buttons of the song table (songtable.js)

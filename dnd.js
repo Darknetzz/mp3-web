@@ -18,6 +18,15 @@
  *
  * dnd.songDropTarget(root, selector, onDrop(id, el)) makes elements accept
  * a song dragged from any sortable list.
+ *
+ * dnd.fileDropTarget(root, selector, onDrop(files, el), enabled(el)) makes
+ * elements accept files (not just images) dragged in from outside the page.
+ *
+ * dnd.imageDropTarget(el, onFile(file), enabled(), other) makes an element accept an
+ * image file dragged in from outside the page (Dropzone.js). `el` must stay in
+ * the page: attach it to a container whose content is re-rendered, not to the
+ * cover itself. It has .dz-drag-hover while an image is over it.
+ * other: { onDrop(files), enabled() } takes files that aren't images.
  * ────────────────────────────────────────────────────────────────────────── */
 window.dnd = (function () {
   "use strict";
@@ -108,9 +117,94 @@ window.dnd = (function () {
       });
   }
 
+  // Files from outside the page that aren't all images. Browsers may hide what is
+  // dragged until the drop; then it counts as a file. Takes native events.
+  function otherFiles(e) {
+    var data = e.dataTransfer;
+    if (songId !== null || !data || Array.from(data.types).indexOf("Files") === -1) return false;
+    var items = Array.from(data.items || []);
+    return !items.length || items.some(function (i) { return i.type.indexOf("image/") !== 0; });
+  }
+  function hasImage(e) {
+    return Array.from(e.dataTransfer.files).some(function (f) { return f.type.indexOf("image/") === 0; });
+  }
+  function fileOver(e, el) {
+    e.preventDefault();
+    e.stopPropagation(); // js.php refuses files everywhere else
+    e.dataTransfer.dropEffect = "copy";
+    $("." + TARGET).not(el).removeClass(TARGET);
+    $(el).addClass(TARGET);
+  }
+  function fileDrop(e, el, onDrop) {
+    e.preventDefault();
+    e.stopPropagation();
+    $(el).removeClass(TARGET);
+    var files = Array.from(e.dataTransfer.files);
+    if (files.length) onDrop(files, el);
+  }
+  function fileDropTarget(root, sel, onDrop, enabled) {
+    $(root)
+      .on("dragover", sel, function (e) {
+        if (otherFiles(e.originalEvent) && enabled(this)) fileOver(e.originalEvent, this);
+      })
+      .on("dragleave", sel, function (e) {
+        if (left(this, e)) $(this).removeClass(TARGET);
+      })
+      .on("drop", sel, function (e) {
+        if (otherFiles(e.originalEvent) && enabled(this)) { e.stopPropagation(); fileDrop(e.originalEvent, this, onDrop); }
+      });
+  }
+
+  function imageDropTarget(el, onFile, enabled, other) {
+    el = $(el)[0];
+    if (!el || !window.Dropzone) return;
+    // Capture, and before Dropzone's own listeners: it would take any drag
+    ["dragenter", "dragover", "drop"].forEach(function (type) {
+      el.addEventListener(type, function (e) {
+        var types = e.dataTransfer ? Array.from(e.dataTransfer.types) : [];
+        var files = songId === null && types.indexOf("Files") !== -1;
+        if (files && other && other.enabled() && otherFiles(e) && (type !== "drop" || !hasImage(e))) {
+          e.stopImmediatePropagation();
+          if (type === "drop") fileDrop(e, el, other.onDrop); else fileOver(e, el);
+          return;
+        }
+        if (files && enabled()) return;
+        e.stopImmediatePropagation();
+        if (!files) return;
+        e.preventDefault(); // or the browser leaves the page to open the file
+        e.dataTransfer.dropEffect = "none";
+      }, true);
+    });
+    if (other) el.addEventListener("dragleave", function (e) {
+      if (!el.contains(e.relatedTarget)) $(el).removeClass(TARGET);
+    });
+    // Dropzone takes the drop and checks the file; the caller does the upload.
+    new Dropzone(el, {
+      url: apiURL,
+      clickable: false,
+      disablePreviews: true,
+      createImageThumbnails: false,
+      autoQueue: false,
+      autoProcessQueue: false,
+      maxFiles: 1,
+      maxFilesize: 40, // MiB; imagecrop.js shrinks it before the upload
+      acceptedFiles: "image/jpeg,image/png,image/gif,image/webp",
+      dictInvalidFileType: "Choose a JPEG, PNG, GIF or WebP image.",
+      dictFileTooBig: "That image is too large (max {{maxFilesize}} MB).",
+      dictMaxFilesExceeded: "Drop one image at a time.",
+      accept: function (file, done) { done(); onFile(file); },
+      init: function () {
+        this.on("drop", function () { this.removeAllFiles(true); }); // forget the last drop
+        this.on("error", function (file, message) { showToast(message, "danger"); });
+      }
+    });
+  }
+
   return {
     sortable: sortable,
     songDropTarget: songDropTarget,
+    fileDropTarget: fileDropTarget,
+    imageDropTarget: imageDropTarget,
     song: function () { return songId; }
   };
 })();

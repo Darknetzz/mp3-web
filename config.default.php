@@ -325,7 +325,7 @@ $config = [
             "volume"   => "Volume",
             "lyrics"   => "Lyrics",
             "queue"    => "Queue",
-            "cast"     => "Cast",
+            "cast"     => "Devices and cast",
         ],
     ],
     "player_show_cover" => [

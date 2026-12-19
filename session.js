@@ -175,6 +175,7 @@
     }
   }
 
+  var membersHtml = null;
   function renderMembers(members) {
     var html = "";
     var amHost = !!(view && view.is_host);
@@ -189,6 +190,7 @@
       }
       html += '<div class="list-group-item d-flex align-items-center gap-2' + (m.active ? '' : ' text-muted') + '">' +
         '<span class="status-dot ' + (m.active ? 'status-dot-animated bg-green' : 'bg-secondary') + '"></span>' +
+        userAvatarHtml(m.user, m.name, m.avatar) +
         '<span class="text-truncate flex-fill">' + esc(m.name) + (m.me ? ' <small class="text-muted">(you)</small>' : '') + '</span>' +
         (m.remote ? '<small class="text-muted text-nowrap">' + (m.host ? 'silent' : 'on host&rsquo;s speaker') + '</small>' : '') +
         (m.host ? '<span class="badge bg-green text-green-fg">Host</span>' : '') +
@@ -196,6 +198,8 @@
         actions +
         '</div>';
     });
+    if (html === membersHtml) return; // every sync comes by here: don't reload the images
+    membersHtml = html;
     $(".sessionMembers").html(html);
   }
 
@@ -232,6 +236,7 @@
       displayName = res.data.name;
       try { localStorage.setItem(NAME_KEY, displayName); } catch (e) {}
       $("#displayNameInput").val(displayName);
+      if (window.showProfile && window.currentUser && currentUser.id > 0) showProfile($.extend({}, currentUser, { display_name: displayName }));
       if (!quiet) showToast(res.response, "success");
       if (res.data.session && isActive()) {
         view = res.data.session;
@@ -305,7 +310,7 @@
   // (player.load removes the clip's src attribute when the real song loads.)
   var SILENT_WAV = "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
   function unlockAudio() {
-    if (player.isRemote()) return;
+    if (player.isRemote() && !player.isMirror()) return;
     var a = player.audio();
     if (!a || !a.paused || $("#audioSource").attr("src")) return; // a song is loaded: leave it alone
     var restore = function () {
@@ -480,6 +485,7 @@
   /* ─────────────────────────── Enter / exit ───────────────────────────────── */
   function enterSession(v, opts) {
     opts = opts || {};
+    if (window.playerSync) playerSync.suspend(); // not shared with the user's other devices
     sessionCode = v.code;
     appliedVersion = 0;
     myVersion = 0;
@@ -503,6 +509,7 @@
     appliedVersion = 0;
     renderUI();
     if (message) showToast(message, "info");
+    if (window.playerSync) playerSync.resume();
   }
 
   /* ───────────────────────────── Public API ───────────────────────────────── */
@@ -512,6 +519,10 @@
     // True when a control action must be refused (listener without permission).
     blocks: function () {
       return isActive() && !applying && !canControl();
+    },
+    // This device is muted because the session plays on the host's speaker.
+    silenced: function () {
+      return silenced;
     },
     denied: function () {
       showToast("Only the host can control playback in this session.", "warning");
@@ -561,6 +572,7 @@
     return true;
   };
   window.sessionSync = api;
+  api.unlockAudio = unlockAudio; // playersync.js
   api.join = function (code) { join(code); }; // the Activity panel's "Listen along"
 
   /* ───────────────────────────── Modal wiring ─────────────────────────────── */

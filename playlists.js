@@ -241,7 +241,7 @@ function moreFormatter(value, row) {
       : p.shared ? ' · ' + lucideIcon('share-2', 'me-1') + (p.collab ? 'Shared, everyone can edit' : 'Shared with everyone') : '';
     header.html(
       (editable
-        ? '<button type="button" class="plCover" data-action="edit" title="Edit details" aria-label="Edit playlist details">' + coverHtml(p) +
+        ? '<button type="button" class="plCover" data-action="edit" title="Edit details, or drop an image here" aria-label="Edit playlist details">' + coverHtml(p) +
           '<span class="plCoverEdit">' + lucideIcon('pencil') + '</span></button>'
         : '<span class="plCover">' + coverHtml(p) + '</span>') +
       '<div class="plHeaderText">' +
@@ -326,12 +326,40 @@ function moreFormatter(value, row) {
   }
 
   /* ───────────────────────────── Edit actions ────────────────────────────── */
-  function addSongs(id, songs) {
+  // Resolves to the server's answer, or undefined when it failed.
+  function addSongs(id, songs, quiet) {
     return request("POST", "addToPlaylist", { id: id, songs: songs }).then(function (res) {
-      if (res.status !== "success") return failed(res);
+      if (res.status !== "success") { failed(res); return; }
       storePlaylist(res.data);
-      showToast(res.response, "success");
+      if (!quiet) showToast(res.response, "success");
       if (view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
+      return res;
+    });
+  }
+
+  // Upload audio files and put them on playlist `id` (null: a new playlist), in
+  // the order they were dropped. Each one is added as soon as it is uploaded.
+  function uploadSongs(files, id) {
+    var songs = [], added = 0, failures = 0, adding = Promise.resolve();
+    var many = files.length === 1 ? "1 file" : files.length + " files";
+    showToast("Uploading " + many + "…", "info");
+    uploadFiles(files, function (song) {
+      songs.push(song);
+      if (id === null) return;
+      adding = adding.then(function () { return addSongs(id, [song], true); }).then(function (res) {
+        if (res) added += res.data.added; else failures++;
+      }, function () {
+        failures++;
+        showToast("Could not add " + esc(song) + " to the playlist.", "danger");
+      });
+    }, function () {
+      if (!songs.length) return; // each file had its own error message
+      if (id === null) return newPlaylist(songs, function (p) { showPlaylist(p.id); });
+      adding.then(function () {
+        if (failures === songs.length) return;
+        var name = "<code>" + esc((listById(id) || cache[id] || {}).name) + "</code>";
+        showToast(added ? "Added " + added + (added === 1 ? " song" : " songs") + " to " + name + "." : "Already in " + name + ".", "success");
+      });
     });
   }
 
@@ -401,19 +429,36 @@ function moreFormatter(value, row) {
     renderBar();
     renderHeader();
     dialog.find(".plEditPreview").html(coverHtml(res.data));
-    dialog.find("[data-image=remove]").toggle(!!res.data.image);
+    dialog.find("[data-image=remove], [data-image=adjust]").toggle(!!res.data.image);
+    if (res.data.still) showToast(res.response, "warning"); // an animation that stopped
   }
 
-  function uploadImage(id, file) {
+  // Position a new image in the square, then upload it
+  function pickImage(id, blob, options) {
+    imageCrop.open(blob, options).then(function (picked) { if (picked) uploadImage(id, picked); });
+  }
+  function adjustImage(id) {
+    var p = listById(id) || cache[id];
+    imageCrop.load(apiURL + "?action=playlistImageSource&id=" + encodeURIComponent(id)).then(function (blob) {
+      pickImage(id, blob, { crop: p && p.image_crop, stored: true });
+    }, function () { showToast("Could not load the image.", "danger"); });
+  }
+
+  // `picked`: from imageCrop.open()
+  function uploadImage(id, picked) {
     var form = new FormData();
     form.append("action", "setPlaylistImage");
     form.append("csrf_token", csrfToken);
     form.append("id", id);
-    form.append("image", file);
-    dialog.find(".plEditPreview").addClass("plBusy");
+    form.append("image", picked.image, "image.jpg");
+    form.append("source", picked.source, "source.jpg");
+    form.append("crop", picked.crop);
+    var covers = dialog.find(".plEditPreview");
+    if (view.id === id) covers = covers.add("#playlistHeader .plCover");
+    covers.addClass("plBusy");
     $.ajax({ url: apiURL, type: "POST", data: form, processData: false, contentType: false, dataType: "json" })
       .then(afterImageChange, function () { showToast("Could not upload the image.", "danger"); })
-      .always(function () { dialog.find(".plEditPreview").removeClass("plBusy"); });
+      .always(function () { covers.removeClass("plBusy"); });
   }
 
   function removeImage(id) {
@@ -754,6 +799,7 @@ function moreFormatter(value, row) {
   function contextMenuAt(id, x, y) {
     if (!songOf(id)) return;
     selectSong(id);
+    if (window.songInfoPanel) songInfoPanel.select(songOf(id));
     openMenu(playlistTable[0], songMenuItems(id), { at: { x: x, y: y }, label: "Actions for " + songTitle(id) });
   }
 
@@ -853,6 +899,7 @@ function moreFormatter(value, row) {
     if (canEditList(p)) {
       items.push({ label: "Edit details…", icon: "pencil", run: function () { editDetails(id); } });
       items.push({ label: p.image ? "Change image…" : "Add image…", icon: "image", run: function () { chooseImage(id); } });
+      if (p.image) items.push({ label: "Adjust image…", icon: "crop", run: function () { adjustImage(id); } });
       if (p.image) items.push({ label: "Remove image", icon: "image-off", run: function () { removeImage(id); } });
     }
     // Sharing: only the owner, only with accounts
@@ -890,7 +937,7 @@ function moreFormatter(value, row) {
     imageInput.val("").trigger("click");
   }
   imageInput.on("change", function () {
-    if (this.files && this.files[0] && imageFor) uploadImage(imageFor, this.files[0]);
+    if (this.files && this.files[0] && imageFor) pickImage(imageFor, this.files[0]);
   });
 
   function editDetails(id) {
@@ -901,8 +948,9 @@ function moreFormatter(value, row) {
       '<h3 id="plDialogTitle">Edit details</h3>' +
       '<div class="plEdit">' +
         '<div class="plEditImage">' +
-          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose image" aria-label="Choose image">' + coverHtml(p) +
+          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image">' + coverHtml(p) +
             '<span class="plCoverEdit">' + lucideIcon('image') + '</span></button>' +
+          '<button type="button" class="btn btn-link btn-sm p-0" data-image="adjust"' + (p.image ? "" : ' style="display:none"') + '>Adjust image</button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove"' + (p.image ? "" : ' style="display:none"') + '>Remove image</button>' +
         '</div>' +
         '<div class="plEditFields">' +
@@ -921,28 +969,34 @@ function moreFormatter(value, row) {
       }
     );
     dialog.addClass("plDialogWide");
+    dialogImage = function (file) { pickImage(id, file); };
+    dialog.find("[data-image=adjust]").on("click", function () { adjustImage(id); });
     dialog.find("[data-image=choose]").on("click", function () { chooseImage(id); });
     dialog.find("[data-image=remove]").on("click", function () { removeImage(id); });
   }
 
   // "New playlist" with the same fields as Edit details. The image is held
-  // locally (previewed from the file) and uploaded once the playlist exists.
+  // locally (already positioned) and uploaded once the playlist exists.
   function newPlaylist(songs, onCreated) {
     var pending = null, previewURL = null;
     var blank = coverHtml({ id: "", songs: songs || [] });
-    function setPreview(file) {
+    function setPreview(picked) {
       if (previewURL) URL.revokeObjectURL(previewURL);
-      pending = file;
-      previewURL = file ? URL.createObjectURL(file) : null;
-      dialog.find(".plEditPreview").html((file ? '<img src="' + esc(previewURL) + '" alt="">' : blank) +
+      pending = picked;
+      previewURL = picked ? URL.createObjectURL(picked.image) : null;
+      dialog.find(".plEditPreview").html((picked ? '<img src="' + esc(previewURL) + '" alt="">' : blank) +
         '<span class="plCoverEdit">' + lucideIcon('image') + '</span>');
-      dialog.find("[data-image=remove]").toggle(!!file);
+      dialog.find("[data-image=remove], [data-image=adjust]").toggle(!!picked);
+    }
+    function pick(blob, options) {
+      imageCrop.open(blob, options).then(function (picked) { if (picked) setPreview(picked); });
     }
     openDialog(
       '<h3 id="plDialogTitle">New playlist</h3>' +
       '<div class="plEdit">' +
         '<div class="plEditImage">' +
-          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose image" aria-label="Choose image"></button>' +
+          '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image"></button>' +
+          '<button type="button" class="btn btn-link btn-sm p-0" data-image="adjust" style="display:none">Adjust image</button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove" style="display:none">Remove image</button>' +
         '</div>' +
         '<div class="plEditFields">' +
@@ -955,10 +1009,10 @@ function moreFormatter(value, row) {
       '<div class="plDialogButtons"><button type="button" class="btn btn-outline-secondary btn-pill" data-dismiss>Cancel</button>' +
       '<button type="submit" class="btn btn-success btn-pill">Create</button></div>',
       function (name, form) {
-        var file = pending;
+        var picked = pending;
         createPlaylist(name, songs, form.find("textarea").val()).then(function (p) {
           if (!p) return;
-          if (file) uploadImage(p.id, file);
+          if (picked) uploadImage(p.id, picked);
           else renderBar();
           if (onCreated) onCreated(p);
         });
@@ -966,9 +1020,11 @@ function moreFormatter(value, row) {
     );
     dialog.addClass("plDialogWide");
     setPreview(null);
+    dialogImage = function (file) { pick(file); };
     var picker = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(dialog.find(".plDialog"));
-    picker.on("change", function () { if (this.files && this.files[0]) setPreview(this.files[0]); });
+    picker.on("change", function () { if (this.files && this.files[0]) pick(this.files[0]); });
     dialog.find("[data-image=choose]").on("click", function () { picker.val("").trigger("click"); });
+    dialog.find("[data-image=adjust]").on("click", function () { pick(pending.source, { crop: pending.crop, stored: true }); });
     dialog.find("[data-image=remove]").on("click", function () { setPreview(null); });
   }
 
@@ -990,11 +1046,13 @@ function moreFormatter(value, row) {
   var dialog = $('<div class="plDialogBackdrop" style="display:none;"><form class="plDialog" role="dialog" aria-modal="true" aria-labelledby="plDialogTitle"></form></div>').appendTo(document.body);
   dialog[0].addEventListener("error", hideBrokenCover, true);
   var dialogSubmit = null;
+  var dialogImage = null;   // takes an image dropped on the dialog, if it has one
   var dialogReturnFocus = null;
 
   function openDialog(html, onSubmit) {
     dialogReturnFocus = document.activeElement;
     dialogSubmit = onSubmit;
+    dialogImage = null;
     dialog.removeClass("plDialogWide");
     dialog.find(".plDialog").html(html);
     dialog.show();
@@ -1022,6 +1080,12 @@ function moreFormatter(value, row) {
   });
   dialog.on("click", "[data-dismiss]", closeDialog);
   dialog.on("mousedown", function (e) { if (e.target === this) closeDialog(); });
+
+  // Drop an image on the open playlist's header, or on the dialog with its details
+  dnd.imageDropTarget("#playlistHeader", function (file) { pickImage(view.id, file); }, function () {
+    return !window.demoMode && view.type === "playlist" && canEditList(cache[view.id]);
+  }, { onDrop: dropOnView, enabled: canDropOnView });
+  dnd.imageDropTarget(dialog.find(".plDialog"), function (file) { dialogImage(file); }, function () { return !!dialogImage; });
 
   function confirmDialog(title, text, confirmLabel, onConfirm) {
     openDialog(
@@ -1083,6 +1147,20 @@ function moreFormatter(value, row) {
     }
   });
 
+  // Audio files from outside the page: on a pill, or on the open playlist (its
+  // header is set up with the image drop above). uploadFiles is only there for
+  // admins, with the upload box on.
+  function canDropOnView() {
+    return !!window.uploadFiles && view.type === "playlist" && !!cache[view.id] && canEditList(cache[view.id]);
+  }
+  function dropOnView(files) { uploadSongs(files, view.id); }
+  dnd.fileDropTarget("body", "#playlistTable", dropOnView, canDropOnView);
+  dnd.fileDropTarget("#playlistBar", '.plPill[data-view]:not([data-view="library"]), .plPill.plAdd', function (files, el) {
+    uploadSongs(files, $(el).hasClass("plAdd") ? null : String($(el).data("view")));
+  }, function (el) {
+    return !!window.uploadFiles && ($(el).hasClass("plAdd") || canEditList(listById(String($(el).data("view")))));
+  });
+
   // Drag playlist pills to reorder them (Favorites stays first).
   dnd.sortable("#playlistBar", ".plPill[draggable=true]", {
     text: function (el) { return $(el).text(); },
@@ -1120,6 +1198,15 @@ function moreFormatter(value, row) {
 
   /* ───────────────────────────── Public API ──────────────────────────────── */
   window.playlistsUI = {
+    openMenu: openMenu,
+    // Ask for one line of text; run(text) when it is confirmed.
+    askText: function (title, value, run) {
+      openDialog(
+        '<h3 id="plDialogTitle">' + esc(title) + '</h3>' +
+        '<input type="text" class="form-control" maxlength="40" aria-labelledby="plDialogTitle" value="' + esc(value).replace(/"/g, "&quot;") + '">' +
+        '<div class="plDialogButtons"><button type="button" class="btn btn-outline-secondary btn-pill" data-dismiss>Cancel</button>' +
+        '<button type="submit" class="btn btn-primary btn-pill">Save</button></div>', run);
+    },
     currentView: function () { return { type: view.type, id: view.id }; },
     // Song ids of a playlist in order, or null if it isn't loaded yet.
     orderFor: function (id) {
@@ -1145,6 +1232,16 @@ function moreFormatter(value, row) {
     },
     songOf: songOf,
     songChanged: updatePlayerHeart,
+    // Songs were added to the library (js.php). Playlists may have listed them as missing.
+    libraryChanged: function (songs) {
+      renderBar();
+      Object.keys(cache).forEach(function (id) {
+        if (!cache[id].missing.some(function (s) { return songs.indexOf(s) !== -1; })) return;
+        loadPlaylist(id).then(function (p) {
+          if (p && view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
+        });
+      });
+    },
     // Display name of a playlist, or null if it's unknown.
     nameOf: function (id) {
       var p = listById(id) || cache[id];

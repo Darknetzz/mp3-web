@@ -29,7 +29,7 @@ Taken with a generated demo library.
 - [x] **Cover art** from each song's embedded ID3v2 picture: a thumbnail per row, a larger cover in the playbar, and artwork in the OS media overlay and on Cast speakers (a neutral placeholder when a song has none; see below)
 - [x] **Click to select, double-click to play**: a single click selects a song, a double-click (or Enter, or the play button on its cover) plays it
 - [x] **Song menu** on right-click, long-press (touch), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
-- [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, queue and cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
+- [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, lyrics, queue and devices/cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
 - [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ and long-press menus)
 - [x] **Sort menu**: recently added, oldest, name, duration or folder order, above the list (remembered per browser)
 - [x] **List or grid view**: the song table, or cards with cover, title, artist and album (toggle above the list; remembered per browser)
@@ -38,13 +38,15 @@ Taken with a generated demo library.
 - [x] Media keys and OS media overlay (title, play/pause, next/previous, seek) via the Media Session API
 - [x] Keyboard shortcuts (see below)
 - [x] Remembers the current song, position, loop and shuffle across page refreshes
+- [x] **One player on all your devices**: pick up on your phone what the PC plays, and control it from there (see [Your devices](#your-devices))
 - [x] **Listen together**: shared sessions where every device plays the same song in sync (see below)
 - [x] **Playlists** and **Favorites**, shared on the server, with drag-to-reorder and M3U import/export (see below)
 - [x] Queue ("Add to queue" and "Play next"), shuffle and loop
 - [x] **Previous** works like other players: after 3 seconds it restarts the song; otherwise it goes back to the song actually played before (a play history, also with shuffle on), and Next then retraces the songs you stepped back from
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
-- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info))
+- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It sits above the queue or lyrics panel when both are open; small windows show one at a time
 - [x] **Edit song info**: fix a song's title, artist, album, year, genre, track, comment and cover, kept in the app or written into the file's tags (see [Editing song info](#editing-song-info))
+- [x] **Profile** with your listening history: minutes listened, most played songs and artists, recent plays. Optional and private (see [Listening history](#listening-history))
 - [x] **Lyrics** for the current song from [LRCLIB](https://lrclib.net), synced line by line when available (see below)
 - [x] Download and delete songs
 - [x] Upload files (multiple at once) directly from the web UI
@@ -53,6 +55,18 @@ Taken with a generated demo library.
 - [x] Seven themes (plus Follow system and custom colors), accent colors, background image, and layout options (see [Settings](#settings))
 - [x] Demo mode (`env` = `demo`) that rejects every API request, so nothing on the server can be changed (see [API](#api))
 - [x] CSRF protection on state-changing API requests
+
+### Listening history
+
+Off until you turn on *Keep my listening history* under Settings → Account. From then on the player records each
+song you play, and *Profile* in the user menu shows the totals. Only you can see them. *Clear history* deletes
+everything; turning the switch off stops recording and keeps what is there.
+
+- A song counts as played after 30 seconds, or half of it if it is shorter than a minute. Listening time is
+  counted either way. Paused time and skipped-over parts don't count.
+- Casting counts too, but not what a speaker plays after you close the page.
+- In a listening session, everyone records to their own account. A device set to "Host's speaker only" doesn't.
+- A renamed or moved file becomes a new song in the statistics.
 
 ### Keyboard shortcuts
 
@@ -92,7 +106,8 @@ stays open or closed across reloads. It has three sections:
 2. **Next in queue**: songs you added with *Play next* or *Add to queue* (from the ⋯ menu, right-click, the
    Queue column or a playlist's *Add to queue*). They play before anything else.
 3. **Next from: _All songs_ / _playlist name_**: the rest of the library or playlist you started from, in the order
-   it will play (up to 100 songs). With shuffle on, songs are picked at random, so none are listed.
+   it will play (up to 100 songs). With shuffle on, it lists the next 20 random picks
+   (not in a listening session).
 
 In the panel:
 
@@ -109,7 +124,7 @@ change. If you can't control playback, the panel is read-only.
 ### Lyrics
 
 The microphone button in the playbar (<kbd>Y</kbd>) opens a lyrics panel in the queue panel's spot (only one of the two
-is open at a time). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
+is open at a time; the song info card can stay open above either). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
 
 - **Synced lyrics** highlight the current line and keep it in view; click a line to jump there. Scrolling the lyrics
   yourself pauses the auto-scroll for a few seconds.
@@ -192,15 +207,26 @@ Shortcuts are ignored while typing in a text field.
 
 ### Casting
 
-The Cast button sits on the right of the playbar, next to the queue button.
+The devices button sits on the right of the playbar, next to the queue button. Pick *Cast to a speaker…* in its menu.
+Where there is no account to share playback with, the button opens the speaker picker directly.
 
 - **Google Cast** works in Chrome and Edge. Chrome only enables it on a **secure origin**: serve the app over HTTPS
-  (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP the button is disabled with a tooltip saying so.
+  (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP casting is disabled, and the menu says so.
 - The speaker fetches the audio itself, so the page must be opened via an address the speaker can reach
   (your server's LAN IP or hostname, not `localhost`).
 - While casting, play/pause, seek, volume, previous/next, queue, shuffle and loop all control the speaker. Disconnecting
   continues locally (paused) from where the speaker left off.
+- The speaker gets the next 20 songs ahead of time, so it plays on while the phone is locked. The list is topped up
+  whenever the page is awake. (Not in a listening session.)
+- A phone's volume buttons change the phone's own volume, not the speaker's: browsers don't let a page handle them.
+  Use the volume slider in the playbar.
 - In Safari the button opens the AirPlay picker instead.
+
+### Android app
+
+[mp3-web-android](https://gitlab.roste.org/kriss/mp3-web-android) shows this site in an app. While casting, the
+phone's volume keys change the speaker's volume, also when the phone is locked. Android browsers get a download
+link on the sign-in page and in the user menu.
 
 ### Accounts and sign-in
 
@@ -216,7 +242,7 @@ Everyone signs in with their own account (turn this off with the *Require sign-i
   music and keep their own playlists, Favorites and look.
 - **Your own settings**: playback, appearance, player bar, layout and background settings are saved per account;
   site title, music folders, file types, online lookups and sign-in are shared (marked *All users*).
-- **Account** (Settings → Account, or the menu under your name): display name, password (changing it signs out your
+- **Account** (Settings → Account, or the menu under your name): display name, profile image, password (changing it signs out your
   other devices), *Show others what I'm playing*, and sign out. *Keep me signed in* on the sign-in page lasts 30 days.
 - **Activity**: the radio button in the header lists what other users are playing right now (only those who share
   it). *Play* starts the same song; *Listen along* joins their listening session if they are in one, or plays the
@@ -225,6 +251,23 @@ Everyone signs in with their own account (turn this off with the *Require sign-i
 - Accounts are stored in a SQLite database, `data/mp3web.sqlite` (or `$DATA_DIR`), which must be writable by the
   web server. Song and cover links carry a signed token, so Cast devices and exported `.m3u` playlists work without
   a session.
+
+### Your devices
+
+Playback belongs to your account. One device plays or casts, and everywhere else you are signed in shows the same
+song, position and queue, and works as a remote for it: play, pause, seek, skip, queue and volume.
+
+- The **devices button** in the playbar lists your devices. Pick one to move the music there, or *Play here*. It also has *Cast to a speaker…*.
+- **Nothing playing?** A device you open has your last song, position and queue ready, paused.
+- **Play** on a remote starts the music where it was. If that device is gone, or has been paused for over 10 minutes,
+  it starts on the device in your hand instead.
+- **Casting** from a remote moves the music to the speaker and makes that device the active one.
+- **Play separately on this device** (in the same menu) gives a browser or phone its own player, so two things can play
+  on one account. The choice is remembered per browser. A listening session is also separate while it lasts.
+- Moving music *to* a phone or browser that hasn't been touched yet may need a tap there: browsers don't let a page
+  start sound by itself.
+- A device that loses its connection while casting leaves the speaker playing until it is back.
+- Needs an account: it is off when sign-in is turned off and in demo mode.
 
 ### Listening sessions
 
@@ -273,6 +316,7 @@ between **All songs**, **Favorites** and your playlists.
 
 - PHP 8.x with a web server (Apache, nginx + PHP-FPM, etc.)
 - PHP extensions: `mbstring` and `pdo_sqlite` (required), `curl` (lyrics), `gd` (optional: resizes cover art; without it covers are sent at full size)
+- `ffmpeg` (optional: keeps animated GIF and WebP covers moving; without it they become stills)
 - [Composer](https://getcomposer.org/) (dependencies: `vlucas/phpdotenv`, `wapmorgan/mp3info`, `james-heinrich/getid3`)
 - Write access for the web server user to:
   - the first music folder (uploads), any folder you delete songs from, and the app folder, where deleted songs are moved to `deleted/`
@@ -481,6 +525,7 @@ VERSION  = "vX.Y.Z"
 | `stream.php` | Streams a song (`?file=<song key>`) with `Range` support, so folders outside the web root play, seek and cast |
 | `cover.php` | Cover art endpoint (`?file=<song key>&size=sm\|lg`), cached in `cache/covers/` |
 | `sessions.php` | Listening sessions: storage (locked JSON files), membership, host handover, sync API |
+| `playersync.php`, `playersync.js` | One player per account: the active device's state, commands from the others, moving playback |
 | `playlists.php` | Playlists and Favorites: storage (locked JSON files), M3U import/export |
 | `lyrics.php` | Lyrics lookup on LRCLIB (ID3 tags / file name matching) with a disk cache |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
@@ -491,6 +536,7 @@ VERSION  = "vX.Y.Z"
 | `auth.php` | Accounts: SQLite storage, sign-in, remember-me, setup, media tokens, user management |
 | `login.php`, `setup.php` | Sign-in page and first-run setup screen |
 | `activity.php`, `activity.js` | What other users are playing (Activity panel), Listen along |
+| `history.php`, `history.js` | Listening history: measures and stores plays, statistics, the profile dialog |
 | `account.js` | Settings → Account and Users, sign out |
 | `api.php` | JSON API used by the frontend |
 | `js.php` | Frontend logic (jQuery), served inline |
@@ -510,10 +556,11 @@ VERSION  = "vX.Y.Z"
 | `music/` | Default music folder (ships with a few sample tracks) |
 | `session/` | Listening session JSON files (created at runtime, git-ignored) |
 | `playlists/` | Playlist JSON files (created at runtime, git-ignored) |
-| `data/` | Accounts database `mp3web.sqlite` (created at runtime, git-ignored) |
+| `data/` | Accounts and listening history database `mp3web.sqlite`, and profile images in `avatars/` (created at runtime, git-ignored) |
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
+| `tests/` | Tests for `playersync.*` and `cast.js`: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
 | `Dockerfile` | Container image definition |
 | `IMPROVEMENTS.md` | Notes on known issues and suggested improvements |
 
@@ -522,7 +569,8 @@ VERSION  = "vX.Y.Z"
 All actions live in `api.php`. Responses are JSON shaped like
 `{ "status": "success" | "error" | "conflict", "statuscode": 0 | 1, "response": "<message, may contain HTML>", "data": {...} }`
 (`statuscode` is `1` only for `error`). `conflict` is returned by `sessionUpdate` and `reorderPlaylist` when the
-`if_version` you sent is out of date; `data` then holds the current state. `exportPlaylist` is the exception: it
+`if_version` you sent is out of date, and by `playerSync` when another device is active; `data` then holds the
+current state. `exportPlaylist` is the exception: it
 returns an `.m3u` file.
 
 The action is passed as `action` in the query string or POST body. Actions marked POST require a POST with a valid
@@ -539,10 +587,18 @@ setting is `demo`, every action returns an error.
 | `logout` | POST | | Sign out |
 | `setupFinish` | POST | `username`, `password`, `password2`, `display_name`, `music_folders` (JSON), `site_title`, `auth_required`, `player_theme`, `share_playing`, optional `setup_token` | First-run setup; only works until it's done |
 | `me` | GET | | The current user, and whether sign-in is required |
-| `accountUpdate` | POST | `display_name`, `share_playing`, or `current_password` + `new_password` | Change your own account |
+| `accountUpdate` | POST | `display_name`, `share_playing`, `track_history`, or `current_password` + `new_password` | Change your own account |
+| `setAvatar` | POST | `image` (file), optional `source` (file) and `crop` | Set your profile image. `source` and `crop` are the original and its square, kept for adjusting it later |
+| `removeAvatar` | POST | | Remove your profile image |
+| `userAvatar` | GET | `id`, optional `v` | A user's profile image (JPEG, not JSON), or 404 |
+| `avatarSource` | GET | | The original of your own profile image |
 | `usersList` / `usersCreate` / `usersUpdate` / `usersDelete` | GET / POST | `username`, `password`, `role`, `display_name`; `id` for update/delete | *Admin.* Manage accounts. Deleting a user deletes their private playlists; shared ones pass to you |
 | `nowPlaying` | POST | `song`, `position`, `playing` | Report what you're playing (ignored unless your account shares it; empty `song` clears it) |
 | `activity` | GET | | What other users are playing now |
+| `listenReport` | POST | `play_id`, `song`, `seconds`, `ago` (seconds since the play started) | Store or update one play in your history (ignored unless your account keeps one) |
+| `listenStats` | GET | `range` (`7d`, `30d`, `12m`, `all`), `tz` | Your totals, listening time per day or month, top songs and artists |
+| `listenHistory` | GET | optional `before` (`next` from the previous page) | Your plays, newest first, 50 at a time |
+| `listenClear` | POST | | Delete your listening history |
 | `setPlaylistSharing` | POST | `id`, `shared`, `collab` | Owner only: share a playlist with everyone, read-only or editable |
 | `rm` | POST | `file` (song key) | *Admin.* Move a song to `deleted/` |
 | *(upload)* | POST | `files[]`, no `action` | *Admin.* A multipart request with files and no `action` uploads them to the first music folder. Extensions must be in `allowed_types`; characters other than `A-Z a-z 0-9 . _ -` in the file name become `_` |
@@ -554,6 +610,10 @@ setting is `demo`, every action returns an error.
 | `listSessions` | GET | | Public sessions with active listeners |
 | `sessionState` | GET | | Current session state (polled by members) |
 | `sessionUpdate` | POST | `state` (JSON), optional `if_version` | Publish playback state; `if_version` makes it compare-and-swap |
+| `playerSync` | POST | `device` (16 hex digits), `name`, `kind`, optional `cast`, `version`, `state` (JSON), `claim`, `ack`, `released` | Heartbeat of one of your devices. Returns the active device, its state (if newer than `version`), your devices and commands to run. Only the active device may send `state`; others get `conflict` |
+| `playerCommand` | POST | `device`, `command` (JSON, e.g. `{"do":"pause"}`) | Ask the active device to do something. Dropped after 15 seconds |
+| `playerTransfer` | POST | `device`, `target`, optional `playing` | Move playback to another of your devices |
+| `playerBye` | POST | `device`, optional `position`, `leave` | The device closes or goes separate |
 | `setDisplayName` | POST | `name` (max 30 characters) | Set your display name; also updates it in your current session |
 | `sessionSettings` | POST | `allow_all` | Host only: let everyone control playback |
 | `setUserPrefs` | POST | `prefs` (JSON object) | Save session defaults: `session_allow_all`, `session_public`, `session_name`, `session_share_playback`. Unknown keys are ignored; returns the full set |
@@ -623,3 +683,11 @@ yourself) while the app runs, or fix the owner afterwards: `chown -R www-data:ww
 An admin can set a new password for anyone in Settings → Users. If no admin can sign in, set
 `AUTH_REQUIRED=false` (or `auth_required` → `false` in the config file), open the app (you act as the first
 admin), set a new password, and turn sign-in back on.
+
+## License
+
+Copyright (C) 2024 Kristian Røste
+
+[AGPL-3.0-or-later](LICENSE): use, change and share it freely, but if you distribute a modified version, or let others use one over a network, you must offer them its source under the same license.
+
+The example tracks in `music/` are not covered by this license.

@@ -4,7 +4,8 @@
  * The editor (#songEditModal) is opened from the song info card, a song's ⋯
  * menu, or the "Songs without info" list in Settings → Song info. Save keeps
  * the edit in the app (an override); Save to file writes the MP3's tags.
- * A cover chosen here is saved right away, as an override.
+ * A cover chosen or dropped here (or on the song info card) is saved right
+ * away, as an override.
  *
  * Uses globals from js.php: apiURL, csrfToken, showToast, findIndexByFilename,
  * getSongByIndex, coverUrl, coverChanged, updateTitle, songName, lucideIcon.
@@ -80,6 +81,7 @@
     };
     modal.find(".songEditCoverNote").text(notes[edit.coverSource] || "");
     modal.find("[data-cover=remove]").prop("hidden", !edit.coverEdited);
+    modal.find("[data-cover=adjust]").prop("hidden", edit.coverSource === "none");
   }
 
   function fill(edit) {
@@ -172,20 +174,53 @@
       .always(function () { setBusy(false); });
   });
 
-  // Cover: chosen → saved right away as an override
+  // Cover: chosen or dropped → saved right away as an override
+  // `picked`: from imageCrop.open()
+  function uploadCover(song, picked) {
+    var data = new FormData();
+    data.append("file", song);
+    data.append("cover", picked.image, "cover.jpg");
+    data.append("source", picked.source, "source.jpg");
+    data.append("crop", picked.crop);
+    return postForm("songCover", data);
+  }
+  function setCover(blob, options) {
+    if (busy || !blob || !current) return;
+    imageCrop.open(blob, options).then(function (picked) {
+      if (!picked || busy || !current) return;
+      setBusy(true);
+      uploadCover(current, picked).then(function (res) { done(res, false, true); }, function () { failed(); })
+        .always(function () { setBusy(false); });
+    });
+  }
+  modal.on("click", "[data-cover=adjust]", function () {
+    if (busy || !current || !info) return;
+    var song = current, crop = info.coverCrop;
+    imageCrop.load(apiURL + "?action=songCoverSource&file=" + encodeURIComponent(song)).then(function (blob) {
+      if (song === current) setCover(blob, { crop: crop, stored: true });
+    }, function () { showToast("Could not load the cover.", "danger"); });
+  });
   var coverInput = modal.find(".songEditCoverInput");
   modal.on("click", "[data-cover=choose]", function () { if (!busy) coverInput.trigger("click"); });
   coverInput.on("change", function () {
     var file = this.files && this.files[0];
     this.value = "";
-    if (!file || !current) return;
-    var data = new FormData();
-    data.append("file", current);
-    data.append("cover", file);
-    setBusy(true);
-    postForm("songCover", data).then(function (res) { done(res, false, true); }, function () { failed(); })
-      .always(function () { setBusy(false); });
+    setCover(file);
   });
+  dnd.imageDropTarget(form, function (file) { setCover(file); }, function () { return !busy && !!info; });
+
+  // On the song info card: the song it shows, without opening the editor
+  dnd.imageDropTarget("#songInfoPanel", function (file) {
+    var song = songInfoPanel.song();
+    imageCrop.open(file).then(function (picked) {
+      if (!picked) return;
+      uploadCover(song, picked).then(function (res) {
+        if (!res || res.status !== "success") return failed(res);
+        applyResult(res.data);
+        showToast(res.response, "success");
+      }, function () { failed(); });
+    });
+  }, function () { return !window.demoMode && !!songInfoPanel.song(); });
   modal.on("click", "[data-cover=remove]", function () {
     if (busy || !current) return;
     setBusy(true);

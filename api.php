@@ -46,7 +46,7 @@ if ($inSetup) {
 }
 
 // Actions only admins may use (the rest check per item, e.g. playlists).
-const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songWriteTags',
+const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songCoverSource', 'songWriteTags',
                        'metaJobStart', 'metaJobStop', 'usersList', 'usersCreate', 'usersUpdate', 'usersDelete'];
 if (!$inSetup && ((!empty($_FILES) && empty($_POST['action'])) || in_array($action, ADMIN_ACTIONS, true))) {
     requireAdmin();
@@ -151,7 +151,7 @@ do {
             $message = "Upload completed with errors: {$successCount} succeeded, {$errorCount} failed.";
             $status = "error";
         } else {
-            $message = "All {$totalFiles} file(s) uploaded successfully. <a href='' class='btn btn-primary'>Refresh</a>";
+            $message = "All {$totalFiles} file(s) uploaded successfully.";
             $status = "success";
         }
         
@@ -204,13 +204,16 @@ do {
     if ($action === 'playlistImage') {
         playlistImage($_GET['id'] ?? '');
     }
+    if ($action === 'playlistImageSource') {
+        playlistImageSource($_GET['id'] ?? '');
+    }
     if ($action === 'updatePlaylistDetails') {
         require_csrf_token();
         updatePlaylistDetails($_POST['id'] ?? '', $_POST['name'] ?? '', $_POST['description'] ?? '');
     }
     if ($action === 'setPlaylistImage') {
         require_csrf_token();
-        setPlaylistImage($_POST['id'] ?? '', $_FILES['image'] ?? []);
+        setPlaylistImage($_POST['id'] ?? '', $_FILES['image'] ?? [], cropSourceUpload($_FILES['source'] ?? [], $_POST['crop'] ?? ''));
     }
     if ($action === 'removePlaylistImage') {
         require_csrf_token();
@@ -242,6 +245,20 @@ do {
         require_csrf_token();
         accountUpdate($_POST);
     }
+    if ($action === 'userAvatar') {
+        sendAvatar($_GET['id'] ?? 0);
+    }
+    if ($action === 'avatarSource') {
+        sendAvatarSource();
+    }
+    if ($action === 'setAvatar') {
+        require_csrf_token();
+        setAvatar($_FILES['image'] ?? [], cropSourceUpload($_FILES['source'] ?? [], $_POST['crop'] ?? ''));
+    }
+    if ($action === 'removeAvatar') {
+        require_csrf_token();
+        removeAvatar();
+    }
     if ($action === 'usersList') {
         usersList();
     }
@@ -265,6 +282,28 @@ do {
     }
     if ($action === 'activity') {
         activityList();
+    }
+
+    /* ─────────────────────────── Listening history ──────────────────────── */
+    if ($action === 'listenReport') {
+        require_csrf_token();
+        listenReport($_POST);
+    }
+    if ($action === 'listenStats') {
+        listenStats($_GET['range'] ?? '', $_GET['tz'] ?? '');
+    }
+    if ($action === 'listenHistory') {
+        listenHistory($_GET['before'] ?? '');
+    }
+    if ($action === 'listenClear') {
+        require_csrf_token();
+        listenClear();
+    }
+
+    /* ──────────────── One player per account, on every device ──────────── */
+    if (in_array($action, ['playerSync', 'playerCommand', 'playerTransfer', 'playerBye'], true)) {
+        require_csrf_token();
+        playerApi($action, $_POST);
     }
 
     /* ──────────────────────── Folder picker (settings) ─────────────────── */
@@ -326,7 +365,10 @@ do {
     }
     if ($action === 'songCover') {
         require_csrf_token();
-        songSetCover($_POST['file'] ?? '', $_FILES, !empty($_POST['remove']));
+        songSetCover($_POST['file'] ?? '', $_FILES, !empty($_POST['remove']), $_POST['crop'] ?? '');
+    }
+    if ($action === 'songCoverSource') {
+        songCoverSource($_GET['file'] ?? '');
     }
     if ($action === 'songWriteTags') {
         require_csrf_token();
