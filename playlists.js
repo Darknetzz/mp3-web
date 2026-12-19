@@ -155,7 +155,7 @@ function moreFormatter(value, row) {
   function showLibrary() {
     view = { type: "library", id: null };
     rememberView();
-    songTable.load(library, { field: playlistTable.attr("data-sort-name"), dir: playlistTable.attr("data-sort-order") });
+    songTable.loadLibrary(library);
     renderBar();
     renderHeader();
   }

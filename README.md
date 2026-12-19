@@ -31,6 +31,7 @@ Taken with a generated demo library.
 - [x] **Song menu** on right-click, long-press (touch), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
 - [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, queue and cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
 - [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ and long-press menus)
+- [x] **Sort menu**: recently added, name or duration, above the list (remembered per browser)
 - [x] **List or grid view**: the song table, or cards with cover, title, artist and album (toggle above the list; remembered per browser)
 - [x] **Library sidebar**: All songs, Favorites and your playlists in a left sidebar, or above the songs (`playlist_nav`; small screens always show them above)
 - [x] Live waveform in the playbar that follows the music and freezes when paused
@@ -393,7 +394,7 @@ Where settings live:
 | `music_folders` | `music`, with subfolders | Folders with audio files, each with its own *include subfolders* switch. Relative paths are relative to the app folder. Uploads go to the first folder. A song is identified by its path inside its folder (`Artist/Album/song.mp3`; songs at the top keep their plain file name), and when two folders hold the same path the first folder wins. Older configs with a single `audio_path` are read as one folder with subfolders |
 | `allowed_types` | `mp3, ogg, opus, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
 | `include_file_extension` | `true` | Show file extensions in song names |
-| `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added) |
+| `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added), until a sort is picked in the menu above the list |
 | `default_table_cols` | `name, duration, queue` | Columns shown in the song table |
 | **Playback** | | |
 | `autoplay_next` | `true` | Play the next song automatically; when off, playback stops after each song |

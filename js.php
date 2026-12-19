@@ -402,7 +402,7 @@
   var libraryByName = {};   // file name -> String(id)
   function initLibrary() {
     if (library) return;
-    library = songTable.rows();
+    library = songTable.allRows();
     library.forEach(function(row) {
       row.id = String(row.id).trim();
       var name = urldecode(row.filename).trim();
@@ -442,7 +442,9 @@
       var ids = playlistsUI.orderFor(playContext.id);
       if (ids && ids.length) return ids;
     }
-    return library.map(function(r) { return r.id; });
+    return (songTable.libraryRows() || library)
+      .filter(function(r) { return library.indexOf(r) !== -1; }) // skip deleted songs
+      .map(function(r) { return r.id; });
   }
 
   /* ─────────────────────────── FUNCTION: saveState ────────────────────────── */
