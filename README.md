@@ -92,7 +92,8 @@ stays open or closed across reloads. It has three sections:
 2. **Next in queue**: songs you added with *Play next* or *Add to queue* (from the ⋯ menu, right-click, the
    Queue column or a playlist's *Add to queue*). They play before anything else.
 3. **Next from: _All songs_ / _playlist name_**: the rest of the library or playlist you started from, in the order
-   it will play (up to 100 songs). With shuffle on, songs are picked at random, so none are listed.
+   it will play (up to 100 songs). With shuffle on, it lists the next 20 random picks
+   (not in a listening session).
 
 In the panel:
 

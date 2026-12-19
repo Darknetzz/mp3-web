@@ -25,6 +25,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Queue panel** lists the next 20 songs when shuffle is on. Shuffle no longer repeats a song within them.
 - **Upload box** is hidden behind a + button in the header. Dragging files onto the page opens it.
   A file dropped next to the box no longer makes the browser leave the page.
 - **Casting:** the next 20 songs (the queue and what follows it) are added to the speaker's own queue,

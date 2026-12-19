@@ -887,7 +887,14 @@
     if (window.sessionSync && sessionSync.active()) return [];
     var cur = String(currentIndex);
     if (loop) return new Array(max).fill(cur);
-    if (!autoplayNext) return [];
+    return autoplayNext ? songsAhead(max) : [];
+  }
+
+  // What Next plays from here on, whether or not it starts by itself: the
+  // queue, the songs stepped back from, then the context. Also lists the
+  // shuffle picks in the queue panel.
+  function songsAhead(max) {
+    var cur = String(currentIndex);
     var ids = [];
     for (var i = 0; i < queue.length && ids.length < max; i++) {
       var q = String(queue[i]);
@@ -913,7 +920,9 @@
       }
       while (picks.length < want) {
         var prev = picks.length ? picks[picks.length - 1] : last;
-        var pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
+        // No song twice in the plan, unless there are too few
+        var pool = order.filter(function(o) { return o !== last && picks.indexOf(o) === -1; });
+        if (!pool.length) pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
         picks.push(pool[Math.floor(Math.random() * pool.length)]);
       }
       return ids.concat(picks.slice(0, want));
@@ -924,6 +933,14 @@
       ids.push(order[pos]);
     }
     return ids;
+  }
+
+  // A shuffle pick further down the plan is about to be played: go on from there.
+  function skipShuffleTo(id) {
+    var at = shuffle && !queue.length ? shufflePlan.picks.indexOf(String(id)) : -1;
+    if (at === -1) return;
+    shufflePlan.picks.splice(0, at + 1);
+    shufflePlan.after = String(id);
   }
 
   // The speaker moved on to song `id` by itself (its own queue): do what
