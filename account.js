@@ -1,8 +1,9 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Accounts: sign out, Settings → Account (name, password, sharing) and
- * Settings → Users (admins). Also sends the page to the sign-in screen when
+ * Accounts: sign out, your profile's name and image, Settings → Account
+ * and Settings → Users (admins). Also sends the page to the sign-in screen when
  * the session runs out (any API call answering 401).
- * Uses globals from js.php: apiURL, csrfToken, showToast, currentUser, isAdminUser.
+ * Uses globals from js.php: apiURL, csrfToken, showToast, currentUser, isAdminUser,
+ * lucideIcon, userAvatarHtml; also imageCrop (imagecrop.js) and dnd (dnd.js).
  * ────────────────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
@@ -45,6 +46,93 @@
     (window.bootstrap || window.tabler).Modal.getOrCreateInstance(modal[0]).show(); // Tabler: no global bootstrap
   });
 
+  /* ─────────────────────────── Your name and image ───────────────────────── */
+  // Show the profile the server answered with, everywhere on the page.
+  function showProfile(user) {
+    $.extend(currentUser, user);
+    $(".userMenuName, #profileModalLabel").text(user.display_name);
+    $(".accountDisplayName").not(":focus").val(user.display_name);
+    $("#displayNameInput").val(user.display_name);
+    $(".myAvatar").each(function () {
+      $(this).replaceWith(userAvatarHtml(user.id, user.display_name, user.avatar, this.className));
+    });
+    $("[data-avatar=adjust], [data-avatar=remove]").prop("hidden", !user.avatar);
+  }
+  window.showProfile = showProfile; // session.js can change the name too
+  function saveName(name) {
+    return post("accountUpdate", { display_name: name }).then(function (res) {
+      if (res.status !== "success") { showToast(res.response, "danger"); return false; }
+      showProfile(res.data.user);
+      return true;
+    }, function () {
+      showToast("Could not reach the server.", "danger");
+      return false;
+    });
+  }
+
+  if (window.currentUser && currentUser.id > 0) {
+    var afterAvatar = function (res) {
+      if (res.status !== "success") { showToast(res.response, "danger"); return; }
+      showProfile(res.data.user);
+      showToast(res.response, "success");
+    };
+    // Position the image in its square (imagecrop.js), then upload it
+    var pickAvatar = function (blob, options) {
+      imageCrop.open(blob, options).then(function (picked) {
+        if (!picked) return;
+        var form = new FormData();
+        form.append("action", "setAvatar");
+        form.append("csrf_token", csrfToken);
+        form.append("image", picked.image, "image.jpg");
+        form.append("source", picked.source, "source.jpg");
+        form.append("crop", picked.crop);
+        $.ajax({ url: apiURL, type: "POST", data: form, processData: false, contentType: false, dataType: "json" })
+          .then(afterAvatar, function () { showToast("Could not upload the image.", "danger"); });
+      });
+    };
+    var avatarInput = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(document.body);
+    avatarInput.on("change", function () {
+      if (this.files && this.files[0]) pickAvatar(this.files[0]);
+    });
+    $(document).on("click", "[data-avatar]", function () {
+      var what = $(this).data("avatar");
+      if (what === "choose") {
+        avatarInput.val("").trigger("click");
+      } else if (what === "adjust") {
+        imageCrop.load(apiURL + "?action=avatarSource").then(function (blob) {
+          pickAvatar(blob, { crop: currentUser.avatar_crop, stored: true });
+        }, function () { showToast("Could not load the image.", "danger"); });
+      } else {
+        post("removeAvatar").then(afterAvatar, function () { showToast("Could not reach the server.", "danger"); });
+      }
+    });
+    $("#profileModal .modal-content, .accountImage").each(function () {
+      dnd.imageDropTarget(this, function (file) { pickAvatar(file); }, function () { return true; });
+    });
+
+    // The profile dialog's Edit form
+    var editForm = $("#profileEdit"), editBtn = $(".profileEditBtn"), nameInput = $("#profileName");
+    var editProfile = function (on) {
+      editForm.prop("hidden", !on);
+      editBtn.prop("hidden", on).attr("aria-expanded", on);
+      if (on) nameInput.val(currentUser.display_name).trigger("focus");
+    };
+    editBtn.on("click", function () { editProfile(true); });
+    editForm.find(".profileEditCancel").on("click", function () { editProfile(false); editBtn.trigger("focus"); });
+    $("#profileModal").on("hidden.bs.modal", function () { editProfile(false); });
+    editForm.on("submit", function (e) {
+      e.preventDefault();
+      var name = nameInput.val().trim();
+      if (!name) { showToast("Your name can't be empty.", "warning"); return; }
+      saveName(name).then(function (ok) {
+        if (!ok) return;
+        editProfile(false);
+        editBtn.trigger("focus");
+        showToast("Profile saved.", "success");
+      });
+    });
+  }
+
   /* ─────────────────────────────── Account ───────────────────────────────── */
   var card = $(".accountCard");
   if (card.length) {
@@ -55,12 +143,8 @@
       nameTimer = setTimeout(function () {
         var name = input.val().trim();
         if (!name) return;
-        post("accountUpdate", { display_name: name }).then(function (res) {
-          if (res.status !== "success") { showToast(res.response, "danger"); return; }
-          var shown = res.data.user.display_name;
-          $(".userMenuName, #profileModalLabel").text(shown);
-          $(".userAvatar").text(shown.charAt(0).toUpperCase());
-          if (window.currentUser) currentUser.display_name = shown;
+        saveName(name).then(function (ok) {
+          if (!ok) return;
           input.closest(".settingRow").addClass("justSaved");
           setTimeout(function () { input.closest(".settingRow").removeClass("justSaved"); }, 1500);
         });
@@ -112,7 +196,7 @@
       var html = list.map(function (u) {
         var self = u.id === me;
         return '<div class="userRow" data-id="' + u.id + '">' +
-          '<span class="userAvatar" aria-hidden="true">' + esc(u.display_name.charAt(0).toUpperCase()) + '</span>' +
+          userAvatarHtml(u.id, u.display_name, u.avatar, self ? "myAvatar" : "") +
           '<div class="userInfo"><div class="settingName">' + esc(u.display_name) + (self ? ' <span class="badge bg-green-lt">you</span>' : '') + '</div>' +
           '<div class="settingDesc">' + esc(u.username) + ' · last sign-in ' + esc(when(u.last_login)) + '</div></div>' +
           '<div class="userActions">' + roleSelect(u) +

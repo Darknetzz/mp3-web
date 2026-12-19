@@ -186,6 +186,8 @@ function sessionView(array $s, string $member): array {
         $members[] = [
             "id"     => sessionMemberHandle($s['code'], (string) $id),
             "name"   => $m['name'] ?? "Guest",
+            "user"   => (int) ($m['user'] ?? 0), // 0: a guest without an account
+            "avatar" => !empty($m['user']) ? (userAvatars()[$m['user']] ?? null) : null,
             "host"   => $id === $s['host'],
             "me"     => $id === $member,
             "active" => $now - ($m['last_seen'] ?? 0) <= SESSION_ACTIVE_SECS,
@@ -351,7 +353,7 @@ function createSession(string $name = "", bool $public = false, bool $allowAll =
                 "song" => null, "position" => 0, "playing" => false,
                 "updated_ms" => sessionNowMs(), "queue" => [], "loop" => false, "shuffle" => false,
             ],
-            "members"   => [$member => ["name" => $displayName, "joined" => $now, "last_seen" => $now]],
+            "members"   => [$member => ["name" => $displayName, "user" => currentUserId(), "joined" => $now, "last_seen" => $now]],
         ];
     }, true);
 
@@ -381,6 +383,7 @@ function joinSession($code, $remote = false): void {
             $s['members'][$member] = ["joined" => $now, "last_seen" => $now];
         }
         $s['members'][$member]['name']   = $displayName;
+        $s['members'][$member]['user']   = currentUserId();
         $s['members'][$member]['remote'] = (bool) $remote;
         return sessionHousekeep($s, $member);
     });

@@ -241,7 +241,7 @@ Everyone signs in with their own account (turn this off with the *Require sign-i
   music and keep their own playlists, Favorites and look.
 - **Your own settings**: playback, appearance, player bar, layout and background settings are saved per account;
   site title, music folders, file types, online lookups and sign-in are shared (marked *All users*).
-- **Account** (Settings → Account, or the menu under your name): display name, password (changing it signs out your
+- **Account** (Settings → Account, or the menu under your name): display name, profile image, password (changing it signs out your
   other devices), *Show others what I'm playing*, and sign out. *Keep me signed in* on the sign-in page lasts 30 days.
 - **Activity**: the radio button in the header lists what other users are playing right now (only those who share
   it). *Play* starts the same song; *Listen along* joins their listening session if they are in one, or plays the
@@ -554,7 +554,7 @@ VERSION  = "vX.Y.Z"
 | `music/` | Default music folder (ships with a few sample tracks) |
 | `session/` | Listening session JSON files (created at runtime, git-ignored) |
 | `playlists/` | Playlist JSON files (created at runtime, git-ignored) |
-| `data/` | Accounts and listening history database `mp3web.sqlite` (created at runtime, git-ignored) |
+| `data/` | Accounts and listening history database `mp3web.sqlite`, and profile images in `avatars/` (created at runtime, git-ignored) |
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
@@ -586,6 +586,10 @@ setting is `demo`, every action returns an error.
 | `setupFinish` | POST | `username`, `password`, `password2`, `display_name`, `music_folders` (JSON), `site_title`, `auth_required`, `player_theme`, `share_playing`, optional `setup_token` | First-run setup; only works until it's done |
 | `me` | GET | | The current user, and whether sign-in is required |
 | `accountUpdate` | POST | `display_name`, `share_playing`, `track_history`, or `current_password` + `new_password` | Change your own account |
+| `setAvatar` | POST | `image` (file), optional `source` (file) and `crop` | Set your profile image. `source` and `crop` are the original and its square, kept for adjusting it later |
+| `removeAvatar` | POST | | Remove your profile image |
+| `userAvatar` | GET | `id`, optional `v` | A user's profile image (JPEG, not JSON), or 404 |
+| `avatarSource` | GET | | The original of your own profile image |
 | `usersList` / `usersCreate` / `usersUpdate` / `usersDelete` | GET / POST | `username`, `password`, `role`, `display_name`; `id` for update/delete | *Admin.* Manage accounts. Deleting a user deletes their private playlists; shared ones pass to you |
 | `nowPlaying` | POST | `song`, `position`, `playing` | Report what you're playing (ignored unless your account shares it; empty `song` clears it) |
 | `activity` | GET | | What other users are playing now |

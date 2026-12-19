@@ -198,6 +198,16 @@ function metaJobHtml(): string {
 }
 
 /* ───────────────────────────── Account and users ──────────────────────── */
+# Change, adjust and remove your profile image (account.js).
+function avatarButtonsHtml(array $u): string {
+  $hide = userAvatar($u) === null ? ' hidden' : '';
+  return '<div class="avatarButtons">
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-pill" data-avatar="choose">'.icon("image", 0.9, 1).'Choose image</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-pill" data-avatar="adjust"'.$hide.'>'.icon("crop", 0.9, 1).'Adjust</button>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-pill" data-avatar="remove"'.$hide.'>'.icon("image-off", 0.9, 1).'Remove</button>
+            </div>';
+}
+
 # Settings → Account: your name, password and sharing (account.js).
 function accountHtml(): string {
   $u = currentUser();
@@ -206,13 +216,21 @@ function accountHtml(): string {
          . 'Sign-in is off and nobody has an account yet. Create one under <a href="#settings-users" class="openSettingsSection" data-section="settings-users">Users</a>.</div></div></div></div>';
   }
   return '
-            <div class="settingsCard accountCard" data-search="account name password sign out share playing activity listening history profile statistics">
+            <div class="settingsCard accountCard" data-search="account name profile image picture avatar photo password sign out share playing activity listening history profile statistics">
               <div class="settingRow">
                 <div class="settingText">
                   <div class="settingName">'.(isSignedIn() ? 'Signed in as ' : 'Using the account ').settingsEsc($u['username']).'</div>
                   <div class="settingDesc">'.(!isSignedIn() ? 'Sign-in is off, so everyone uses this account. Turn on “Require sign-in” under Users to give people their own.' : ($u['role'] === 'admin' ? 'Admin: you manage users, music folders and settings for everyone.' : 'Your playlists, favorites and look are your own.')).'</div>
                 </div>'.(isSignedIn() ? '
                 <div class="settingControl"><button type="button" class="btn btn-sm btn-outline-secondary btn-pill logoutBtn">'.icon("log-out", 0.9, 1).'Sign out</button></div>' : '').'
+              </div>
+              <div class="settingRow accountImage">
+                '.userAvatarHtml($u, 'myAvatar profileAvatar').'
+                <div class="settingText">
+                  <div class="settingName">Profile image</div>
+                  <div class="settingDesc">Shown to others next to your name. You can also drop an image here.</div>
+                </div>
+                <div class="settingControl">'.avatarButtonsHtml($u).'</div>
               </div>
               <div class="settingRow">
                 <div class="settingText">
@@ -621,14 +639,30 @@ echo '
   <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
     <div class="modal-content">
       <div class="modal-header">
-        <span class="userAvatar profileAvatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr(userDisplayName($profileUser), 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+        <button type="button" class="avatarBtn" data-avatar="choose" title="Choose or drop an image" aria-label="Change profile image"><?= userAvatarHtml($profileUser, 'myAvatar profileAvatar') ?><span class="avatarEdit"><?= icon('image') ?></span></button>
         <div class="profileWho">
           <h1 class="modal-title text-truncate" id="profileModalLabel"><?= htmlspecialchars(userDisplayName($profileUser), ENT_QUOTES, 'UTF-8') ?></h1>
           <div class="text-secondary small profileSince"></div>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-pill profileEditBtn" aria-expanded="false" aria-controls="profileEdit"><?= icon('pencil', 0.9, 1) ?>Edit</button>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body profileBody">
+        <form class="profileEdit" id="profileEdit" hidden>
+          <div class="profileEditName">
+            <label class="form-label" for="profileName">Display name</label>
+            <input type="text" class="form-control" id="profileName" maxlength="<?= AUTH_DISPLAY_MAX ?>" autocomplete="off" required>
+            <div class="form-hint">Other users see your name and image in the Activity panel and listening sessions.</div>
+          </div>
+          <div>
+            <div class="form-label">Profile image</div>
+            <?= avatarButtonsHtml($profileUser) ?>
+          </div>
+          <div class="profileEditActions">
+            <button type="button" class="btn btn-outline-secondary btn-pill profileEditCancel">Cancel</button>
+            <button type="submit" class="btn btn-success btn-pill">Save</button>
+          </div>
+        </form>
         <div class="profileOff" hidden>
           <div><strong>Listening history is off.</strong> Turn it on to count what you play from now on. Only you can see it, and you can clear it at any time.</div>
           <button type="button" class="btn btn-success btn-pill profileTurnOn">Turn on listening history</button>

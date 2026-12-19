@@ -19,9 +19,7 @@ const PLAYLIST_NAME_MAX  = 60;
 const PLAYLIST_SONGS_MAX = 5000;
 const PLAYLIST_IMPORT_MAX_BYTES = 1048576;
 const PLAYLIST_DESC_MAX  = 300;
-const PLAYLIST_IMAGE_MAX_BYTES = 8388608;
 const PLAYLIST_IMAGE_SIZE = 512;
-const PLAYLIST_IMAGE_TYPES = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
 // Sidebar order and pins, per user (users.playlist_layout). Without accounts
 // they are kept in this file. Not a playlist: its name isn't a valid id.
 const PLAYLIST_LAYOUT    = PLAYLIST_DIR . '/_layout.json';
@@ -122,7 +120,7 @@ function playlistImagePath(string $id, string $ext): string {
 }
 
 function playlistRemoveImageFiles(string $id): void {
-    foreach (array_keys(PLAYLIST_IMAGE_TYPES) as $ext) {
+    foreach (array_keys(SQUARE_IMAGE_TYPES) as $ext) {
         $path = playlistImagePath($id, $ext);
         if (is_file($path)) @unlink($path);
     }
@@ -496,33 +494,7 @@ function updatePlaylistDetails($id, $name, $description): void {
 function setPlaylistImage($id, array $file, ?array $source = null): void {
     $id = playlistRequireId($id);
     if ($id !== PLAYLIST_FAVORITES && !is_file(playlistPath($id))) playlistNotFound();
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-        apiResponse("error", "The image could not be uploaded.");
-    }
-    if ($file['size'] > PLAYLIST_IMAGE_MAX_BYTES) {
-        apiResponse("error", "That image is too large (max 8 MB).");
-    }
-    $data = (string) file_get_contents($file['tmp_name']);
-    $info = @getimagesizefromstring($data);
-    $ext  = $info ? array_search($info['mime'], PLAYLIST_IMAGE_TYPES, true) : false;
-    if ($ext === false || $info[0] < 1 || $info[1] < 1) {
-        apiResponse("error", "Choose a JPEG, PNG, GIF or WebP image.");
-    }
-
-    $src = function_exists('imagecreatefromstring') ? @imagecreatefromstring($data) : false;
-    if ($src !== false) {
-        // Center-crop to a square and scale down to PLAYLIST_IMAGE_SIZE.
-        [$w, $h] = [$info[0], $info[1]];
-        $side = min($w, $h);
-        $out  = min(PLAYLIST_IMAGE_SIZE, $side);
-        $dst  = imagecreatetruecolor($out, $out);
-        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // flatten transparency
-        imagecopyresampled($dst, $src, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $out, $out, $side, $side);
-        ob_start();
-        imagejpeg($dst, null, 85);
-        $data = (string) ob_get_clean();
-        $ext  = 'jpg';
-    }
+    [$ext, $data] = squareImageUpload($file, PLAYLIST_IMAGE_SIZE);
 
     playlistEnsureDir();
     $p = playlistWithLock($id, function ($p) use ($id, $ext, $data, $source) {
@@ -565,13 +537,13 @@ function playlistImage($id): void {
     $raw = playlistValidId($id) ? playlistRead($id) : null;
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // let images load in parallel
     $ext = is_array($raw) ? (string) ($raw['image'] ?? '') : '';
-    $path = isset(PLAYLIST_IMAGE_TYPES[$ext]) ? playlistImagePath($id, $ext) : '';
+    $path = isset(SQUARE_IMAGE_TYPES[$ext]) ? playlistImagePath($id, $ext) : '';
     if ($path === '' || !is_file($path)) {
         http_response_code(404);
         header('Cache-Control: no-store');
         exit;
     }
-    header('Content-Type: ' . PLAYLIST_IMAGE_TYPES[$ext]);
+    header('Content-Type: ' . SQUARE_IMAGE_TYPES[$ext]);
     header('Content-Length: ' . filesize($path));
     header('Cache-Control: public, max-age=' . (isset($_GET['v']) ? 31536000 : 300));
     header('X-Content-Type-Options: nosniff');
@@ -590,7 +562,7 @@ function playlistImageSource($id): void {
         $src = playlistImagePath($id, 'src.jpg');
         $img = playlistImagePath($id, (string) ($raw['image'] ?? ''));
         if (!empty($raw['imageCrop']) && is_file($src)) $data = (string) file_get_contents($src);
-        elseif (isset(PLAYLIST_IMAGE_TYPES[$raw['image'] ?? '']) && is_file($img)) $data = (string) file_get_contents($img);
+        elseif (isset(SQUARE_IMAGE_TYPES[$raw['image'] ?? '']) && is_file($img)) $data = (string) file_get_contents($img);
     }
     cropSourceSend($data);
 }

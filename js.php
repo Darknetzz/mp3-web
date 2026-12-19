@@ -13,6 +13,12 @@
     return '<svg class="lucide icon-' + name + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false">' +
            '<use href="' + ICON_SPRITE + '#' + name + '"></use></svg>';
   }
+  // A user's round picture: their image (avatar: its token, or null) over their initial
+  function userAvatarHtml(id, name, avatar, cls) {
+    var span = $('<span class="userAvatar" aria-hidden="true"></span>').addClass(cls || "").text(String(name || "").charAt(0).toUpperCase());
+    if (avatar) span.append($('<img alt="" onerror="this.remove()">').attr("src", "api.php?action=userAvatar&id=" + id + "&v=" + encodeURIComponent(avatar)));
+    return span[0].outerHTML;
+  }
   var pauseIconHTML         = '<?= icon('pause', filled: true) ?>';
   var playIconHTML          = '<?= icon('play', filled: true) ?>';
   var playing               = false;
@@ -36,7 +42,7 @@
   var demoMode              = <?= json_encode(getConfig("env") === "demo") ?>; // file and playlist actions are disabled
   // Signed-in user (or the stand-in when login is off). isAdminUser only hides
   // controls; the server checks every action itself.
-  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn(), "track_history" => !empty(currentUser()['track_history'])] : null) ?>;
+  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn(), "track_history" => !empty(currentUser()['track_history']), "avatar_crop" => (string) (currentUser()['avatar_crop'] ?? '')] : null) ?>;
   var isAdminUser           = <?= json_encode(isAdmin()) ?>;
   // Cast devices and external players have no session: media URLs carry a signed token.
   var mediaToken            = <?= json_encode(authRequired() ? streamToken() : "") ?>;

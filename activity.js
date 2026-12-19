@@ -3,7 +3,8 @@
  * shares it), and show what other users are playing in the header's
  * Activity panel, with Play and Listen along.
  * Uses globals from js.php: apiURL, csrfToken, songName, playing, player,
- * findIndexByFilename, playSong, showToast, coverUrl, currentUser.
+ * findIndexByFilename, playSong, showToast, coverUrl, currentUser,
+ * userAvatarHtml.
  * ────────────────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
@@ -78,7 +79,7 @@
         return '<div class="activityItem" data-i="' + i + '">' +
           '<span class="coverThumb activityCover">' + (cover ? '<img class="coverImg" src="' + esc(cover) + '" alt="" onerror="this.hidden=true">' : '') + '</span>' +
           '<div class="activityText">' +
-            '<div class="activityUser">' + esc(a.user) + (a.playing ? ' <span class="activityLive" title="Playing">' + lucideIcon("radio") + '</span>' : ' <span class="text-secondary small">paused</span>') + '</div>' +
+            '<div class="activityUser">' + userAvatarHtml(a.user_id, a.user, a.avatar) + ' ' + esc(a.user) + (a.playing ? ' <span class="activityLive" title="Playing">' + lucideIcon("radio") + '</span>' : ' <span class="text-secondary small">paused</span>') + '</div>' +
             '<div class="activitySong text-truncate" title="' + esc(a.title) + '">' + esc(a.title) + '</div>' +
             '<div class="activityArtist text-secondary small text-truncate">' + esc(a.artist || "") + (a.artist ? " · " : "") + clock(a.position) + (a.session ? " · in a session" : "") + '</div>' +
           '</div>' +

@@ -245,6 +245,20 @@ do {
         require_csrf_token();
         accountUpdate($_POST);
     }
+    if ($action === 'userAvatar') {
+        sendAvatar($_GET['id'] ?? 0);
+    }
+    if ($action === 'avatarSource') {
+        sendAvatarSource();
+    }
+    if ($action === 'setAvatar') {
+        require_csrf_token();
+        setAvatar($_FILES['image'] ?? [], cropSourceUpload($_FILES['source'] ?? [], $_POST['crop'] ?? ''));
+    }
+    if ($action === 'removeAvatar') {
+        require_csrf_token();
+        removeAvatar();
+    }
     if ($action === 'usersList') {
         usersList();
     }

@@ -17,6 +17,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Listening history and profile:** turn on "Keep my listening history" under Settings → Account, and your
   profile (in the user menu) shows minutes listened, plays, most played songs and artists, and what you
   played recently. It is off by default, only you can see it, and you can clear it at any time.
+- **Edit your profile:** change your display name and add a profile image, from your profile or under
+  Settings → Account. Others see the image in the Activity panel, listening sessions and the user list.
 - **Drop an image to set a cover:** drag an image file onto a playlist's header or its details dialog, or
   (admins) onto the song info card or the song editor.
 - **Drop audio files on a playlist** (admins): on one in the sidebar, on *New playlist* or on the open

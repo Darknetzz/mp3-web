@@ -827,7 +827,7 @@
       </div>
       <div class="dropdown userMenu">
         <button type="button" class="btn btn-sm btn-pill btn-ghost-secondary userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Signed in as '.$esc($me['username']).'">
-          <span class="userAvatar" aria-hidden="true">'.$esc(mb_strtoupper(mb_substr($name, 0, 1))).'</span>
+          '.userAvatarHtml($me, 'myAvatar').'
           <span class="d-none d-lg-inline userMenuName">'.$esc($name).'</span>
         </button>
         <div class="dropdown-menu dropdown-menu-end">
@@ -842,6 +842,37 @@
     }
 
 /* ─────────────────────────── Positioned images ──────────────────────────── */
+const SQUARE_IMAGE_MAX_BYTES = 8388608;
+const SQUARE_IMAGE_TYPES = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+
+/** Check an uploaded image and make it a square JPEG of at most $size px (as is
+ *  without GD). Returns [extension, bytes]; answers with an error when it's no good. */
+function squareImageUpload(array $file, int $size): array {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        apiResponse("error", "The image could not be uploaded.");
+    }
+    if ($file['size'] > SQUARE_IMAGE_MAX_BYTES) {
+        apiResponse("error", "That image is too large (max 8 MB).");
+    }
+    $data = (string) file_get_contents($file['tmp_name']);
+    $info = @getimagesizefromstring($data);
+    $ext  = $info ? array_search($info['mime'], SQUARE_IMAGE_TYPES, true) : false;
+    if ($ext === false || $info[0] < 1 || $info[1] < 1) {
+        apiResponse("error", "Choose a JPEG, PNG, GIF or WebP image.");
+    }
+    $src = function_exists('imagecreatefromstring') ? @imagecreatefromstring($data) : false;
+    if ($src === false) return [$ext, $data];
+    [$w, $h] = [$info[0], $info[1]];
+    $side = min($w, $h);
+    $out  = min($size, $side);
+    $dst  = imagecreatetruecolor($out, $out);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // flatten transparency
+    imagecopyresampled($dst, $src, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $out, $out, $side, $side);
+    ob_start();
+    imagejpeg($dst, null, 85);
+    return ['jpg', (string) ob_get_clean()];
+}
+
 /** The whole image a square was cut from (imagecrop.js), kept so it can be
  *  adjusted again: ["data" => JPEG bytes, "crop" => "x,y,size"], or null. */
 function cropSourceUpload(array $file, $crop): ?array {

@@ -41,7 +41,7 @@ export class Client {
 
   async request(page, body) {
     const res = await fetch(this.url + page, {
-      method: body ? "POST" : "GET", body: body && new URLSearchParams(body), redirect: "manual",
+      method: body ? "POST" : "GET", body: body instanceof FormData ? body : body && new URLSearchParams(body), redirect: "manual",
       headers: { cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join("; ") },
     });
     for (const c of res.headers.getSetCookie()) {

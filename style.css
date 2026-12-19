@@ -2600,9 +2600,11 @@ a.siChip {
 /* ─────────────────────────── Header: user menu ────────────────────────────── */
 .userMenuBtn { gap: 6px; }
 .userAvatar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   width: 26px;
   height: 26px;
   flex-shrink: 0;
@@ -2612,6 +2614,7 @@ a.siChip {
   color: var(--tblr-success-fg, #fff);
   background: var(--tblr-success, #2fb344);
 }
+.userAvatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .userMenuName { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ────────────────────────────── Activity panel ───────────────────────────── */
@@ -2634,6 +2637,7 @@ a.siChip {
 .activityItem + .activityItem { border-top: 1px solid var(--tblr-border-color-translucent, rgba(128,128,128,.15)); }
 .activityText { flex: 1; min-width: 0; }
 .activityUser { font-weight: 600; font-size: .875rem; }
+.activityUser .userAvatar { width: 20px; height: 20px; font-size: .65rem; vertical-align: text-bottom; }
 .activityLive { color: var(--tblr-success, #2fb344); }
 .activitySong { font-size: .875rem; }
 .activityActions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -2700,6 +2704,46 @@ a.siChip {
 .profileModal .modal-header { gap: 12px; }
 .profileWho { min-width: 0; }
 .profileAvatar { width: 44px; height: 44px; font-size: 1.25rem; }
+.avatarBtn {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.avatarBtn .userAvatar { display: flex; }
+.avatarBtn:focus-visible { outline: 2px solid var(--tblr-success, #2fb344); outline-offset: 2px; }
+.avatarEdit {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .5);
+  color: #fff;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.avatarBtn:hover .avatarEdit,
+.avatarBtn:focus-visible .avatarEdit { opacity: 1; }
+.dz-drag-hover .profileAvatar { outline: 3px dashed var(--tblr-success, #2fb344); outline-offset: 2px; }
+.avatarButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatarButtons [hidden] { display: none; }
+.accountImage .settingText { flex: 1; }
+.profileEdit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+  padding: 14px 16px;
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 8px;
+}
+.profileEdit[hidden] { display: none; }
+.profileEditName { flex: 1 1 280px; }
+.profileEditActions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: 8px; }
 .profileOff {
   display: flex;
   flex-wrap: wrap;

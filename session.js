@@ -175,6 +175,7 @@
     }
   }
 
+  var membersHtml = null;
   function renderMembers(members) {
     var html = "";
     var amHost = !!(view && view.is_host);
@@ -189,6 +190,7 @@
       }
       html += '<div class="list-group-item d-flex align-items-center gap-2' + (m.active ? '' : ' text-muted') + '">' +
         '<span class="status-dot ' + (m.active ? 'status-dot-animated bg-green' : 'bg-secondary') + '"></span>' +
+        userAvatarHtml(m.user, m.name, m.avatar) +
         '<span class="text-truncate flex-fill">' + esc(m.name) + (m.me ? ' <small class="text-muted">(you)</small>' : '') + '</span>' +
         (m.remote ? '<small class="text-muted text-nowrap">' + (m.host ? 'silent' : 'on host&rsquo;s speaker') + '</small>' : '') +
         (m.host ? '<span class="badge bg-green text-green-fg">Host</span>' : '') +
@@ -196,6 +198,8 @@
         actions +
         '</div>';
     });
+    if (html === membersHtml) return; // every sync comes by here: don't reload the images
+    membersHtml = html;
     $(".sessionMembers").html(html);
   }
 
@@ -232,6 +236,7 @@
       displayName = res.data.name;
       try { localStorage.setItem(NAME_KEY, displayName); } catch (e) {}
       $("#displayNameInput").val(displayName);
+      if (window.showProfile && window.currentUser && currentUser.id > 0) showProfile($.extend({}, currentUser, { display_name: displayName }));
       if (!quiet) showToast(res.response, "success");
       if (res.data.session && isActive()) {
         view = res.data.session;
