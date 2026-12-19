@@ -6,6 +6,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-19
+
 ### Fixed
 
 - **Resuming after a device disappeared:** when the playing device crashed or lost its connection, the song
@@ -307,7 +309,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...dev
+[2.1.1]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Darknetzz/mp3-web/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/Darknetzz/mp3-web/compare/v1.4.4...v1.5.0
