@@ -384,7 +384,7 @@ echo '
           '.icon("users").'
           <span class="badge bg-green text-green-fg sessionBadge ms-1" style="display:none;"></span>
         </button>
-      </div>'.(isSignedIn() ? userMenusHtml($me) : '').'
+      </div>'.(isSignedIn() ? userMenusHtml($me) : androidAppLink('btn btn-sm btn-pill btn-outline-primary')).'
     </div>
   </div>
 <div class="card-body">

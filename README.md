@@ -207,6 +207,12 @@ The Cast button sits on the right of the playbar, next to the queue button.
   Use the volume slider in the playbar.
 - In Safari the button opens the AirPlay picker instead.
 
+### Android app
+
+[mp3-web-android](https://gitlab.roste.org/kriss/mp3-web-android) shows this site in an app. While casting, the
+phone's volume keys change the speaker's volume, also when the phone is locked. Android browsers get a download
+link on the sign-in page and in the user menu.
+
 ### Accounts and sign-in
 
 Everyone signs in with their own account (turn this off with the *Require sign-in* setting or `AUTH_REQUIRED=false`).

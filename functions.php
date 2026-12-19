@@ -746,6 +746,14 @@
         apiResponse("success", $result["response"], $result["data"]);
     }
 
+    /* ───────────────────────── FUNCTION: androidAppLink ─────────────────────── */
+    // Link to the Android app, for Android browsers only: "; wv" is a WebView, which is what the app itself uses.
+    function androidAppLink(string $class): string {
+        $agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+        if (!str_contains($agent, 'Android') || str_contains($agent, '; wv')) return '';
+        return '<a href="'.ANDROID_APP_URL.'" class="'.$class.'" title="Get the Android app">'.icon("download", 1, 0).' Get the app</a>';
+    }
+
 ?><?php
     /* ───────────────────────── FUNCTION: userMenusHtml ──────────────────────── */
     // Header buttons for signed-in users: the Activity panel and the user menu.
@@ -773,7 +781,7 @@
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-header">'.$esc($me['username']).($admin ? ' · admin' : '').'</span>
           <a href="#settings-account" class="dropdown-item openSettingsSection" data-section="settings-account">'.icon("user-cog", 1, 0).' Account</a>'.($admin ? '
-          <a href="#settings-users" class="dropdown-item openSettingsSection" data-section="settings-users">'.icon("users", 1, 0).' Users</a>' : '').'
+          <a href="#settings-users" class="dropdown-item openSettingsSection" data-section="settings-users">'.icon("users", 1, 0).' Users</a>' : '').androidAppLink('dropdown-item').'
           <div class="dropdown-divider"></div>
           <a href="#" class="dropdown-item logoutBtn">'.icon("log-out", 1, 0).' Sign out</a>
         </div>

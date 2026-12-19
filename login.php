@@ -49,6 +49,8 @@ $esc   = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
           <button class="btn btn-success w-100" type="submit"><?= icon("log-in", 1, 0) ?> Sign in</button>
         </form>
         <p class="text-secondary small mt-3 mb-0">No account? Ask an admin to create one for you.</p>
+        <?= androidAppLink("btn btn-outline-secondary w-100 mt-3") ?>
+
       </div>
     </main>
     <script>

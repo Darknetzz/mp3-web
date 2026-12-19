@@ -8,6 +8,9 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
+- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
+  on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
+  also when the phone is locked.
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
   works in grid view too, and the library's sort is remembered per browser. Changing the default sort
   in Settings applies to the library only; a playlist on screen keeps its order.
