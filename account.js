@@ -58,7 +58,7 @@
         post("accountUpdate", { display_name: name }).then(function (res) {
           if (res.status !== "success") { showToast(res.response, "danger"); return; }
           var shown = res.data.user.display_name;
-          $(".userMenuName").text(shown);
+          $(".userMenuName, #profileModalLabel").text(shown);
           $(".userAvatar").text(shown.charAt(0).toUpperCase());
           if (window.currentUser) currentUser.display_name = shown;
           input.closest(".settingRow").addClass("justSaved");
@@ -75,6 +75,10 @@
         showToast(on ? "Others can now see what you're playing." : "What you play is private now.", "success");
         if (window.activityPanel) activityPanel.sharingChanged(on);
       });
+    });
+
+    card.find(".accountTrackHistory").on("change", function () {
+      if (window.listenTracker) listenTracker.setEnabled(this.checked);
     });
 
     card.find(".accountPassword").on("submit", function (e) {

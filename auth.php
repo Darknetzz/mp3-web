@@ -119,6 +119,37 @@ function authMigrate(PDO $db): void {
             PRAGMA user_version = 1;
         ");
     }
+    if ($version < 2) {
+        // Listening history (history.php). ALTER can't be repeated, so check the
+        // version again under the write lock: another request may have been first.
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) {
+                $db->exec("
+                    ALTER TABLE users ADD COLUMN track_history INTEGER NOT NULL DEFAULT 0;
+                    CREATE TABLE plays (
+                        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        play_id    TEXT NOT NULL,
+                        song       TEXT NOT NULL,
+                        title      TEXT NOT NULL DEFAULT '',
+                        artist     TEXT NOT NULL DEFAULT '',
+                        duration   INTEGER NOT NULL DEFAULT 0,
+                        seconds    REAL NOT NULL DEFAULT 0,
+                        counted    INTEGER NOT NULL DEFAULT 0,
+                        started_at INTEGER NOT NULL,
+                        UNIQUE(user_id, play_id)
+                    );
+                    CREATE INDEX plays_user_time ON plays(user_id, started_at);
+                    PRAGMA user_version = 2;
+                ");
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
 }
 
 function metaGet(string $key): ?string {
@@ -239,7 +270,7 @@ function userCreate(string $username, string $password, string $role = 'user', s
 
 /** Update some columns of a user. */
 function userUpdate(int $id, array $fields): void {
-    $allowed = ['display_name', 'password_hash', 'role', 'share_playing', 'settings', 'prefs', 'playlist_layout', 'last_login', 'username'];
+    $allowed = ['display_name', 'password_hash', 'role', 'share_playing', 'track_history', 'settings', 'prefs', 'playlist_layout', 'last_login', 'username'];
     $sets = [];
     $vals = [];
     foreach ($fields as $col => $val) {
@@ -609,7 +640,7 @@ function authRequireRealUser(): array {
     return $u;
 }
 
-/** API: change your own display name / password / sharing. */
+/** API: change your own display name / password / sharing / listening history. */
 function accountUpdate(array $post): void {
     $u = authRequireRealUser();
     $fields = [];
@@ -621,6 +652,9 @@ function accountUpdate(array $post): void {
         if (!$fields['share_playing']) {
             db()->prepare('DELETE FROM presence WHERE user_id = ?')->execute([(int) $u['id']]);
         }
+    }
+    if (array_key_exists('track_history', $post)) {
+        $fields['track_history'] = filter_var($post['track_history'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
     }
     if (isset($post['new_password']) && $post['new_password'] !== '') {
         if (!password_verify((string) ($post['current_password'] ?? ''), $u['password_hash'])) {

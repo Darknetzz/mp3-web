@@ -45,6 +45,7 @@ Taken with a generated demo library.
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
 - [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info))
 - [x] **Edit song info**: fix a song's title, artist, album, year, genre, track, comment and cover, kept in the app or written into the file's tags (see [Editing song info](#editing-song-info))
+- [x] **Profile** with your listening history: minutes listened, most played songs and artists, recent plays. Optional and private (see [Listening history](#listening-history))
 - [x] **Lyrics** for the current song from [LRCLIB](https://lrclib.net), synced line by line when available (see below)
 - [x] Download and delete songs
 - [x] Upload files (multiple at once) directly from the web UI
@@ -53,6 +54,18 @@ Taken with a generated demo library.
 - [x] Seven themes (plus Follow system and custom colors), accent colors, background image, and layout options (see [Settings](#settings))
 - [x] Demo mode (`env` = `demo`) that rejects every API request, so nothing on the server can be changed (see [API](#api))
 - [x] CSRF protection on state-changing API requests
+
+### Listening history
+
+Off until you turn on *Keep my listening history* under Settings → Account. From then on the player records each
+song you play, and *Profile* in the user menu shows the totals. Only you can see them. *Clear history* deletes
+everything; turning the switch off stops recording and keeps what is there.
+
+- A song counts as played after 30 seconds, or half of it if it is shorter than a minute. Listening time is
+  counted either way. Paused time and skipped-over parts don't count.
+- Casting counts too, but not what a speaker plays after you close the page.
+- In a listening session, everyone records to their own account. A device set to "Host's speaker only" doesn't.
+- A renamed or moved file becomes a new song in the statistics.
 
 ### Keyboard shortcuts
 
@@ -502,6 +515,7 @@ VERSION  = "vX.Y.Z"
 | `auth.php` | Accounts: SQLite storage, sign-in, remember-me, setup, media tokens, user management |
 | `login.php`, `setup.php` | Sign-in page and first-run setup screen |
 | `activity.php`, `activity.js` | What other users are playing (Activity panel), Listen along |
+| `history.php`, `history.js` | Listening history: measures and stores plays, statistics, the profile dialog |
 | `account.js` | Settings → Account and Users, sign out |
 | `api.php` | JSON API used by the frontend |
 | `js.php` | Frontend logic (jQuery), served inline |
@@ -521,7 +535,7 @@ VERSION  = "vX.Y.Z"
 | `music/` | Default music folder (ships with a few sample tracks) |
 | `session/` | Listening session JSON files (created at runtime, git-ignored) |
 | `playlists/` | Playlist JSON files (created at runtime, git-ignored) |
-| `data/` | Accounts database `mp3web.sqlite` (created at runtime, git-ignored) |
+| `data/` | Accounts and listening history database `mp3web.sqlite` (created at runtime, git-ignored) |
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
@@ -550,10 +564,14 @@ setting is `demo`, every action returns an error.
 | `logout` | POST | | Sign out |
 | `setupFinish` | POST | `username`, `password`, `password2`, `display_name`, `music_folders` (JSON), `site_title`, `auth_required`, `player_theme`, `share_playing`, optional `setup_token` | First-run setup; only works until it's done |
 | `me` | GET | | The current user, and whether sign-in is required |
-| `accountUpdate` | POST | `display_name`, `share_playing`, or `current_password` + `new_password` | Change your own account |
+| `accountUpdate` | POST | `display_name`, `share_playing`, `track_history`, or `current_password` + `new_password` | Change your own account |
 | `usersList` / `usersCreate` / `usersUpdate` / `usersDelete` | GET / POST | `username`, `password`, `role`, `display_name`; `id` for update/delete | *Admin.* Manage accounts. Deleting a user deletes their private playlists; shared ones pass to you |
 | `nowPlaying` | POST | `song`, `position`, `playing` | Report what you're playing (ignored unless your account shares it; empty `song` clears it) |
 | `activity` | GET | | What other users are playing now |
+| `listenReport` | POST | `play_id`, `song`, `seconds`, `ago` (seconds since the play started) | Store or update one play in your history (ignored unless your account keeps one) |
+| `listenStats` | GET | `range` (`7d`, `30d`, `12m`, `all`), `tz` | Your totals, listening time per day or month, top songs and artists |
+| `listenHistory` | GET | optional `before` (`next` from the previous page) | Your plays, newest first, 50 at a time |
+| `listenClear` | POST | | Delete your listening history |
 | `setPlaylistSharing` | POST | `id`, `shared`, `collab` | Owner only: share a playlist with everyone, read-only or editable |
 | `rm` | POST | `file` (song key) | *Admin.* Move a song to `deleted/` |
 | *(upload)* | POST | `files[]`, no `action` | *Admin.* A multipart request with files and no `action` uploads them to the first music folder. Extensions must be in `allowed_types`; characters other than `A-Z a-z 0-9 . _ -` in the file name become `_` |

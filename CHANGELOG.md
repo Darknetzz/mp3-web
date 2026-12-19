@@ -11,6 +11,9 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
   on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
   also when the phone is locked.
+- **Listening history and profile:** turn on "Keep my listening history" under Settings → Account, and your
+  profile (in the user menu) shows minutes listened, plays, most played songs and artists, and what you
+  played recently. It is off by default, only you can see it, and you can clear it at any time.
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
   works in grid view too, and the library's sort is remembered per browser. Changing the default sort
   in Settings applies to the library only; a playlist on screen keeps its order.

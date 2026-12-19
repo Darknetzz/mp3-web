@@ -512,6 +512,7 @@ echo '</div>'; // .appLayout
 <?php if (isAdmin()): ?><script src="songedit.js?v=<?= @filemtime(__DIR__ . '/songedit.js') ?>"></script><?php endif; ?>
 <script src="account.js?v=<?= @filemtime(__DIR__ . '/account.js') ?>"></script>
 <script src="activity.js?v=<?= @filemtime(__DIR__ . '/activity.js') ?>"></script>
+<script src="history.js?v=<?= @filemtime(__DIR__ . '/history.js') ?>"></script>
 <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" async></script>
 
 </html>

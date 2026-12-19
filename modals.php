@@ -206,7 +206,7 @@ function accountHtml(): string {
          . 'Sign-in is off and nobody has an account yet. Create one under <a href="#settings-users" class="openSettingsSection" data-section="settings-users">Users</a>.</div></div></div></div>';
   }
   return '
-            <div class="settingsCard accountCard" data-search="account name password sign out share playing activity">
+            <div class="settingsCard accountCard" data-search="account name password sign out share playing activity listening history profile statistics">
               <div class="settingRow">
                 <div class="settingText">
                   <div class="settingName">'.(isSignedIn() ? 'Signed in as ' : 'Using the account ').settingsEsc($u['username']).'</div>
@@ -227,6 +227,14 @@ function accountHtml(): string {
                   <div class="settingDesc">Other users see your song in their Activity panel and can listen along.</div>
                 </div>
                 <div class="settingControl"><label class="form-check form-switch settingSwitch m-0"><input class="form-check-input accountSharePlaying" type="checkbox" role="switch" aria-label="Show others what I\'m playing"'.(!empty($u['share_playing']) ? ' checked' : '').'></label></div>
+              </div>
+              <div class="settingRow">
+                <div class="settingText">
+                  <div class="settingName">Keep my listening history</div>
+                  <div class="settingDesc">Counts your plays and listening time for <a href="#" class="openProfile">your profile</a>. Only you can see it.</div>
+                </div>
+                <div class="settingControl d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-outline-danger btn-pill clearHistoryBtn">Clear history</button>
+                  <label class="form-check form-switch settingSwitch m-0"><input class="form-check-input accountTrackHistory" type="checkbox" role="switch" aria-label="Keep my listening history"'.(!empty($u['track_history']) ? ' checked' : '').'></label></div>
               </div>
               <form class="settingRow settingRowWide accountPassword" autocomplete="on">
                 <div class="settingText">
@@ -605,6 +613,42 @@ echo '
 </div>
 ';
 ?>
+
+<!-- # NOTE: Profile: listening statistics and history (history.js) -->
+<?php $profileUser = currentUser(); if ($profileUser && (int) $profileUser['id'] > 0): ?>
+<div class="modal fade profileModal" id="profileModal" tabindex="-1" aria-labelledby="profileModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="userAvatar profileAvatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr(userDisplayName($profileUser), 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="profileWho">
+          <h1 class="modal-title text-truncate" id="profileModalLabel"><?= htmlspecialchars(userDisplayName($profileUser), ENT_QUOTES, 'UTF-8') ?></h1>
+          <div class="text-secondary small profileSince"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body profileBody">
+        <div class="profileOff" hidden>
+          <div><strong>Listening history is off.</strong> Turn it on to count what you play from now on. Only you can see it, and you can clear it at any time.</div>
+          <button type="button" class="btn btn-success btn-pill profileTurnOn">Turn on listening history</button>
+        </div>
+        <div class="btn-group profileRange" role="group" aria-label="Period">
+<?php foreach (['7d' => '7 days', '30d' => '30 days', '12m' => '12 months', 'all' => 'All time'] as $rangeKey => $rangeName): ?>
+          <input type="radio" class="btn-check" name="profileRange" id="profileRange-<?= $rangeKey ?>" value="<?= $rangeKey ?>" autocomplete="off"<?= $rangeKey === '30d' ? ' checked' : '' ?>>
+          <label class="btn btn-sm" for="profileRange-<?= $rangeKey ?>"><?= $rangeName ?></label>
+<?php endforeach; ?>
+        </div>
+        <div class="profileStats" aria-live="polite"><p class="text-secondary">Loading…</p></div>
+        <section class="profileRecent" hidden>
+          <h2 class="profileHeading">Recently played</h2>
+          <div class="profileHistory"></div>
+          <button type="button" class="btn btn-sm btn-outline-secondary btn-pill profileMore" hidden>Load more</button>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- # NOTE: What's new (CHANGELOG.md, loaded by js.php when opened) -->
 <div class="modal fade" id="changelogModal" tabindex="-1" aria-labelledby="changelogModalLabel" aria-hidden="true">

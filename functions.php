@@ -780,6 +780,7 @@
         </button>
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-header">'.$esc($me['username']).($admin ? ' · admin' : '').'</span>
+          <a href="#" class="dropdown-item openProfile">'.icon("user", 1, 0).' Profile</a>
           <a href="#settings-account" class="dropdown-item openSettingsSection" data-section="settings-account">'.icon("user-cog", 1, 0).' Account</a>'.($admin ? '
           <a href="#settings-users" class="dropdown-item openSettingsSection" data-section="settings-users">'.icon("users", 1, 0).' Users</a>' : '').androidAppLink('dropdown-item').'
           <div class="dropdown-divider"></div>

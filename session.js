@@ -513,6 +513,10 @@
     blocks: function () {
       return isActive() && !applying && !canControl();
     },
+    // This device is muted because the session plays on the host's speaker.
+    silenced: function () {
+      return silenced;
+    },
     denied: function () {
       showToast("Only the host can control playback in this session.", "warning");
     },

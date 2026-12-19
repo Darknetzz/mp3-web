@@ -176,6 +176,7 @@
     clearTimeout(finishTimer);
     finishTimer = null;
     catchingUp = true;
+    if (window.listenTracker) listenTracker.speakerPassed(passed.map(function (it) { return it.file; }));
     try {
       passed.forEach(function (it) {
         var id = it.file ? findIndexByFilename(it.file) : null;

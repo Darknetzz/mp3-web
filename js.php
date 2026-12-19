@@ -36,7 +36,7 @@
   var demoMode              = <?= json_encode(getConfig("env") === "demo") ?>; // file and playlist actions are disabled
   // Signed-in user (or the stand-in when login is off). isAdminUser only hides
   // controls; the server checks every action itself.
-  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn()] : null) ?>;
+  var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn(), "track_history" => !empty(currentUser()['track_history'])] : null) ?>;
   var isAdminUser           = <?= json_encode(isAdmin()) ?>;
   // Cast devices and external players have no session: media URLs carry a signed token.
   var mediaToken            = <?= json_encode(authRequired() ? streamToken() : "") ?>;

@@ -267,6 +267,22 @@ do {
         activityList();
     }
 
+    /* ─────────────────────────── Listening history ──────────────────────── */
+    if ($action === 'listenReport') {
+        require_csrf_token();
+        listenReport($_POST);
+    }
+    if ($action === 'listenStats') {
+        listenStats($_GET['range'] ?? '', $_GET['tz'] ?? '');
+    }
+    if ($action === 'listenHistory') {
+        listenHistory($_GET['before'] ?? '');
+    }
+    if ($action === 'listenClear') {
+        require_csrf_token();
+        listenClear();
+    }
+
     /* ──────────────────────── Folder picker (settings) ─────────────────── */
     // Sub-folders of a folder on the server (names only, no files), for
     // choosing music folders. Starts at the app folder.
