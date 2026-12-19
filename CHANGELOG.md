@@ -35,7 +35,7 @@ All notable changes to mp3-web are documented here. The format is based on
   a phrase in "quotes" to match it exactly), and a third click on a column header restores the
   original order. The refresh button, which did nothing, is gone.
 - Updated jQuery (4.1), Tabler (1.8), qrcode-generator (2.0), Lucide icons, getID3 and phpdotenv.
-- Docker: base image is `php:8.5.12-apache`.
+- Docker: base image is `php:8.6.1-apache`.
 
 ### Fixed
 

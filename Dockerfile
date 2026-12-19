@@ -1,14 +1,15 @@
 # Official PHP image with Apache (pinned PHP version)
-FROM php:8.5.12-apache
+FROM php:8.6.1-apache
 
 # Install system dependencies and common PHP extensions (adjust as needed).
 # OPcache is built into PHP 8.5+, so it is not installed here.
+# The 8.6 image no longer includes mbstring, so it is installed.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev git unzip curl git \
         libchromaprint-tools \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) pdo pdo_mysql mysqli intl zip gd \
+    && docker-php-ext-install -j$(nproc) pdo pdo_mysql mysqli intl zip gd mbstring \
     && a2enmod rewrite headers expires \
     && rm -rf /var/lib/apt/lists/*
 
