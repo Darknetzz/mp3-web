@@ -33,7 +33,7 @@ $me = currentUser();
     <link rel="stylesheet" href="https://unpkg.com/dropzone@6.3.5/dist/dropzone.css" integrity="sha384-asD8pW//1IYJd67ZZn/Eyo31U/YtixrhsNyn90jnZTEIgTpYfE2mkwGYVWHwg2vD" crossorigin="anonymous">
 
     <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?>">
-    <link rel="stylesheet" href="themes.css">
+    <link rel="stylesheet" href="themes.css?v=<?= @filemtime(__DIR__ . '/themes.css') ?>">
     <style id="themeVars"><?= $theme["css"] ?></style>
     <?= $theme["script"] ?>
   </head>

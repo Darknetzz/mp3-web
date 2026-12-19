@@ -19,7 +19,7 @@ $esc   = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
     <title>Sign in · <?= $esc($title) ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler.min.css" integrity="sha384-gshLz5eAQtwUlZfDSwboFHhHku0RgNjy7FdHZRXdOEjqSDVHzEa+evUK4cQDhj0o" crossorigin="anonymous">
     <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?>">
-    <link rel="stylesheet" href="themes.css">
+    <link rel="stylesheet" href="themes.css?v=<?= @filemtime(__DIR__ . '/themes.css') ?>">
     <style id="themeVars"><?= $theme["css"] ?></style>
     <?= $theme["script"] ?>
   </head>
