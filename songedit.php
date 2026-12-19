@@ -108,7 +108,7 @@ function songCoverVersion(string $path): int {
     foreach ([metaCoverFile($path), songOverrideCoverFile($path)] as $f) {
         if ($f) $v = max($v, (int) filemtime($f));
     }
-    return $v;
+    return $v + 1;   // +1: browsers kept "no cover" answers from before ID3v2.2 covers were read
 }
 
 /** Forget a deleted song's override and cover. */
@@ -217,14 +217,20 @@ function songWriteTags(string $path, array $fields, ?string $cover): array {
 
     // Embedded pictures: keep, replace or drop
     $pics = [];
-    foreach ((array) ($info['id3v2']['APIC'] ?? []) as $pic) {
+    // (PIC is ID3v2.2's name for APIC.)
+    foreach (array_merge((array) ($info['id3v2']['APIC'] ?? []), (array) ($info['id3v2']['PIC'] ?? [])) as $pic) {
         if (!empty($pic['data'])) {
-            $pics[] = ['data' => $pic['data'], 'picturetypeid' => $pic['picturetypeid'] ?? 3,
-                       'description' => $pic['description'] ?? '', 'mime' => $pic['image_mime'] ?? 'image/jpeg'];
+            // The description is in the frame's own encoding; written as another one, it breaks the picture.
+            $desc = getid3_lib::iconv_fallback($pic['encoding'] ?? 'ISO-8859-1', 'UTF-8', (string) ($pic['description'] ?? ''));
+            if ($desc !== '') $desc = "\xFF\xFE" . getid3_lib::iconv_fallback('UTF-8', 'UTF-16LE', $desc);
+            $pics[] = ['data' => $pic['data'], 'picturetypeid' => $pic['picturetypeid'] ?? 3, 'encodingid' => 1,
+                       'description' => $desc, 'mime' => $pic['image_mime'] ?? 'image/jpeg'];
         }
     }
     if ($cover !== null) {
-        $pics = array_values(array_filter($pics, function ($p) { return (int) $p['picturetypeid'] !== 3; }));
+        $other = array_values(array_filter($pics, function ($p) { return (int) $p['picturetypeid'] !== 3; }));
+        // No front cover: the app shows the first picture, so that is the one to replace.
+        $pics = count($other) === count($pics) ? array_slice($pics, 1) : $other;
         if ($cover !== '') {
             $mime = (@getimagesizefromstring($cover)['mime'] ?? 'image/jpeg');
             array_unshift($pics, ['data' => $cover, 'picturetypeid' => 3, 'description' => 'Cover', 'mime' => $mime]);

@@ -290,13 +290,37 @@ function metaForgetLookup(string $path): void {
     @unlink(metaCacheBase($path) . '.json');
 }
 
+// Detect the image type from its bytes; the APIC mime field is often wrong.
+function coverMime(string $data): ?string {
+    if (strncmp($data, "\xFF\xD8\xFF", 3) === 0) return 'image/jpeg';
+    if (strncmp($data, "\x89PNG", 4) === 0) return 'image/png';
+    if (strncmp($data, 'GIF8', 4) === 0) return 'image/gif';
+    if (strncmp($data, 'RIFF', 4) === 0 && substr($data, 8, 4) === 'WEBP') return 'image/webp';
+    return null;
+}
+
+/** The cover embedded in the file, or null. Mp3Info is fast but skips ID3v2.2
+ *  tags and some other pictures, so getID3 gets a try when it finds nothing. */
+function metaEmbeddedCover(string $path): ?string {
+    if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mp3') {
+        try {
+            $info = new wapmorgan\Mp3Info\Mp3Info($path, true);
+            $data = $info->hasCover ? (string) $info->getCover() : '';
+            if (coverMime($data) !== null) return $data;
+        } catch (Throwable $e) {
+            // Try getID3
+        }
+    }
+    foreach ((array) (songTagInfo($path)['comments']['picture'] ?? []) as $pic) {
+        $data = (string) ($pic['data'] ?? '');
+        if (coverMime($data) !== null) return $data;
+    }
+    return null;
+}
+
 /** Does the file have a cover embedded? */
 function metaHasEmbeddedCover(string $path): bool {
-    try {
-        return (bool) (new wapmorgan\Mp3Info\Mp3Info($path, true))->hasCover;
-    } catch (Throwable $e) {
-        return false;
-    }
+    return metaEmbeddedCover($path) !== null;
 }
 
 /** Look a song up. Returns the record to cache; throws MetaNetworkError. */

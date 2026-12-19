@@ -1,6 +1,6 @@
 <?php
 /**
- * cover.php — embedded cover art for a song (ID3v2 APIC, or a picture tag in other formats).
+ * cover.php — embedded cover art for a song (an ID3v2 picture, or a picture tag in other formats).
  *
  *   cover.php?file=<song file name>&size=sm|lg[&v=<mtime>]
  *
@@ -67,12 +67,12 @@ if (($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag)
 
 /* ──────────────────────────────── Disk cache ────────────────────────────── */
 $cacheDir  = __DIR__ . '/cache/covers';
-$isMp3     = strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mp3';
 $cacheBase = $cacheDir . '/' . songMetaCacheKey($path) . '-' . $size;
 $canCache  = is_dir($cacheDir) || @mkdir($cacheDir, 0775, true);
 
 if ($canCache) {
-    if (is_file($cacheBase . '.none') && filemtime($cacheBase . '.none') >= $mtime) {
+    // (".none2": older ".none" markers were set for covers Mp3Info can't read.)
+    if (is_file($cacheBase . '.none2') && filemtime($cacheBase . '.none2') >= $mtime) {
         coverNone();
     }
     foreach (['jpg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'] as $ext => $mime) {
@@ -88,18 +88,7 @@ if ($canCache) {
 
 /* ───────────────────────────────── Extract ──────────────────────────────── */
 $data = $edited ? (string) @file_get_contents($edited) : null;   // an edited cover wins
-if (!$data) try {
-    if ($isMp3) {
-        $info = new wapmorgan\Mp3Info\Mp3Info($path, true);
-        if ($info->hasCover) {
-            $data = $info->getCover();
-        }
-    } else {
-        $data = songTagInfo($path)['comments']['picture'][0]['data'] ?? null;
-    }
-} catch (Throwable $e) {
-    $data = null;
-}
+if (!$data) $data = metaEmbeddedCover($path);
 
 $mime = $data ? coverMime($data) : null;
 if ($mime === null && $online) {
@@ -109,7 +98,7 @@ if ($mime === null && $online) {
 }
 if ($mime === null) {
     if ($canCache) {
-        @touch($cacheBase . '.none');
+        @touch($cacheBase . '.none2');
     }
     coverNone();
 }
@@ -125,15 +114,6 @@ echo $out;
 exit;
 
 /* ──────────────────────────────── Helpers ───────────────────────────────── */
-// Detect the image type from its bytes; the APIC mime field is often wrong.
-function coverMime(string $data): ?string {
-    if (strncmp($data, "\xFF\xD8\xFF", 3) === 0) return 'image/jpeg';
-    if (strncmp($data, "\x89PNG", 4) === 0) return 'image/png';
-    if (strncmp($data, 'GIF8', 4) === 0) return 'image/gif';
-    if (strncmp($data, 'RIFF', 4) === 0 && substr($data, 8, 4) === 'WEBP') return 'image/webp';
-    return null;
-}
-
 // Scale the cover down to fit $max px (JPEG). Falls back to the original bytes.
 function coverResize(string $data, string $mime, int $max): array {
     if (!function_exists('imagecreatefromstring')) {

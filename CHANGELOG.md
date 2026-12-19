@@ -68,6 +68,7 @@ All notable changes to mp3-web are documented here. The format is based on
 - Playlist rows no longer show a grab cursor on hover.
 - The cover play overlay no longer sticks on the selected row with a mouse.
 - MP3 comments stored as UTF-8 no longer show up as random Chinese characters.
+- Covers embedded in older MP3 tags (ID3v2.2) now show up, and *Save to file* keeps them.
 
 ## [2.0.0] - 2026-11-12
 
