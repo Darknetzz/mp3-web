@@ -756,6 +756,7 @@ function moreFormatter(value, row) {
   function contextMenuAt(id, x, y) {
     if (!songOf(id)) return;
     selectSong(id);
+    if (window.songInfoPanel) songInfoPanel.select(songOf(id));
     openMenu(playlistTable[0], songMenuItems(id), { at: { x: x, y: y }, label: "Actions for " + songTitle(id) });
   }
 

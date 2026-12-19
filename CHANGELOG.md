@@ -44,6 +44,7 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Damaged spots in a song** (corrupt MP3 frames) are skipped instead of stopping playback, on
   this device and on a Cast speaker. If a song keeps failing, the player moves on to the next one.
 - **Uploads** follow the server's PHP size limit instead of a fixed 10 MB.
+- **Song info card:** while it is open, selecting another song in the list shows that song.
 - The selection follows playback when the selected row is the song that was playing.
 - The song list only scrolls to the playing song when it is off screen.
 - **Song table** uses DataTables instead of bootstrap-table. Search matches words in any order (put

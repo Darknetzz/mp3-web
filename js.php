@@ -620,12 +620,18 @@
     row.addClass("songSelected");
     if (opts && opts.scroll && row[0]) ensureRowVisible(row[0]);
   }
+  // The user picked a row: an open song info panel shows it. Not part of
+  // selectSong, which also runs on redraws and when playback moves on.
+  function showSelectedInfo(delay) {
+    if (selectedId !== null && window.songInfoPanel) songInfoPanel.select(getSongNameByIndex(selectedId), delay);
+  }
   function moveSelection(delta) {
     var rows = songRows();
     if (!rows.length) return;
     var idx = rows.index(rows.filter(".songSelected"));
     idx = idx < 0 ? (delta > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, idx + delta));
     selectSong(rows.eq(idx).attr("data-uniqueid"), { scroll: true });
+    showSelectedInfo(200);
   }
   // Scroll a row into view, keeping clear of the fixed playbar.
   function ensureRowVisible(row) {
@@ -1386,6 +1392,7 @@
         // Ignore the second click of a double-click so the song doesn't restart.
         var now = Date.now();
         selectSong(rowid);
+        showSelectedInfo();
         if (lastCoverPlay.id === rowid && now - lastCoverPlay.at < 500) return;
         lastCoverPlay = { id: rowid, at: now };
         setContextFromView();
@@ -1402,6 +1409,7 @@
       } else {
         // Single click only selects; focus the table so ↑/↓/Enter act on it
         selectSong(rowid);
+        showSelectedInfo();
         playlistTable[0].focus({ preventScroll: true });
       }
     });
