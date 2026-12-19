@@ -40,6 +40,7 @@
   var successClass          = "text-success border border-success is-valid";
   var csrfToken             = '<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
   var demoMode              = <?= json_encode(getConfig("env") === "demo") ?>; // file and playlist actions are disabled
+  var uploadMax             = <?= json_encode(uploadMaxBytes()) ?>; // bytes per request, 0: no limit
   // Signed-in user (or the stand-in when login is off). isAdminUser only hides
   // controls; the server checks every action itself.
   var currentUser           = <?= json_encode(currentUser() ? userPublic(currentUser()) + ["signed_in" => isSignedIn(), "track_history" => !empty(currentUser()['track_history']), "avatar_crop" => (string) (currentUser()['avatar_crop'] ?? '')] : null) ?>;

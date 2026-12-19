@@ -873,14 +873,96 @@ function squareImageUpload(array $file, int $size): array {
     return ['jpg', (string) ob_get_clean()];
 }
 
+const CROP_SOURCE_TYPES = ['jpg', 'gif', 'webp'];
+const CROP_SOURCE_MAX_BYTES = 41943040; // an animated one; imagecrop.js has the same limit
+
 /** The whole image a square was cut from (imagecrop.js), kept so it can be
- *  adjusted again: ["data" => JPEG bytes, "crop" => "x,y,size"], or null. */
+ *  adjusted again: ["data" => bytes, "ext" => "jpg", "crop" => "x,y,size"], or null.
+ *  A JPEG, or an animated GIF/WebP as it was uploaded. */
 function cropSourceUpload(array $file, $crop): ?array {
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > 8388608) return null;
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > CROP_SOURCE_MAX_BYTES) return null;
     if (!is_string($crop) || !preg_match('/^[01]\.\d{1,6}(,[01]\.\d{1,6}){2}$/', $crop)) return null;
     $data = (string) file_get_contents($file['tmp_name']);
-    if ((@getimagesizefromstring($data)['mime'] ?? '') !== 'image/jpeg') return null;
-    return ['data' => $data, 'crop' => $crop];
+    $ext  = ['image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'][@getimagesizefromstring($data)['mime'] ?? ''] ?? null;
+    if ($ext === null || ($ext === 'jpg' ? strlen($data) > 8388608 : count(animationDelays($data)) < 2)) return null;
+    return ['data' => $data, 'ext' => $ext, 'crop' => $crop];
+}
+
+/** How long each frame of a GIF or WebP shows, in ms. At most one: not animated. */
+function animationDelays(string $data): array {
+    $out = [];
+    $len = strlen($data);
+    if (strncmp($data, 'GIF8', 4) === 0 && $len > 13) {
+        $table = function (int $flags): int { return $flags & 0x80 ? 3 << (($flags & 7) + 1) : 0; };
+        $p = 13 + $table(ord($data[10]));
+        $delay = 0;
+        while ($p + 10 < $len) {
+            $block = ord($data[$p]);
+            if ($block === 0x21) {            // extension; F9 has the next frame's delay
+                if (ord($data[$p + 1]) === 0xF9) $delay = unpack('v', $data, $p + 4)[1];
+                $p += 2;
+            } elseif ($block === 0x2C) {      // frame. Browsers and ffmpeg show 0 and 10 ms as 100 ms
+                $out[] = $delay < 2 ? 100 : $delay * 10;
+                $delay = 0;
+                $p += 11 + $table(ord($data[$p + 9]));
+            } else {
+                break;
+            }
+            while ($p < $len && ($n = ord($data[$p])) > 0) $p += $n + 1;
+            $p++;
+        }
+    } elseif (strncmp($data, 'RIFF', 4) === 0) {
+        foreach (webpFrames($data) as $p) $out[] = unpack('V', substr($data, $p + 20, 3) . "\0")[1];
+    }
+    return $out;
+}
+
+/** Where the frames (ANMF chunks) of an animated WebP start. */
+function webpFrames(string $data): array {
+    $out = [];
+    for ($p = 12; $p + 24 <= strlen($data); $p += 8 + $size + ($size & 1)) {
+        $size = unpack('V', $data, $p + 4)[1];
+        if (substr($data, $p, 4) === 'ANMF') $out[] = $p;
+    }
+    return $out;
+}
+
+/** The chosen square of an animated image (from cropSourceUpload) as an animated
+ *  WebP of at most $max px, or null when it isn't animated or ffmpeg can't do it. */
+function cropAnimation(?array $source, int $max): ?string {
+    if (!$source || $source['ext'] === 'jpg' || !function_exists('exec')) return null;
+    [$w, $h] = getimagesizefromstring($source['data']);
+    [$x, $y, $size] = array_map('floatval', explode(',', $source['crop']));
+    $short = min($w, $h);
+    $side  = max(1, min($short, (int) round($size * $short)));
+    $x     = min($w - $side, (int) round($x * $w));
+    $y     = min($h - $side, (int) round($y * $h));
+    $out   = min($max, $side);
+    // On white, like the still image. Times in ms: every frame keeps its own delay.
+    $filter = "settb=1/1000,crop=$side:$side:$x:$y:exact=1,scale=$out:$out:flags=lanczos,format=rgba,split[a][b];"
+            . "[a]drawbox=c=white:t=fill:replace=1[w];[w][b]overlay=format=auto,settb=1/1000";
+    $in  = tempnam(sys_get_temp_dir(), 'crop');
+    $tmp = tempnam(sys_get_temp_dir(), 'crop');
+    file_put_contents($in, $source['data']);
+    // The format is fixed, so that ffmpeg reads the upload as nothing else
+    $cmd = ['timeout', '40', 'ffmpeg', '-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file',
+            '-f', $source['ext'] === 'gif' ? 'gif' : 'webp_anim', '-i', 'file:' . $in, '-vf', $filter, '-fps_mode', 'passthrough',
+            '-enc_time_base', '1:1000', '-c:v', 'libwebp_anim', '-quality', '75', '-compression_level', '2', '-loop', '0',
+            '-f', 'webp', 'file:' . $tmp];
+    exec(implode(' ', array_map('escapeshellarg', $cmd)) . ' 2>&1', $log, $code);
+    $data = (string) file_get_contents($tmp);
+    @unlink($in);
+    @unlink($tmp);
+    $frames = webpFrames($data);
+    if ($code !== 0 || count($frames) < 2) {
+        error_log('mp3-web: animated image not cropped (' . $code . '): ' . implode(' ', array_slice($log, 0, 3)));
+        return null;
+    }
+    // ffmpeg guesses how long the last frame shows; set what is left of the original's time
+    $delays = animationDelays($data);
+    $last   = array_sum(animationDelays($source['data'])) - array_sum($delays) + end($delays);
+    if ($last > 0 && $last < 1 << 24) $data = substr_replace($data, substr(pack('V', $last), 0, 3), end($frames) + 20, 3);
+    return $data;
 }
 
 /** Send image bytes for the crop dialog. Never cached: the URL stays the same. */

@@ -315,6 +315,7 @@ between **All songs**, **Favorites** and your playlists.
 
 - PHP 8.x with a web server (Apache, nginx + PHP-FPM, etc.)
 - PHP extensions: `mbstring` and `pdo_sqlite` (required), `curl` (lyrics), `gd` (optional: resizes cover art; without it covers are sent at full size)
+- `ffmpeg` (optional: keeps animated GIF and WebP covers moving; without it they become stills)
 - [Composer](https://getcomposer.org/) (dependencies: `vlucas/phpdotenv`, `wapmorgan/mp3info`, `james-heinrich/getid3`)
 - Write access for the web server user to:
   - the first music folder (uploads), any folder you delete songs from, and the app folder, where deleted songs are moved to `deleted/`

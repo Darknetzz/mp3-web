@@ -6,18 +6,20 @@
  * imageCrop.open(blob, { crop, stored }) → Promise, null when cancelled, else
  *   image   the square, as a JPEG blob
  *   source  the whole image (JPEG, at most SOURCE_MAX px), kept by the server
- *           so that it can be adjusted again
+ *           so that it can be adjusted again. An animated GIF/WebP is sent as it
+ *           is: `image` is then a still, and the server crops the animation
  *   crop    "x,y,size": the square, as fractions of the width, the height and
  *           the shorter side
  * `stored`: the blob is the server's own copy; don't compress it once more.
  * imageCrop.load(url) → Promise of a blob.
  *
- * Uses globals from js.php: showToast.
+ * Uses globals from js.php: showToast, uploadMax.
  * ────────────────────────────────────────────────────────────────────────── */
 window.imageCrop = (function () {
   "use strict";
 
   var OUT_MAX = 1000, SOURCE_MAX = 2000, ZOOM_MAX = 5;
+  var ANIMATED_MAX = 40 * 1048576; // bytes; CROP_SOURCE_MAX_BYTES in functions.php
 
   var el = $(
     '<dialog class="imgCrop" aria-labelledby="imgCropTitle"><form method="dialog">' +
@@ -119,6 +121,19 @@ window.imageCrop = (function () {
     });
   }
 
+  // More than one frame? A wrong "yes" does no harm: the server looks again.
+  function isAnimated(blob) {
+    if (blob.type !== "image/gif" && blob.type !== "image/webp") return Promise.resolve(false);
+    return blob.arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf), i, frames = 0;
+      if (blob.type === "image/webp") return b[15] === 0x58 && !!(b[20] & 2); // VP8X, animation flag
+      for (i = 0; i + 8 < b.length && frames < 2; i++) { // the block before each frame
+        if (b[i] === 0x21 && b[i + 1] === 0xF9 && b[i + 2] === 4 && b[i + 7] === 0) frames++;
+      }
+      return frames > 1;
+    });
+  }
+
   function open(blob, o) {
     o = o || {};
     if (finish) return Promise.resolve(null);
@@ -149,7 +164,13 @@ window.imageCrop = (function () {
       var keep = o.stored && blob.type === "image/jpeg" && k === 1;
       return Promise.all([
         toJpeg(x, y, s, s, out, out, 0.95),
-        keep ? blob : toJpeg(0, 0, w, h, w * k, h * k, 0.9)
+        keep ? blob : isAnimated(blob).then(function (animated) {
+          // Leave room for `image` in the same request
+          var fits = blob.size <= Math.min(ANIMATED_MAX, (uploadMax || Infinity) - 1048576);
+          if (animated && fits) return blob;
+          if (animated) showToast("This animation is too big to keep, so the image will be a still.", "warning");
+          return toJpeg(0, 0, w, h, w * k, h * k, 0.9);
+        })
       ]).then(function (b) {
         return { image: b[0], source: b[1], crop: [x / w, y / h, s / short].map(function (n) { return Math.max(0, n).toFixed(5); }).join(",") };
       });

@@ -65,6 +65,15 @@ if (($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag)
     exit;
 }
 
+/* ──────────────────────────────── Animated ──────────────────────────────── */
+// Only the large size moves; the song list shows the still.
+if ($edited && $size === 'lg' && is_file($anim = songCoverSibling($edited, 'anim.webp'))) {
+    header('Content-Type: image/webp');
+    header('Content-Length: ' . filesize($anim));
+    readfile($anim);
+    exit;
+}
+
 /* ──────────────────────────────── Disk cache ────────────────────────────── */
 $cacheDir  = __DIR__ . '/cache/covers';
 $cacheBase = $cacheDir . '/' . songMetaCacheKey($path) . '-' . $size;

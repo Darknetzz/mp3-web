@@ -7,7 +7,7 @@ FROM php:8.6.1-apache
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev git unzip curl git \
-        libchromaprint-tools \
+        libchromaprint-tools ffmpeg \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) pdo pdo_mysql mysqli intl zip gd mbstring \
     && a2enmod rewrite headers expires \

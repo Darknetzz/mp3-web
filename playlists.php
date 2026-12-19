@@ -124,7 +124,15 @@ function playlistRemoveImageFiles(string $id): void {
         $path = playlistImagePath($id, $ext);
         if (is_file($path)) @unlink($path);
     }
-    @unlink(playlistImagePath($id, 'src.jpg'));
+    if ($src = playlistImageSourcePath($id)) @unlink($src);
+}
+
+/** The original a playlist's image was cut from, or null. */
+function playlistImageSourcePath(string $id): ?string {
+    foreach (CROP_SOURCE_TYPES as $ext) {
+        if (is_file($path = playlistImagePath($id, "src.$ext"))) return $path;
+    }
+    return null;
 }
 
 /* ─────────────────────────────── Layout ─────────────────────────────────── */
@@ -496,6 +504,14 @@ function setPlaylistImage($id, array $file, ?array $source = null): void {
     if ($id !== PLAYLIST_FAVORITES && !is_file(playlistPath($id))) playlistNotFound();
     [$ext, $data] = squareImageUpload($file, PLAYLIST_IMAGE_SIZE);
 
+    $still = false;
+    if ($source && $source['ext'] !== 'jpg') {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // this can take some seconds
+        $anim  = cropAnimation($source, PLAYLIST_IMAGE_SIZE);
+        $still = $anim === null;
+        if ($anim !== null) [$data, $ext] = [$anim, 'webp'];
+    }
+
     playlistEnsureDir();
     $p = playlistWithLock($id, function ($p) use ($id, $ext, $data, $source) {
         if ($p === null) return null;
@@ -504,7 +520,7 @@ function setPlaylistImage($id, array $file, ?array $source = null): void {
             return null;
         }
         unset($p['imageCrop']);
-        if ($source && @file_put_contents(playlistImagePath($id, 'src.jpg'), $source['data']) !== false) {
+        if ($source && @file_put_contents(playlistImagePath($id, 'src.' . $source['ext']), $source['data']) !== false) {
             $p['imageCrop'] = $source['crop'];
         }
         $p['image'] = $ext;
@@ -515,7 +531,8 @@ function setPlaylistImage($id, array $file, ?array $source = null): void {
     if ($p === null || empty($p['image']) || !is_file(playlistImagePath($id, $ext))) {
         apiResponse("error", "The image could not be saved.");
     }
-    apiResponse("success", "Image updated.", playlistView($p));
+    apiResponse("success", $still ? "Image updated, but the animation could not be kept." : "Image updated.",
+        playlistView($p) + ['still' => $still]);
 }
 
 function removePlaylistImage($id): void {
@@ -559,9 +576,9 @@ function playlistImageSource($id): void {
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     $data = null;
     if ($ok) {
-        $src = playlistImagePath($id, 'src.jpg');
+        $src = playlistImageSourcePath($id);
         $img = playlistImagePath($id, (string) ($raw['image'] ?? ''));
-        if (!empty($raw['imageCrop']) && is_file($src)) $data = (string) file_get_contents($src);
+        if (!empty($raw['imageCrop']) && $src) $data = (string) file_get_contents($src);
         elseif (isset(SQUARE_IMAGE_TYPES[$raw['image'] ?? '']) && is_file($img)) $data = (string) file_get_contents($img);
     }
     cropSourceSend($data);

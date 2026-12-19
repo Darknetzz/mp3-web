@@ -101,14 +101,24 @@ function songOverrideCoverFile(string $file): ?string {
     return is_file($path) ? $path : null;
 }
 
-/** The original an override cover was cut from (may not exist). */
-function songCoverSourcePath(string $cover): string {
-    return preg_replace('/\.jpg$/', '', $cover) . '.src.jpg';
+/** A file kept beside an override cover (may not exist): src.<ext>, the original it
+ *  was cut from, or anim.webp, its animated version. The cover itself is a still. */
+function songCoverSibling(string $cover, string $suffix): string {
+    return preg_replace('/\.jpg$/', '', $cover) . '.' . $suffix;
+}
+
+/** The original an override cover was cut from, or null. */
+function songCoverSourcePath(string $cover): ?string {
+    foreach (CROP_SOURCE_TYPES as $ext) {
+        if (is_file($path = songCoverSibling($cover, "src.$ext"))) return $path;
+    }
+    return null;
 }
 
 function songUnlinkCover(string $cover): void {
+    if ($src = songCoverSourcePath($cover)) @unlink($src);
+    @unlink(songCoverSibling($cover, 'anim.webp'));
     @unlink($cover);
-    @unlink(songCoverSourcePath($cover));
 }
 
 /** Latest change to a song's cover: the file, an online cover, an edited one.
@@ -341,12 +351,19 @@ function songSaveToFile($song, array $post, array $files): void {
 
 /** Upload or remove the edited cover (an override; the file isn't touched). */
 function songSetCover($song, array $files, bool $remove, $crop = ''): void {
-    $path = songEditPath($song);
+    $path  = songEditPath($song);
+    $still = false;
     if ($remove) {
         songRemoveOverrideCover($path);
     } else {
         $data   = songEditCoverBytes($files['cover'] ?? []);
         $source = cropSourceUpload($files['source'] ?? [], $crop);
+        $anim   = null;
+        if ($source && $source['ext'] !== 'jpg') {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); // this can take some seconds
+            $anim  = cropAnimation($source, 512); // cover.php's large size
+            $still = $anim === null;
+        }
         songEditEnsureDir(SONGEDIT_COVER_DIR);
         songRemoveOverrideCover($path);
         $name = sha1(songKeyOf($path)) . '-' . substr(sha1($data), 0, 8) . '.jpg';
@@ -354,7 +371,9 @@ function songSetCover($song, array $files, bool $remove, $crop = ''): void {
             apiResponse("error", "The image could not be saved.");
         }
         // The original, so that the cover can be adjusted later
-        $kept = $source && @file_put_contents(songCoverSourcePath(SONGEDIT_COVER_DIR . '/' . $name), $source['data'], LOCK_EX) !== false;
+        $cover = SONGEDIT_COVER_DIR . '/' . $name;
+        $kept  = $source && @file_put_contents(songCoverSibling($cover, 'src.' . $source['ext']), $source['data'], LOCK_EX) !== false;
+        if ($anim !== null && @file_put_contents(songCoverSibling($cover, 'anim.webp'), $anim, LOCK_EX) === false) $still = true;
         songUpdateOverride($path, function ($o) use ($name, $kept, $source) {
             $o['cover'] = $name;
             $o['coverCrop'] = $kept ? $source['crop'] : null;
@@ -362,7 +381,7 @@ function songSetCover($song, array $files, bool $remove, $crop = ''): void {
         });
     }
     metaForgetCovers($path);
-    apiResponse("success", $remove ? "Cover removed." : "Cover updated.", songEditResult($path));
+    apiResponse("success", $remove ? "Cover removed." : ($still ? "Cover updated, but the animation could not be kept." : "Cover updated."), songEditResult($path));
 }
 
 /** Send what a song's cover can be adjusted from: the original, else the cover itself. */
@@ -372,7 +391,7 @@ function songCoverSource($song): void {
     $data = null;
     if ($edited = songOverrideCoverFile($path)) {
         $src  = songCoverSourcePath($edited);
-        $data = (string) @file_get_contents(!empty(songOverride($path)['coverCrop']) && is_file($src) ? $src : $edited);
+        $data = (string) @file_get_contents(!empty(songOverride($path)['coverCrop']) && $src ? $src : $edited);
     }
     if (!$data) $data = metaEmbeddedCover($path);
     if (!$data && ($online = metaCoverFile($path))) $data = (string) @file_get_contents($online);

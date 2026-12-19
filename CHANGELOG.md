@@ -24,7 +24,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Drop audio files on a playlist** (admins): on one in the sidebar, on *New playlist* or on the open
   playlist. They are uploaded and added to it in one go.
 - **Position images:** when you pick a playlist image or song cover, drag and zoom to choose which part
-  shows. *Adjust* changes it later, from the original image.
+  shows. *Adjust* changes it later, from the original image. Animated GIFs and WebPs keep moving (needs
+  `ffmpeg` on the server).
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
   works in grid view too, and the library's sort is remembered per browser. Changing the default sort
   in Settings applies to the library only; a playlist on screen keeps its order.

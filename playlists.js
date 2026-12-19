@@ -430,6 +430,7 @@ function moreFormatter(value, row) {
     renderHeader();
     dialog.find(".plEditPreview").html(coverHtml(res.data));
     dialog.find("[data-image=remove], [data-image=adjust]").toggle(!!res.data.image);
+    if (res.data.still) showToast(res.response, "warning"); // an animation that stopped
   }
 
   // Position a new image in the square, then upload it
