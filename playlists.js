@@ -401,15 +401,29 @@ function moreFormatter(value, row) {
     renderBar();
     renderHeader();
     dialog.find(".plEditPreview").html(coverHtml(res.data));
-    dialog.find("[data-image=remove]").toggle(!!res.data.image);
+    dialog.find("[data-image=remove], [data-image=adjust]").toggle(!!res.data.image);
   }
 
-  function uploadImage(id, file) {
+  // Position a new image in the square, then upload it
+  function pickImage(id, blob, options) {
+    imageCrop.open(blob, options).then(function (picked) { if (picked) uploadImage(id, picked); });
+  }
+  function adjustImage(id) {
+    var p = listById(id) || cache[id];
+    imageCrop.load(apiURL + "?action=playlistImageSource&id=" + encodeURIComponent(id)).then(function (blob) {
+      pickImage(id, blob, { crop: p && p.image_crop, stored: true });
+    }, function () { showToast("Could not load the image.", "danger"); });
+  }
+
+  // `picked`: from imageCrop.open()
+  function uploadImage(id, picked) {
     var form = new FormData();
     form.append("action", "setPlaylistImage");
     form.append("csrf_token", csrfToken);
     form.append("id", id);
-    form.append("image", file);
+    form.append("image", picked.image, "image.jpg");
+    form.append("source", picked.source, "source.jpg");
+    form.append("crop", picked.crop);
     var covers = dialog.find(".plEditPreview");
     if (view.id === id) covers = covers.add("#playlistHeader .plCover");
     covers.addClass("plBusy");
@@ -856,6 +870,7 @@ function moreFormatter(value, row) {
     if (canEditList(p)) {
       items.push({ label: "Edit details…", icon: "pencil", run: function () { editDetails(id); } });
       items.push({ label: p.image ? "Change image…" : "Add image…", icon: "image", run: function () { chooseImage(id); } });
+      if (p.image) items.push({ label: "Adjust image…", icon: "crop", run: function () { adjustImage(id); } });
       if (p.image) items.push({ label: "Remove image", icon: "image-off", run: function () { removeImage(id); } });
     }
     // Sharing: only the owner, only with accounts
@@ -893,7 +908,7 @@ function moreFormatter(value, row) {
     imageInput.val("").trigger("click");
   }
   imageInput.on("change", function () {
-    if (this.files && this.files[0] && imageFor) uploadImage(imageFor, this.files[0]);
+    if (this.files && this.files[0] && imageFor) pickImage(imageFor, this.files[0]);
   });
 
   function editDetails(id) {
@@ -906,6 +921,7 @@ function moreFormatter(value, row) {
         '<div class="plEditImage">' +
           '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image">' + coverHtml(p) +
             '<span class="plCoverEdit">' + lucideIcon('image') + '</span></button>' +
+          '<button type="button" class="btn btn-link btn-sm p-0" data-image="adjust"' + (p.image ? "" : ' style="display:none"') + '>Adjust image</button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove"' + (p.image ? "" : ' style="display:none"') + '>Remove image</button>' +
         '</div>' +
         '<div class="plEditFields">' +
@@ -924,29 +940,34 @@ function moreFormatter(value, row) {
       }
     );
     dialog.addClass("plDialogWide");
-    dialogImage = function (file) { uploadImage(id, file); };
+    dialogImage = function (file) { pickImage(id, file); };
+    dialog.find("[data-image=adjust]").on("click", function () { adjustImage(id); });
     dialog.find("[data-image=choose]").on("click", function () { chooseImage(id); });
     dialog.find("[data-image=remove]").on("click", function () { removeImage(id); });
   }
 
   // "New playlist" with the same fields as Edit details. The image is held
-  // locally (previewed from the file) and uploaded once the playlist exists.
+  // locally (already positioned) and uploaded once the playlist exists.
   function newPlaylist(songs, onCreated) {
     var pending = null, previewURL = null;
     var blank = coverHtml({ id: "", songs: songs || [] });
-    function setPreview(file) {
+    function setPreview(picked) {
       if (previewURL) URL.revokeObjectURL(previewURL);
-      pending = file;
-      previewURL = file ? URL.createObjectURL(file) : null;
-      dialog.find(".plEditPreview").html((file ? '<img src="' + esc(previewURL) + '" alt="">' : blank) +
+      pending = picked;
+      previewURL = picked ? URL.createObjectURL(picked.image) : null;
+      dialog.find(".plEditPreview").html((picked ? '<img src="' + esc(previewURL) + '" alt="">' : blank) +
         '<span class="plCoverEdit">' + lucideIcon('image') + '</span>');
-      dialog.find("[data-image=remove]").toggle(!!file);
+      dialog.find("[data-image=remove], [data-image=adjust]").toggle(!!picked);
+    }
+    function pick(blob, options) {
+      imageCrop.open(blob, options).then(function (picked) { if (picked) setPreview(picked); });
     }
     openDialog(
       '<h3 id="plDialogTitle">New playlist</h3>' +
       '<div class="plEdit">' +
         '<div class="plEditImage">' +
           '<button type="button" class="plEditPreview plCover" data-image="choose" title="Choose or drop an image" aria-label="Choose image"></button>' +
+          '<button type="button" class="btn btn-link btn-sm p-0" data-image="adjust" style="display:none">Adjust image</button>' +
           '<button type="button" class="btn btn-link btn-sm p-0" data-image="remove" style="display:none">Remove image</button>' +
         '</div>' +
         '<div class="plEditFields">' +
@@ -959,10 +980,10 @@ function moreFormatter(value, row) {
       '<div class="plDialogButtons"><button type="button" class="btn btn-outline-secondary btn-pill" data-dismiss>Cancel</button>' +
       '<button type="submit" class="btn btn-success btn-pill">Create</button></div>',
       function (name, form) {
-        var file = pending;
+        var picked = pending;
         createPlaylist(name, songs, form.find("textarea").val()).then(function (p) {
           if (!p) return;
-          if (file) uploadImage(p.id, file);
+          if (picked) uploadImage(p.id, picked);
           else renderBar();
           if (onCreated) onCreated(p);
         });
@@ -970,10 +991,11 @@ function moreFormatter(value, row) {
     );
     dialog.addClass("plDialogWide");
     setPreview(null);
-    dialogImage = setPreview;
+    dialogImage = function (file) { pick(file); };
     var picker = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(dialog.find(".plDialog"));
-    picker.on("change", function () { if (this.files && this.files[0]) setPreview(this.files[0]); });
+    picker.on("change", function () { if (this.files && this.files[0]) pick(this.files[0]); });
     dialog.find("[data-image=choose]").on("click", function () { picker.val("").trigger("click"); });
+    dialog.find("[data-image=adjust]").on("click", function () { pick(pending.source, { crop: pending.crop, stored: true }); });
     dialog.find("[data-image=remove]").on("click", function () { setPreview(null); });
   }
 

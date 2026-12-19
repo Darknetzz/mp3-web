@@ -46,7 +46,7 @@ if ($inSetup) {
 }
 
 // Actions only admins may use (the rest check per item, e.g. playlists).
-const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songWriteTags',
+const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songCoverSource', 'songWriteTags',
                        'metaJobStart', 'metaJobStop', 'usersList', 'usersCreate', 'usersUpdate', 'usersDelete'];
 if (!$inSetup && ((!empty($_FILES) && empty($_POST['action'])) || in_array($action, ADMIN_ACTIONS, true))) {
     requireAdmin();
@@ -204,13 +204,16 @@ do {
     if ($action === 'playlistImage') {
         playlistImage($_GET['id'] ?? '');
     }
+    if ($action === 'playlistImageSource') {
+        playlistImageSource($_GET['id'] ?? '');
+    }
     if ($action === 'updatePlaylistDetails') {
         require_csrf_token();
         updatePlaylistDetails($_POST['id'] ?? '', $_POST['name'] ?? '', $_POST['description'] ?? '');
     }
     if ($action === 'setPlaylistImage') {
         require_csrf_token();
-        setPlaylistImage($_POST['id'] ?? '', $_FILES['image'] ?? []);
+        setPlaylistImage($_POST['id'] ?? '', $_FILES['image'] ?? [], cropSourceUpload($_FILES['source'] ?? [], $_POST['crop'] ?? ''));
     }
     if ($action === 'removePlaylistImage') {
         require_csrf_token();
@@ -348,7 +351,10 @@ do {
     }
     if ($action === 'songCover') {
         require_csrf_token();
-        songSetCover($_POST['file'] ?? '', $_FILES, !empty($_POST['remove']));
+        songSetCover($_POST['file'] ?? '', $_FILES, !empty($_POST['remove']), $_POST['crop'] ?? '');
+    }
+    if ($action === 'songCoverSource') {
+        songCoverSource($_GET['file'] ?? '');
     }
     if ($action === 'songWriteTags') {
         require_csrf_token();

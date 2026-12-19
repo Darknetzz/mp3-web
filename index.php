@@ -508,6 +508,7 @@ echo '</div>'; // .appLayout
 <script src="session.js?v=<?= @filemtime(__DIR__ . '/session.js') ?>"></script>
 <script src="playersync.js?v=<?= @filemtime(__DIR__ . '/playersync.js') ?>"></script>
 <script src="dnd.js?v=<?= @filemtime(__DIR__ . '/dnd.js') ?>"></script>
+<script src="imagecrop.js?v=<?= @filemtime(__DIR__ . '/imagecrop.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>
 <script src="lyrics.js?v=<?= @filemtime(__DIR__ . '/lyrics.js') ?>"></script>

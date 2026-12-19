@@ -1696,6 +1696,56 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
   outline-offset: 3px;
 }
 
+/* Position an image in its square (imagecrop.js) */
+.imgCrop {
+  width: min(400px, calc(100vw - 2rem));
+  background: var(--tblr-bg-surface);
+  color: var(--tblr-body-color);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.imgCrop::backdrop { background: rgba(0, 0, 0, 0.55); }
+.imgCrop h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 0.9rem;
+}
+.imgCropStage {
+  position: relative;
+  width: min(100%, 55vh);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.imgCropStage:active { cursor: grabbing; }
+.imgCropStage:focus-visible {
+  outline: 2px solid var(--tblr-success);
+  outline-offset: 2px;
+}
+.imgCropStage img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.imgCropZoom {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+.imgCropButtons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 /* Edit details dialog */
 .plDialogWide .plDialog { width: min(560px, 100%); }
 .plEdit {

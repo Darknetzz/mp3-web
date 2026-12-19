@@ -81,6 +81,7 @@
     };
     modal.find(".songEditCoverNote").text(notes[edit.coverSource] || "");
     modal.find("[data-cover=remove]").prop("hidden", !edit.coverEdited);
+    modal.find("[data-cover=adjust]").prop("hidden", edit.coverSource === "none");
   }
 
   function fill(edit) {
@@ -174,18 +175,31 @@
   });
 
   // Cover: chosen or dropped → saved right away as an override
-  function uploadCover(song, file) {
+  // `picked`: from imageCrop.open()
+  function uploadCover(song, picked) {
     var data = new FormData();
     data.append("file", song);
-    data.append("cover", file);
+    data.append("cover", picked.image, "cover.jpg");
+    data.append("source", picked.source, "source.jpg");
+    data.append("crop", picked.crop);
     return postForm("songCover", data);
   }
-  function setCover(file) {
-    if (busy || !file || !current) return;
-    setBusy(true);
-    uploadCover(current, file).then(function (res) { done(res, false, true); }, function () { failed(); })
-      .always(function () { setBusy(false); });
+  function setCover(blob, options) {
+    if (busy || !blob || !current) return;
+    imageCrop.open(blob, options).then(function (picked) {
+      if (!picked || busy || !current) return;
+      setBusy(true);
+      uploadCover(current, picked).then(function (res) { done(res, false, true); }, function () { failed(); })
+        .always(function () { setBusy(false); });
+    });
   }
+  modal.on("click", "[data-cover=adjust]", function () {
+    if (busy || !current || !info) return;
+    var song = current, crop = info.coverCrop;
+    imageCrop.load(apiURL + "?action=songCoverSource&file=" + encodeURIComponent(song)).then(function (blob) {
+      if (song === current) setCover(blob, { crop: crop, stored: true });
+    }, function () { showToast("Could not load the cover.", "danger"); });
+  });
   var coverInput = modal.find(".songEditCoverInput");
   modal.on("click", "[data-cover=choose]", function () { if (!busy) coverInput.trigger("click"); });
   coverInput.on("change", function () {
@@ -193,15 +207,19 @@
     this.value = "";
     setCover(file);
   });
-  dnd.imageDropTarget(form, setCover, function () { return !busy && !!info; });
+  dnd.imageDropTarget(form, function (file) { setCover(file); }, function () { return !busy && !!info; });
 
   // On the song info card: the song it shows, without opening the editor
   dnd.imageDropTarget("#songInfoPanel", function (file) {
-    uploadCover(songInfoPanel.song(), file).then(function (res) {
-      if (!res || res.status !== "success") return failed(res);
-      applyResult(res.data);
-      showToast(res.response, "success");
-    }, function () { failed(); });
+    var song = songInfoPanel.song();
+    imageCrop.open(file).then(function (picked) {
+      if (!picked) return;
+      uploadCover(song, picked).then(function (res) {
+        if (!res || res.status !== "success") return failed(res);
+        applyResult(res.data);
+        showToast(res.response, "success");
+      }, function () { failed(); });
+    });
   }, function () { return !window.demoMode && !!songInfoPanel.song(); });
   modal.on("click", "[data-cover=remove]", function () {
     if (busy || !current) return;

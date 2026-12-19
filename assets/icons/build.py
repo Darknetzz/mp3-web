@@ -36,7 +36,7 @@ ICONS = [
     # song info card (online metadata)
     "external-link", "disc-3", "globe", "save", "triangle-alert",
     # playlist customization
-    "pin", "pin-off", "image-off",
+    "pin", "pin-off", "image-off", "crop",
     # music folders (settings)
     "folder", "folder-plus", "corner-left-up",
     # accounts, sharing, activity

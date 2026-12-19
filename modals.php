@@ -308,6 +308,7 @@ echo '
             <input type="file" class="songEditCoverInput" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
             <div class="songEditCoverButtons">
               <button type="button" class="btn btn-sm btn-ghost-secondary" data-cover="choose">'.icon("upload", 0.9, 0).' Choose</button>
+              <button type="button" class="btn btn-sm btn-ghost-secondary" data-cover="adjust" title="Move or zoom the cover" hidden>'.icon("crop", 0.9, 0).' Adjust</button>
               <button type="button" class="btn btn-sm btn-ghost-danger" data-cover="remove" hidden>'.icon("trash-2", 0.9, 0).' Remove</button>
             </div>
             <div class="songEditCoverNote small text-secondary"></div>

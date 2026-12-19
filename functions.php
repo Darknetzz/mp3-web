@@ -797,4 +797,30 @@
         </div>
       </div>';
     }
+
+/* ─────────────────────────── Positioned images ──────────────────────────── */
+/** The whole image a square was cut from (imagecrop.js), kept so it can be
+ *  adjusted again: ["data" => JPEG bytes, "crop" => "x,y,size"], or null. */
+function cropSourceUpload(array $file, $crop): ?array {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > 8388608) return null;
+    if (!is_string($crop) || !preg_match('/^[01]\.\d{1,6}(,[01]\.\d{1,6}){2}$/', $crop)) return null;
+    $data = (string) file_get_contents($file['tmp_name']);
+    if ((@getimagesizefromstring($data)['mime'] ?? '') !== 'image/jpeg') return null;
+    return ['data' => $data, 'crop' => $crop];
+}
+
+/** Send image bytes for the crop dialog. Never cached: the URL stays the same. */
+function cropSourceSend(?string $data): void {
+    $mime = $data ? (@getimagesizefromstring($data)['mime'] ?? '') : '';
+    header('Cache-Control: no-store');
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($data));
+    header('X-Content-Type-Options: nosniff');
+    echo $data;
+    exit;
+}
 ?>

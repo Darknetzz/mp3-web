@@ -137,7 +137,7 @@ window.dnd = (function () {
       autoQueue: false,
       autoProcessQueue: false,
       maxFiles: 1,
-      maxFilesize: 8, // MiB, as in playlists.php and songedit.php
+      maxFilesize: 40, // MiB; imagecrop.js shrinks it before the upload
       acceptedFiles: "image/jpeg,image/png,image/gif,image/webp",
       dictInvalidFileType: "Choose a JPEG, PNG, GIF or WebP image.",
       dictFileTooBig: "That image is too large (max {{maxFilesize}} MB).",

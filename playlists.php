@@ -126,6 +126,7 @@ function playlistRemoveImageFiles(string $id): void {
         $path = playlistImagePath($id, $ext);
         if (is_file($path)) @unlink($path);
     }
+    @unlink(playlistImagePath($id, 'src.jpg'));
 }
 
 /* ─────────────────────────────── Layout ─────────────────────────────────── */
@@ -213,6 +214,8 @@ function playlistView(array $p): array {
         "description" => (string) ($p['description'] ?? ''),
         // Cache-busting token for the image URL, or null without an image
         "image"   => !empty($p['image']) ? (string) ($p['imageVersion'] ?? '1') : null,
+        // Where the image's square is in the original (imagecrop.js)
+        "image_crop" => $p['imageCrop'] ?? null,
     ] + playlistAccessView($p);
 }
 
@@ -488,8 +491,9 @@ function updatePlaylistDetails($id, $name, $description): void {
     apiResponse("success", "Saved.", playlistView($p));
 }
 
-/** Set a playlist's image from an upload: cropped to a square JPEG when GD is available. */
-function setPlaylistImage($id, array $file): void {
+/** Set a playlist's image from an upload: cropped to a square JPEG when GD is available.
+ *  $source: the original it was cut from (cropSourceUpload), for adjusting it later. */
+function setPlaylistImage($id, array $file, ?array $source = null): void {
     $id = playlistRequireId($id);
     if ($id !== PLAYLIST_FAVORITES && !is_file(playlistPath($id))) playlistNotFound();
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
@@ -521,11 +525,15 @@ function setPlaylistImage($id, array $file): void {
     }
 
     playlistEnsureDir();
-    $p = playlistWithLock($id, function ($p) use ($id, $ext, $data) {
+    $p = playlistWithLock($id, function ($p) use ($id, $ext, $data, $source) {
         if ($p === null) return null;
         playlistRemoveImageFiles($id);
         if (@file_put_contents(playlistImagePath($id, $ext), $data) === false) {
             return null;
+        }
+        unset($p['imageCrop']);
+        if ($source && @file_put_contents(playlistImagePath($id, 'src.jpg'), $source['data']) !== false) {
+            $p['imageCrop'] = $source['crop'];
         }
         $p['image'] = $ext;
         $p['imageVersion'] = substr(sha1($data), 0, 10);
@@ -543,7 +551,7 @@ function removePlaylistImage($id): void {
     $p = playlistWithLock($id, function ($p) use ($id) {
         if ($p === null) return null;
         playlistRemoveImageFiles($id);
-        unset($p['image'], $p['imageVersion']);
+        unset($p['image'], $p['imageVersion'], $p['imageCrop']);
         $p['version']++;
         return $p;
     });
@@ -569,6 +577,22 @@ function playlistImage($id): void {
     header('X-Content-Type-Options: nosniff');
     readfile($path);
     exit;
+}
+
+/** Send the original of a playlist's image (or the image itself) to someone who can edit it. */
+function playlistImageSource($id): void {
+    $id = (string) $id;
+    $raw = playlistValidId($id) ? playlistRead($id) : null;
+    $ok  = is_array($raw) && playlistCan($raw, 'edit');
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $data = null;
+    if ($ok) {
+        $src = playlistImagePath($id, 'src.jpg');
+        $img = playlistImagePath($id, (string) ($raw['image'] ?? ''));
+        if (!empty($raw['imageCrop']) && is_file($src)) $data = (string) file_get_contents($src);
+        elseif (isset(PLAYLIST_IMAGE_TYPES[$raw['image'] ?? '']) && is_file($img)) $data = (string) file_get_contents($img);
+    }
+    cropSourceSend($data);
 }
 
 /** Save the sidebar order (playlist ids, Favorites excluded). */

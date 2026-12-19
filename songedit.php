@@ -101,6 +101,16 @@ function songOverrideCoverFile(string $file): ?string {
     return is_file($path) ? $path : null;
 }
 
+/** The original an override cover was cut from (may not exist). */
+function songCoverSourcePath(string $cover): string {
+    return preg_replace('/\.jpg$/', '', $cover) . '.src.jpg';
+}
+
+function songUnlinkCover(string $cover): void {
+    @unlink($cover);
+    @unlink(songCoverSourcePath($cover));
+}
+
 /** Latest change to a song's cover: the file, an online cover, an edited one.
  *  Used as cover.php's version (?v=) and ETag. */
 function songCoverVersion(string $path): int {
@@ -115,7 +125,7 @@ function songCoverVersion(string $path): int {
 function songForgetOverride(string $file): void {
     if (!songOverride($file)) return;
     $cover = songOverrideCoverFile($file);
-    if ($cover) @unlink($cover);
+    if ($cover) songUnlinkCover($cover);
     if (is_dir(SONGEDIT_DIR) && is_writable(SONGEDIT_DIR)) {
         songUpdateOverride($file, function () { return []; });
     }
@@ -261,6 +271,7 @@ function songEditInfo($song): array {
         'tagged'      => array_intersect_key($tagged, array_flip(SONGEDIT_FIELDS)),
         'override'    => array_intersect_key($o, array_flip(array_merge(SONGEDIT_FIELDS, ['mbid']))),
         'coverEdited' => songOverrideCoverFile($path) !== null,
+        'coverCrop'   => songOverrideCoverFile($path) ? ($o['coverCrop'] ?? null) : null,
         'coverSource' => songOverrideCoverFile($path) ? 'edited'
             : (metaHasEmbeddedCover($path) ? 'file' : (metaCoverFile($path) ? 'online' : 'none')),
         'writeBlocker' => songWriteBlocker($path),
@@ -319,7 +330,7 @@ function songSaveToFile($song, array $post, array $files): void {
     songRemoveOverrideCover($path);
     songUpdateOverride($path, function ($o) use ($mbid) {
         foreach (SONGEDIT_FIELDS as $f) unset($o[$f]);
-        unset($o['cover']);
+        unset($o['cover'], $o['coverCrop']);
         if ($mbid !== null) $o['mbid'] = $mbid;
         return $o;
     });
@@ -329,22 +340,43 @@ function songSaveToFile($song, array $post, array $files): void {
 }
 
 /** Upload or remove the edited cover (an override; the file isn't touched). */
-function songSetCover($song, array $files, bool $remove): void {
+function songSetCover($song, array $files, bool $remove, $crop = ''): void {
     $path = songEditPath($song);
     if ($remove) {
         songRemoveOverrideCover($path);
     } else {
-        $data = songEditCoverBytes($files['cover'] ?? []);
+        $data   = songEditCoverBytes($files['cover'] ?? []);
+        $source = cropSourceUpload($files['source'] ?? [], $crop);
         songEditEnsureDir(SONGEDIT_COVER_DIR);
         songRemoveOverrideCover($path);
         $name = sha1(songKeyOf($path)) . '-' . substr(sha1($data), 0, 8) . '.jpg';
         if (@file_put_contents(SONGEDIT_COVER_DIR . '/' . $name, $data, LOCK_EX) === false) {
             apiResponse("error", "The image could not be saved.");
         }
-        songUpdateOverride($path, function ($o) use ($name) { $o['cover'] = $name; return $o; });
+        // The original, so that the cover can be adjusted later
+        $kept = $source && @file_put_contents(songCoverSourcePath(SONGEDIT_COVER_DIR . '/' . $name), $source['data'], LOCK_EX) !== false;
+        songUpdateOverride($path, function ($o) use ($name, $kept, $source) {
+            $o['cover'] = $name;
+            $o['coverCrop'] = $kept ? $source['crop'] : null;
+            return $o;
+        });
     }
     metaForgetCovers($path);
     apiResponse("success", $remove ? "Cover removed." : "Cover updated.", songEditResult($path));
+}
+
+/** Send what a song's cover can be adjusted from: the original, else the cover itself. */
+function songCoverSource($song): void {
+    $path = songEditPath($song);
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $data = null;
+    if ($edited = songOverrideCoverFile($path)) {
+        $src  = songCoverSourcePath($edited);
+        $data = (string) @file_get_contents(!empty(songOverride($path)['coverCrop']) && is_file($src) ? $src : $edited);
+    }
+    if (!$data) $data = metaEmbeddedCover($path);
+    if (!$data && ($online = metaCoverFile($path))) $data = (string) @file_get_contents($online);
+    cropSourceSend($data ?: null);
 }
 
 /** The lyrics lookup for a song is stale (its name changed). */
@@ -354,9 +386,9 @@ function songForgetLyrics(string $path): void {
 
 function songRemoveOverrideCover(string $path): void {
     $f = songOverrideCoverFile($path);
-    if ($f) @unlink($f);
+    if ($f) songUnlinkCover($f);
     if (songOverride($path)['cover'] ?? '') {
-        songUpdateOverride($path, function ($o) { unset($o['cover']); return $o; });
+        songUpdateOverride($path, function ($o) { unset($o['cover'], $o['coverCrop']); return $o; });
     }
 }
 

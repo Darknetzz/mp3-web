@@ -19,6 +19,8 @@ All notable changes to mp3-web are documented here. The format is based on
   played recently. It is off by default, only you can see it, and you can clear it at any time.
 - **Drop an image to set a cover:** drag an image file onto a playlist's header or its details dialog, or
   (admins) onto the song info card or the song editor.
+- **Position images:** when you pick a playlist image or song cover, drag and zoom to choose which part
+  shows. *Adjust* changes it later, from the original image.
 - **Sort menu** next to the search box: recently added, oldest, name, duration or folder order. It
   works in grid view too, and the library's sort is remembered per browser. Changing the default sort
   in Settings applies to the library only; a playlist on screen keeps its order.
