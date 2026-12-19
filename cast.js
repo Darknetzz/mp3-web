@@ -249,10 +249,12 @@
     mp3:  "audio/mpeg",
     ogg:  "audio/ogg",
     oga:  "audio/ogg",
+    opus: "audio/ogg",
     wav:  "audio/wav",
     m4a:  "audio/mp4",
     aac:  "audio/aac",
     flac: "audio/flac",
+    webm: "audio/webm",
   };
 
   function mimeFor(name) {

@@ -15,6 +15,10 @@ All notable changes to mp3-web are documented here. The format is based on
   another member host.
 - **What's new:** clicking the version number in the header shows this changelog.
 - **New playlist dialog** has description and image fields, the same as Edit details.
+- **Opus files** (`.opus`) are listed and accepted for upload by default. Installs that already saved
+  their settings can add `opus` under Settings → Library → File types.
+- **Tags, cover art and duration** are read from every audio format, not only MP3.
+- **Upload box** accepts every allowed file type, not only MP3.
 
 ### Changed
 

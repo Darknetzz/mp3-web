@@ -24,7 +24,7 @@ Taken with a generated demo library.
 
 ## Features
 
-- [x] Plays `mp3`, `ogg` and `wav` files (also `flac`, `m4a`, `aac`, `opus`, `webm` if you allow them) from **one or more music folders**, each with or without its subfolders. Pick folders in Settings → Library with a built-in folder browser; folders can be anywhere on the server, not only under the web root
+- [x] Plays `mp3`, `ogg`, `opus` and `wav` files (also `flac`, `m4a`, `aac`, `webm` if you allow them) from **one or more music folders**, each with or without its subfolders. Pick folders in Settings → Library with a built-in folder browser; folders can be anywhere on the server, not only under the web root
 - [x] **Cast** to Google Cast / Nest speakers from the playbar (playbar controls, queue and auto-next keep working on the speaker); AirPlay in Safari
 - [x] **Cover art** from each song's embedded ID3v2 picture: a thumbnail per row, a larger cover in the playbar, and artwork in the OS media overlay and on Cast speakers (a neutral placeholder when a song has none; see below)
 - [x] **Click to select, double-click to play**: a single click selects a song, a double-click (or Enter, or the play button on its cover) plays it
@@ -391,7 +391,7 @@ Where settings live:
 | `env` | `dev` | `dev`, `prod` or `demo`. `demo` makes `api.php` reject every request (listing, downloads, uploads, deletes, settings, playlists, sessions, lyrics) and hides file and playlist actions in the UI |
 | **Library** | | |
 | `music_folders` | `music`, with subfolders | Folders with audio files, each with its own *include subfolders* switch. Relative paths are relative to the app folder. Uploads go to the first folder. A song is identified by its path inside its folder (`Artist/Album/song.mp3`; songs at the top keep their plain file name), and when two folders hold the same path the first folder wins. Older configs with a single `audio_path` are read as one folder with subfolders |
-| `allowed_types` | `mp3, ogg, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
+| `allowed_types` | `mp3, ogg, opus, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
 | `include_file_extension` | `true` | Show file extensions in song names |
 | `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added) |
 | `default_table_cols` | `name, duration, queue` | Columns shown in the song table |
@@ -598,8 +598,7 @@ If your music folder is on a remote share where ownership can't be changed, you 
 ### Large uploads fail
 
 Raise `upload_max_filesize` and `post_max_size` in your PHP config (the Docker image sets both to `50M`).
-The upload box itself only accepts `.mp3` files up to 10 MB each (Dropzone options in `js.php`), even if
-`allowed_types` lists more.
+The upload box accepts the extensions in `allowed_types`.
 
 ### The song list is empty or the page breaks after adding a file
 

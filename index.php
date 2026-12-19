@@ -399,7 +399,7 @@ if ($showUpload) {
 <div class="collapse" id="uploadCollapse">
 <div id="musicDropzone" class="border border-secondary align-items-center p-3">
       <h3>Upload Music</h3>
-      <a href="javascript:void(0);" class="dropzoneSelect text-muted">Drag and drop MP3 files here or click to upload.</a>
+      <a href="javascript:void(0);" class="dropzoneSelect text-muted">Drag and drop audio files here or click to upload.</a>
 </div>
 <div id="dropzoneResponse" class="my-3">
   <!-- Response from Dropzone will be displayed here -->

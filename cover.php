@@ -1,6 +1,6 @@
 <?php
 /**
- * cover.php — embedded cover art (ID3v2 APIC) for a song.
+ * cover.php — embedded cover art for a song (ID3v2 APIC, or a picture tag in other formats).
  *
  *   cover.php?file=<song file name>&size=sm|lg[&v=<mtime>]
  *
@@ -67,7 +67,8 @@ if (($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag)
 
 /* ──────────────────────────────── Disk cache ────────────────────────────── */
 $cacheDir  = __DIR__ . '/cache/covers';
-$cacheBase = $cacheDir . '/' . sha1($path) . '-' . $size;
+$isMp3     = strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mp3';
+$cacheBase = $cacheDir . '/' . songMetaCacheKey($path) . '-' . $size;
 $canCache  = is_dir($cacheDir) || @mkdir($cacheDir, 0775, true);
 
 if ($canCache) {
@@ -88,9 +89,13 @@ if ($canCache) {
 /* ───────────────────────────────── Extract ──────────────────────────────── */
 $data = $edited ? (string) @file_get_contents($edited) : null;   // an edited cover wins
 if (!$data) try {
-    $info = new wapmorgan\Mp3Info\Mp3Info($path, true);
-    if ($info->hasCover) {
-        $data = $info->getCover();
+    if ($isMp3) {
+        $info = new wapmorgan\Mp3Info\Mp3Info($path, true);
+        if ($info->hasCover) {
+            $data = $info->getCover();
+        }
+    } else {
+        $data = songTagInfo($path)['comments']['picture'][0]['data'] ?? null;
     }
 } catch (Throwable $e) {
     $data = null;

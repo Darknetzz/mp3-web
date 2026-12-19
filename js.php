@@ -1177,16 +1177,16 @@
       // Follow the server's PHP limits (MiB); a little under post_max_size
       // leaves room for the rest of the form. null = no client-side cap.
       maxFilesize: <?= json_encode(uploadMaxBytes() ? floor(uploadMaxBytes() / 1048576 * 0.98) : null) ?>,
-      acceptedFiles: ".mp3",
+      acceptedFiles: <?= json_encode("." . implode(",.", audioTypes())) ?>,
       uploadMultiple: true,
       parallelUploads: 1,
-      dictDefaultMessage: "Drag and drop MP3 files here or click to upload",
+      dictDefaultMessage: "Drag and drop audio files here or click to upload",
       clickable: ".dropzoneSelect",
       // Must be a function: Dropzone 6.2+ deep-merges an object `params` onto its
       // default params() function, so a plain object is silently never sent.
       params: function () { return { csrf_token: csrfToken }; },
       disablePreviews: true,
-      dictInvalidFileType: "Only MP3 files can be uploaded.",
+      dictInvalidFileType: <?= json_encode("Only " . implode(", ", audioTypes()) . " files can be uploaded.") ?>,
       dictFileTooBig: "File is too big ({{filesize}} MB). Max size: {{maxFilesize}} MB.",
       init: function() {
         // Server answered: the API replies with a JSON {status, statuscode, response}.
