@@ -42,6 +42,8 @@ All notable changes to mp3-web are documented here. The format is based on
 ### Fixed
 
 - Listening sessions: joining on a phone now starts playback, and Play no longer pauses the host.
+- Casting: the page follows the speaker to the next song after a playback error, instead of staying on
+  the old one. An error in a song's last seconds no longer reloads it.
 - Phones: long-press on a song opens its menu again.
 - Phones: the page header stays within the screen instead of zooming the whole page out.
 - Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.
