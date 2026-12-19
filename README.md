@@ -558,7 +558,7 @@ VERSION  = "vX.Y.Z"
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
-| `tests/` | Tests for `playersync.*`: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
+| `tests/` | Tests for `playersync.*` and `cast.js`: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
 | `Dockerfile` | Container image definition |
 | `IMPROVEMENTS.md` | Notes on known issues and suggested improvements |
 

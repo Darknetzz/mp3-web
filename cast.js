@@ -45,6 +45,10 @@
   var lastTick         = Date.now();
   var speakerName      = "";
   var foundSession     = null;  // connected at page load, but another device is playing
+  // Shown as playing while the time stands still (see checkStuck)
+  var stuckAt          = null;  // the time it stands at
+  var stuckSince       = 0;     // since when, by our clock; 0 when it moves
+  var stalled          = false; // gave up waiting for the speaker: Play loads the song again
   var syncGen          = 0;     // bumped on disconnect: answers to older syncs are dropped
 
   // player.remote can also be another device of the user (playersync.js).
@@ -95,8 +99,10 @@
     if (!media || media === watchedMedia) return;
     watchedMedia = media;
     media.addUpdateListener(function () {
-      if (media === deadMedia) deadMedia = null; // it spoke: not gone after all
+      var back = media === deadMedia;
+      if (back) deadMedia = null; // it spoke: not gone after all
       if (media !== watchedMedia || !casting()) return;
+      if (back && !loadingMedia && media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
       checkAdvance(media);
       window.castQueue.sync();
       if (media.playerState !== chrome.cast.media.PlayerState.IDLE) return;
@@ -198,6 +204,7 @@
     userStopped     = false;
     overdueSince    = 0;
     misses          = 0;
+    resetStuck();
     lastRemoteTime  = 0;
     lastDuration    = (media.media && media.media.duration) || 0;
     if (media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
@@ -398,6 +405,7 @@
       lastItems     = null;
       overdueSince  = 0;
       misses        = 0;
+      resetStuck();
       syncGen++;              // a queue change still in flight no longer counts
       syncBusy      = false;
       syncRetryAt   = 0;
@@ -414,10 +422,17 @@
       loadingMedia    = true;
       lastRemoteTime  = startTime || 0;
       lastDuration    = 0;
-      resolveCover(name, function (art) {
+      // A cover that is slow to come isn't waited for.
+      var sent = false;
+      function send(art) {
+        if (sent) return;
+        sent = true;
+        clearTimeout(coverTimer);
         if (token !== loadToken) return; // a newer song was loaded meanwhile
         remote.loadWithArt(url, name, startTime, autoplay, art || fallbackArtwork, token, 0);
-      });
+      }
+      var coverTimer = setTimeout(send, 5000, null);
+      resolveCover(name, send);
     },
     loadWithArt: function (url, name, startTime, autoplay, art, token, attempt) {
       var session = currentSession();
@@ -474,6 +489,7 @@
         loadingMedia = false;
         pendingLoad  = null;
         watchedMedia = null; // the old media's error must not be handled again
+        showSpeakerState();
         console.error("Cast: load failed", err);
         showToast("Could not cast this song: " + (err && err.code ? err.code : err), "danger");
       }
@@ -493,6 +509,7 @@
       if (loadingMedia) return;
       var media = currentMedia();
       if (!media) { reloadCurrent("play with nothing loaded"); return; }
+      if (stalled) { reloadCurrent("play after the speaker got stuck"); return; }
       if (media.playerState === chrome.cast.media.PlayerState.PAUSED) {
         media.play(null, function () {}, function (err) {
           reloadCurrent("play refused (" + (err && err.code ? err.code : err) + ")");
@@ -590,7 +607,53 @@
       remote.getTime() >= lastDuration - 0.5;
   }
 
-  function refreshStatus(why) {
+  // Show playing or paused by what the speaker last reported. Buffering counts
+  // as playing, unless it has gone on for too long.
+  function showSpeakerState() {
+    var media = currentMedia();
+    var S     = chrome.cast.media.PlayerState;
+    var state = media ? media.playerState : S.IDLE;
+    if (state === S.PLAYING) { setPlayingUI(true); return; }
+    if (state !== S.IDLE && state !== S.PAUSED) {
+      if (!stuckSince || Date.now() - stuckSince < STUCK_GIVE_UP) return;
+      castLog("the speaker is stuck (" + state + ") " + flags());
+      stalled = true;
+    }
+    setPlayingUI(false);
+  }
+
+  function resetStuck() {
+    stuckAt    = null;
+    stuckSince = 0;
+    stalled    = false;
+  }
+
+  // Shown as playing, but the time stands still: the speaker stopped or never
+  // started, and its report was lost or never came. Ask it.
+  var STUCK_ASK     = 8000;
+  var STUCK_GIVE_UP = 30000;
+  function checkStuck(now) {
+    if (!casting() || !window.playing || loadingMedia || userStopped || finishedHandled || finishTimer) {
+      stuckSince = 0;
+      return;
+    }
+    var at = remote.getTime();
+    // Moving, just started looking, or the page was asleep meanwhile
+    if (!stuckSince || at !== stuckAt || now - lastTick > 30000) {
+      stuckAt    = at;
+      stuckSince = now;
+      return;
+    }
+    if (now - stuckSince < STUCK_ASK) return;
+    if (!currentMedia()) {
+      castLog("shown as playing with nothing on the speaker " + flags());
+      setPlayingUI(false);
+    } else if (!overdue()) { // the end of a song is handled below
+      refreshStatus("the time stands still", true);
+    }
+  }
+
+  function refreshStatus(why, stuck) {
     if (refreshing || !casting() || loadingMedia || userStopped) return;
     var media = currentMedia();
     if (!media) return;
@@ -606,6 +669,8 @@
       if (answered && !nothing) {
         misses = 0;
         followCurrent();
+        // Unless the song ended just now and the next one is on its way
+        if (stuck && !loadingMedia && !finishTimer && !finishedHandled) showSpeakerState();
         return; // an ended song was handled by the update listener
       }
       if (!answered) {
@@ -613,7 +678,7 @@
         // with the page on screen. Give up later when the speaker has songs
         // queued: it is probably playing them, and a load would cut them off.
         if (document.hidden) { misses = 0; return; }
-        if (!overdue() || ++misses < (knownTail.length ? 6 : 2)) return;
+        if (!(overdue() || (stuck && stuckSince)) || ++misses < (knownTail.length ? 6 : 2)) return;
       }
       // The speaker has nothing (left) to play
       var ended = overdue();
@@ -648,6 +713,7 @@
     if (!casting() || !overdue()) overdueSince = 0;
     else if (!overdueSince) overdueSince = now - lastTick > 30000 ? lastTick : now; // asleep meanwhile
     else if (now - overdueSince > 3000 && !finishTimer) refreshStatus("the song should have ended");
+    checkStuck(now);
     lastTick = now;
   }, 5000);
 
@@ -766,6 +832,7 @@
     deadMedia     = null;
     misses        = 0;
     overdueSince  = 0;
+    resetStuck();
     currentItemId = null;
     knownTail     = [];
     watchedMedia  = null;
@@ -839,6 +906,7 @@
       followCurrent();
       if (state === S.PLAYING) {
         wasPlaying = true;
+        resetStuck();
         setPlayingUI(true);
       } else if (state === S.BUFFERING) {
         wasPlaying = true;

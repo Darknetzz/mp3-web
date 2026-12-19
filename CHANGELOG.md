@@ -57,6 +57,8 @@ All notable changes to mp3-web are documented here. The format is based on
   the old one. An error in a song's last seconds no longer reloads it.
 - Casting from a locked phone: the next songs are sent together with the first one, so the speaker no
   longer stops after the current song. When the phone wakes, the page asks the speaker what it plays.
+- Casting: the player no longer keeps showing a song as playing when the speaker stopped, got stuck or
+  failed to load it. Pressing Play then loads the song again. A slow cover no longer holds up a song.
 - Phones: long-press on a song opens its menu again.
 - Phones: the page header stays within the screen instead of zooming the whole page out.
 - Upload: files rejected in the browser (wrong type, too big) show a message instead of nothing.
