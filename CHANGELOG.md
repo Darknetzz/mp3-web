@@ -6,6 +6,11 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Large covers:** click the cover on the song info card to see it as large as the window allows. The artist
+  photo works the same way. A click or Esc closes it.
+
 ## [2.1.1] - 2026-12-19
 
 ### Fixed

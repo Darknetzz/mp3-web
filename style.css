@@ -2242,6 +2242,51 @@ body.player-top .queuePanel {
 .coverThumb.siCover::before {
   inset: 32%;
 }
+/* Covers the cover or artist photo; opens the lightbox */
+.siZoom {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: zoom-in;
+}
+.siZoom[hidden] {
+  display: none;
+}
+.siZoom:focus-visible {
+  outline: 3px solid var(--tblr-success, #2fb344);
+  outline-offset: -3px;
+}
+/* An image shown as large as fits (lightbox.js) */
+.lightbox {
+  border: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+.lightbox::backdrop {
+  background: rgba(0, 0, 0, .85);
+  cursor: zoom-out;
+}
+.lightbox img {
+  display: block;
+  width: min(94vw, 1600px, 90dvh * var(--ratio, 1));
+  aspect-ratio: var(--ratio, 1);
+  border-radius: 8px;
+}
+.lightboxClose {
+  position: fixed;
+  top: .75rem;
+  right: .75rem;
+  color: #fff;
+  background: rgba(0, 0, 0, .5);
+  border-color: transparent;
+}
 .siTitle {
   margin: 1rem 0 .15rem;
   font-size: 1.2rem;
@@ -2440,8 +2485,15 @@ a.siChip {
   height: 84px;
   margin: 0 0 .5rem .75rem;
   border-radius: 10px;
-  object-fit: cover;
+  overflow: hidden;
+  position: relative;
   background: var(--tblr-bg-surface-secondary, rgba(128, 128, 128, .12));
+}
+.siBioImg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .siBio p {
   margin-bottom: .5rem;
