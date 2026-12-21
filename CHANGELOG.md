@@ -6,6 +6,12 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Playlist info:** *Playlist info* in a playlist's ⋯ menu shows the number of songs, total time, total size,
+  file types, average length, the longest and shortest song, and when it was created and changed. The playlist
+  header shows the total time too.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added

@@ -403,6 +403,54 @@ function getPlaylist($id): void {
     apiResponse("success", "ok", playlistView($p));
 }
 
+/** Totals for the playlist info dialog: playing time, size, file types, longest and shortest song. */
+function playlistInfo($id): void {
+    $id = playlistRequireId($id);
+    $p = playlistRead($id);
+    if ($p === null) playlistNotFound();
+    $saved   = is_file(playlistPath($id));
+    $library = musicLibrary();
+    $count = $seconds = $timed = $bytes = 0;
+    $formats = [];
+    $longest = $shortest = null;
+    foreach ($p['songs'] as $song) {
+        if (!isset($library[$song])) continue;
+        $path = $library[$song];
+        $count++;
+        $size   = (int) @filesize($path);
+        $bytes += $size;
+        $type   = strtoupper(pathinfo($path, PATHINFO_EXTENSION));
+        $formats[$type] ??= ["type" => $type, "count" => 0, "bytes" => 0];
+        $formats[$type]["count"]++;
+        $formats[$type]["bytes"] += $size;
+
+        $meta = getSongMeta($path);
+        [$min, $sec] = array_map('intval', explode(':', $meta['duration'])) + [0, 0];
+        $length = $min * 60 + $sec;
+        if ($length <= 0) continue; // unreadable: no known length
+        $timed++;
+        $seconds += $length;
+        $entry = ["song" => $song, "title" => $meta['title'] !== '' ? $meta['title'] : pathinfo($song, PATHINFO_FILENAME), "seconds" => $length];
+        if ($longest === null || $length > $longest["seconds"]) $longest = $entry;
+        if ($shortest === null || $length < $shortest["seconds"]) $shortest = $entry;
+    }
+    usort($formats, function ($a, $b) { return $b["count"] <=> $a["count"]; });
+    apiResponse("success", "ok", [
+        "id"       => $id,
+        "count"    => $count,
+        "missing"  => count($p['songs']) - $count,
+        "seconds"  => $seconds,
+        "timed"    => $timed, // songs with a known length
+        "bytes"    => $bytes,
+        "formats"  => $formats,
+        "longest"  => $longest,
+        "shortest" => $shortest,
+        // Favorites without a file yet: no dates
+        "created"  => $saved ? $p['created'] ?? null : null,
+        "updated"  => $saved ? $p['updated'] ?? null : null,
+    ]);
+}
+
 /** Share a playlist with everyone (read-only, or editable with $collab). Owner only. */
 function setPlaylistSharing($id, $shared, $collab): void {
     $id = playlistRequireId($id);

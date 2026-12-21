@@ -304,6 +304,7 @@ between **All songs**, **Favorites** and your playlists.
   *Add to Favorites*. The heart next to a song, or next to the title in the player, toggles Favorites.
 - **Play** or **Shuffle** a playlist from its header, or add all of it to the queue. Next, previous and shuffle stay
   inside the playlist you started from, even if you switch the list to another view.
+- **See the totals** (songs, playing time, file size, file types) with *Playlist info* in the playlist's ⋯ menu.
 - **Reorder** by dragging songs (when the list isn't sorted or searched), or with *Move up* / *Move down* in the ⋯ menu.
 - **Rename**, **export** (`.m3u` with links to the songs, playable in e.g. VLC) or **delete** from the playlist's ⋯ menu.
 - Playlists and Favorites are **your own**. To share a playlist, pick *Sharing* in its ⋯ menu: *Everyone can listen*
@@ -619,6 +620,7 @@ setting is `demo`, every action returns an error.
 | `setUserPrefs` | POST | `prefs` (JSON object) | Save session defaults: `session_allow_all`, `session_public`, `session_name`, `session_share_playback`. Unknown keys are ignored; returns the full set |
 | `listPlaylists` | GET | | Playlist summaries |
 | `getPlaylist` | GET | `id` | One playlist's songs (`favorites` is the built-in Favorites list) |
+| `playlistInfo` | GET | `id` | A playlist's totals: songs, playing time, size, file types, longest and shortest song |
 | `createPlaylist` | POST | `name`, optional `songs[]` | Create a playlist |
 | `renamePlaylist` | POST | `id`, `name` | Rename a playlist |
 | `deletePlaylist` | POST | `id` | Delete a playlist |

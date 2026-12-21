@@ -86,6 +86,28 @@ function moreFormatter(value, row) {
     return ids;
   }
 
+  // "3 h 12 min", or "2 min 5 s" under an hour
+  function fmtTotal(seconds) {
+    var h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
+    if (h) return h.toLocaleString() + " h " + m + " min";
+    return m ? m + " min" + (s ? " " + s + " s" : "") : s + " s";
+  }
+  function fmtLength(seconds) {
+    return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  }
+  function fmtBytes(bytes) {
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
+    return Math.round(bytes / 1024) + " KB";
+  }
+  // Playing time of the songs, from the durations in the song list
+  function totalSeconds(songs) {
+    return idsFor(songs).reduce(function (sum, id) {
+      var parts = String((getSongByIndex(id) || {}).duration || "").split(":");
+      return sum + ((+parts[0] || 0) * 60 + (+parts[1] || 0));
+    }, 0);
+  }
+
   // URL of a playlist's own image; p.image is its cache-busting token (or null).
   function imageURL(p) {
     return apiURL + "?action=playlistImage&id=" + encodeURIComponent(p.id) + "&v=" + encodeURIComponent(p.image);
@@ -235,6 +257,8 @@ function moreFormatter(value, row) {
     var p = cache[view.id];
     var isFav = p.id === FAVORITES;
     var count = p.count + " song" + (p.count === 1 ? "" : "s");
+    var length = totalSeconds(p.songs);
+    if (length) count += " · " + fmtTotal(length);
     var missing = p.missing.length ? ' · <span class="text-warning">' + p.missing.length + ' not in library</span>' : "";
     var editable = canEditList(p);
     var canDrag = p.count > 1 && editable;
@@ -901,6 +925,7 @@ function moreFormatter(value, row) {
       items.push({ label: "Play", icon: "play", disabled: !p.count, run: function () { playPlaylist(id, false); } });
       items.push("-");
     }
+    items.push({ label: "Playlist info", icon: "info", run: function () { showInfo(id); } });
     if (canEditList(p)) {
       items.push({ label: "Edit details…", icon: "pencil", run: function () { editDetails(id); } });
       items.push({ label: p.image ? "Change image…" : "Add image…", icon: "image", run: function () { chooseImage(id); } });
@@ -933,6 +958,41 @@ function moreFormatter(value, row) {
       } });
     }
     openMenu(anchor, items, { at: at || null, label: "Actions for " + p.name });
+  }
+
+  function showInfo(id) {
+    request("GET", "playlistInfo", { id: id }).then(function (res) {
+      if (!res || res.status !== "success") return failed(res);
+      var d = res.data;
+      var p = listById(id) || cache[id] || {};
+      var rows = [];
+      var add = function (label, value) { if (value) rows.push('<dt>' + label + '</dt><dd>' + esc(value) + '</dd>'); };
+      var date = function (value) {
+        var t = value ? new Date(value) : null;
+        return t && !isNaN(t) ? t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+      };
+      var song = function (s) { return s ? s.title + " (" + fmtLength(s.seconds) + ")" : ""; };
+      var untimed = d.count - d.timed;
+      add("Songs", String(d.count));
+      add("Not in library", d.missing ? String(d.missing) : "");
+      add("Total time", d.seconds ? fmtTotal(d.seconds) + (untimed ? " (" + untimed + " of unknown length)" : "") : "");
+      add("Average", d.timed ? fmtLength(Math.round(d.seconds / d.timed)) : "");
+      add("Longest", d.timed > 1 ? song(d.longest) : "");
+      add("Shortest", d.timed > 1 ? song(d.shortest) : "");
+      add("Total size", d.bytes ? fmtBytes(d.bytes) : "");
+      add("File types", d.formats.map(function (f) {
+        return d.formats.length > 1 ? f.type + ": " + f.count + " (" + fmtBytes(f.bytes) + ")" : f.type;
+      }).join(", "));
+      add("Owner", p.mine === false ? p.owner_name : "");
+      add("Created", date(d.created));
+      add("Changed", date(d.updated));
+      openDialog(
+        '<h3 id="plDialogTitle">' + esc(p.name || "Playlist info") + '</h3>' +
+        '<dl class="siList">' + rows.join("") + '</dl>' +
+        '<div class="plDialogButtons"><button type="submit" class="btn btn-outline-secondary btn-pill">Close</button></div>',
+        null
+      );
+    }, function () { showToast("Could not load the playlist info.", "danger"); });
   }
 
   var imageInput = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(document.body);

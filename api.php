@@ -170,6 +170,9 @@ do {
     if ($action === 'getPlaylist') {
         getPlaylist($_GET['id'] ?? '');
     }
+    if ($action === 'playlistInfo') {
+        playlistInfo($_GET['id'] ?? '');
+    }
     if ($action === 'exportPlaylist') {
         exportPlaylist($_GET['id'] ?? '');
     }
