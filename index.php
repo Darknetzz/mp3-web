@@ -268,7 +268,7 @@ echo '
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary ctrlBtn" data-pbtn="prevnext" onclick="prevSong()" disabled title="Previous (Shift+←)" aria-label="Previous song">'.icon('skip-back', filled: true, margin: 0).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-success ctrlBtn playPauseBtn playMain" onclick="toggleSong()" disabled title="Play/pause (Space)" aria-label="Play or pause">'.icon("play", filled: true).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary ctrlBtn" data-pbtn="prevnext" onclick="nextSong()" disabled title="Next (Shift+→)" aria-label="Next song">'.icon('skip-forward', filled: true, margin: 0).'</button>
-        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary toggleLoopBtn" data-pbtn="repeat" onclick="toggleLoop()" title="Repeat (L)" aria-label="Repeat">'.icon('repeat', margin: 0).'</button>
+        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary repeatBtn" data-pbtn="repeat" onclick="cycleRepeat()" title="Repeat: off (L)" aria-label="Repeat: off">'.icon('repeat', margin: 0).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary toggleAutoplayBtn" data-pbtn="autoplay" onclick="toggleAutoplay()" aria-label="Autoplay next song">'.icon('list-end', margin: 0).'</button>
       </div>
       <audio controls style="'.(getConfig('use_legacy_player') ? '' : 'display:none').';width:100%">

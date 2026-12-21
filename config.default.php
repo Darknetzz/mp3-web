@@ -148,15 +148,20 @@ $config = [
         "value"       => false,
         "type"        => "bool",
     ],
-    "start_loop" => [
-        "name"        => "Start with loop on",
-        "description" => "Turn loop on when the page loads.",
-        "value"       => false,
-        "type"        => "bool",
+    "start_repeat" => [
+        "name"        => "Start with repeat",
+        "description" => "Repeat mode when the page loads. When off, playback stops after the last song.",
+        "value"       => "off",
+        "type"        => "selection",
+        "options"     => [
+            "off"      => "Off",
+            "playlist" => "Repeat playlist",
+            "song"     => "Repeat song",
+        ],
     ],
     "remember_position" => [
         "name"        => "Remember where I was",
-        "description" => "Restore the song, position, loop and shuffle after a refresh.",
+        "description" => "Restore the song, position, repeat and shuffle after a refresh.",
         "value"       => true,
         "type"        => "bool",
     ],

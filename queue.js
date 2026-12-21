@@ -4,7 +4,8 @@
  * rest of the play context ("Next from: …") in play order.
  *
  * Uses globals from js.php: queue, currentIndex, playContext, contextOrder,
- * shuffle, loop, songsAhead, skipShuffleTo, UPCOMING_MAX, playSong, getSongByIndex, getSongNameByIndex, songTitle,
+ * shuffle, repeatMode, contextPosition, songsAhead, skipShuffleTo, UPCOMING_MAX,
+ * playSong, getSongByIndex, getSongNameByIndex, songTitle,
  * coverUrl, sessionBlocked, sessionChanged, queueChanged, lucideIcon.
  * panels.js places it next to the lyrics and song info panels.
  * js.php calls queuePanel.refresh() (through queueChanged) whenever the queue,
@@ -43,8 +44,9 @@
   // The context's songs after the current one, in the order nextSong plays them.
   function upcomingFromContext() {
     var order = contextOrder();
-    var pos = order.indexOf(String(currentIndex));
+    var pos = contextPosition(order);
     if (pos === -1) return order;
+    if (repeatMode === "off") return order.slice(pos + 1);
     return order.slice(pos + 1).concat(order.slice(0, pos));
   }
 
@@ -82,17 +84,19 @@
     panel.find(".qpContextName").text(contextName());
     var hint = panel.find(".qpHint");
     var cHtml = "";
+    var repeatHint = repeatMode === "song" ? "Repeat song is on: the current song plays again until you skip it." : "";
     if (shuffle && window.sessionSync && sessionSync.active()) {
       // Another member may be the one picking
       hint.text("Shuffle is on: songs are picked at random from here.").prop("hidden", false);
     } else if (shuffle) {
-      hint.text((loop ? "Repeat is on: the current song plays again until you skip it. " : "") +
+      hint.text((repeatHint ? repeatHint + " " : "") +
         "Shuffle is on: these were picked at random and play in this order.").prop("hidden", false);
       if (hasSong) {
         songsAhead(queue.length + UPCOMING_MAX).slice(queue.length).forEach(function (id) { cHtml += itemHtml(id, "context"); });
+        if (!cHtml) cHtml = '<li class="qpEmpty text-secondary">No more songs.</li>';
       }
     } else {
-      hint.text(loop ? "Repeat is on: the current song plays again until you skip it." : "").prop("hidden", !loop);
+      hint.text(repeatHint).prop("hidden", !repeatHint);
       var ids = upcomingFromContext();
       ids.slice(0, CONTEXT_LIMIT).forEach(function (id) { cHtml += itemHtml(id, "context"); });
       if (ids.length > CONTEXT_LIMIT) {

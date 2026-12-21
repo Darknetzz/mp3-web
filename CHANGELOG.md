@@ -17,6 +17,11 @@ All notable changes to mp3-web are documented here. The format is based on
 
 - **One line per song in the list:** long titles, artists and other columns no longer wrap. They're trimmed with "…",
   and the full text is the tooltip.
+- **Repeat has three modes:** the button (and <kbd>L</kbd>) goes through off, repeat playlist and repeat song (marked
+  with a 1). With repeat off, playback now stops after the last song. It used to start over; pick repeat playlist
+  for that. *Start with loop on* in the settings is now *Start with repeat*.
+- **Shuffle plays every song once** before any song plays again.
+- **After queued songs, the playlist goes on where it was**, also when a queued song is from the same playlist.
 
 ### Removed
 

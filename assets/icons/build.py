@@ -19,7 +19,7 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 ICONS = [
     # player
     "play", "pause", "square", "skip-back", "skip-forward", "list-start",
-    "repeat", "shuffle", "list-end", "cast",
+    "repeat", "repeat-1", "shuffle", "list-end", "cast",
     "volume-x", "volume-1", "volume-2", "heart",
     # navbar, sessions, settings
     "settings", "users", "user", "user-plus", "link", "log-out",

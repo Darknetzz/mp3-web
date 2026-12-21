@@ -23,7 +23,7 @@ function make(o={}){
   document:{hidden:false,addEventListener(){}},addEventListener(){},location:{hostname:'x'},navigator:{},
   chrome:{cast:{Image:C,ErrorCode:{SESSION_ERROR:'session_error'},AutoJoinPolicy:{},media:{DEFAULT_MEDIA_RECEIVER_APP_ID:1,PlayerState:E(),IdleReason:E(),StreamType:E(),MediaInfo:C,MusicTrackMediaMetadata:C,QueueItem:C,LoadRequest:C,QueueLoadRequest:C,QueueInsertItemsRequest:C,QueueRemoveItemsRequest:C}}},
   cast:{framework:{CastContext:{getInstance:()=>ctx},RemotePlayer:function(){return rp},RemotePlayerController:function(){return{addEventListener:(k,f)=>L[k]=f,stop(){},seek(){},setVolumeLevel(){}}},RemotePlayerEventType:E(),CastState:E(),SessionState:E(),CastContextEventType:E()}},
-  playing:false,songName:'a.mp3',siteTitle:'',activeClass:'',fallbackArtwork:'f',coverCache:{},duration:0,loop:0,shuffle:0,autoplayNext:1,
+  playing:false,songName:'a.mp3',siteTitle:'',activeClass:'',fallbackArtwork:'f',coverCache:{},duration:0,repeatMode:'off',shuffle:0,autoplayNext:1,
   player:{remote:null,audio:()=>({pause(){}}),handoff:()=>({time:0,playing:false}),isRemote(){return !!this.remote},load(){},localVolume:()=>1},
   setPlayingUI(p){w.playing=p;ui.push(p)},findIndexByFilename:()=>'0',updateTitle(){},updateMediaMetadata(){},updateVolumeIcon(){},formatTime:String,updateTime(){},showToast(){},
   songUrl:n=>n,songInfo:()=>({}),coverKnown:()=>true,resolveCover:(n,cb)=>o.noCover?0:cb(null),upcomingSongs:()=>[],getSongNameByIndex:()=>null,onSongEnded(){ended++},skipBadSpot(){},showSong(){}};

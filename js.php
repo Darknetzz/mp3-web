@@ -23,7 +23,7 @@
   var playIconHTML          = '<?= icon('play', filled: true) ?>';
   var playing               = false;
   var shuffle               = false;
-  var loop                  = false;
+  var repeatMode            = "off"; // "off", "playlist" (start over at its end) or "song"
   var duration              = 0;
   var currentTime           = 0;
   var currentIndex          = 0;
@@ -64,7 +64,7 @@
   })();
   var seekStep              = <?= json_encode(max(1, (int) getConfig("seek_step"))) ?>;
   var startShuffle          = <?= json_encode((bool) getConfig("start_shuffle")) ?>;
-  var startLoop             = <?= json_encode((bool) getConfig("start_loop")) ?>;
+  var startRepeat           = <?= json_encode((string) getConfig("start_repeat")) ?>;
   var rememberPosition      = <?= json_encode((bool) getConfig("remember_position")) ?>;
   var castEndAction         = <?= json_encode((string) getConfig("cast_end_action")) ?>; // "continue" or "pause"
   var playerTimeFormat      = <?= json_encode((string) getConfig("player_time_format")) ?>; // "total" or "remaining"
@@ -117,22 +117,34 @@
     try { advanceOnEnd(); } finally { advancingOnEnd = false; }
   }
   function advanceOnEnd() {
-    if (!autoplayNext && !loop) {
+    if (!autoplayNext && repeatMode !== "song") {
       // Stop at the end of the song instead of moving on.
       if (window.sessionSync && sessionSync.active() && !sessionSync.canControl()) return;
-      setPlayingUI(false);
-      sessionChanged({ playing: false });
+      stopAtEnd();
       return;
     }
     if (window.sessionSync && sessionSync.active()) {
       sessionSync.songEnded();
       return;
     }
-    if (loop && window.currentIndex !== undefined) {
+    if (nothingFollows()) {
+      stopAtEnd();
+      return;
+    }
+    if (repeatMode === "song" && window.currentIndex !== undefined) {
       playSong(window.currentIndex);
       return;
     }
     nextSong();
+  }
+
+  function stopAtEnd() {
+    setPlayingUI(false);
+    sessionChanged({ playing: false });
+  }
+  // Repeat is off and this was the last song.
+  function nothingFollows() {
+    return repeatMode === "off" && !queue.length && !songsAhead(1).length;
   }
 
   // A damaged spot in a file (corrupt MP3 frames) makes the browser, and a Cast
@@ -189,7 +201,7 @@
         showToast(title + " couldn't be loaded on this device.", "warning");
         return;
       }
-      if (loop || !autoplayNext || loadFail.songs >= LOAD_FAILS_MAX) {
+      if (repeatMode === "song" || !autoplayNext || nothingFollows() || loadFail.songs >= LOAD_FAILS_MAX) {
         showToast(loadFail.songs >= LOAD_FAILS_MAX
           ? "Playback stopped: " + loadFail.songs + " songs in a row couldn't be loaded. Check the connection and the music folder."
           : title + " couldn't be loaded.", "danger");
@@ -546,7 +558,7 @@
         filename: songName,
         time:     songName ? player.getTime() : 0,
         context:  playContext,
-        loop:     loop,
+        repeat:   repeatMode,
         shuffle:  shuffle,
       }));
     } catch (e) {}
@@ -557,7 +569,7 @@
     if (sessionCode) return; // the session's state wins
     if (window.playerSync && playerSync.restore()) return; // the account's player
     var applyStartToggles = function() {
-      if (startLoop && !loop) toggleLoop();
+      setRepeat(startRepeat);
       if (startShuffle && !shuffle) toggleShuffle();
     };
     var state = null;
@@ -572,7 +584,7 @@
       applyStartToggles();
       return;
     }
-    if (state.loop && !loop) toggleLoop();
+    setRepeat(repeatOf(state));
     if (state.shuffle && !shuffle) toggleShuffle();
     if (!state.filename) return;
     var index = findIndexByFilename(state.filename);
@@ -825,6 +837,13 @@
       }
     }
 
+    if (opts.queued) {
+      if (queueReturn === null) queueReturn = prevId;
+    } else if (prevId !== index) {
+      queueReturn = null;
+    }
+    markShufflePlayed(index);
+
     window.songName = getSongNameByIndex(index);
     if (!songName || songName.length === 0) {
       showToast("Invalid songname: " + songName, "danger");
@@ -947,7 +966,7 @@
     if (sessionBlocked() || forwarded({ "do": "next" })) return;
     if (queue.length > 0) {
       var nextQueueIndex = queue.shift();
-      playSong(nextQueueIndex);
+      playSong(nextQueueIndex, { queued: true });
       return;
     }
     // After Previous, Next retraces the songs stepped back from.
@@ -957,9 +976,9 @@
       return;
     }
     if (shuffle) {
-      // The pick upcomingSongs already handed to a speaker, if any
-      var pick = shufflePlan.after === String(currentIndex) ? shufflePlan.picks.shift() : undefined;
-      if (pick !== undefined && contextOrder().indexOf(pick) !== -1) {
+      songsAhead(1); // fills the plan; keeps picks already handed to a speaker
+      var pick = shufflePlan.picks.shift();
+      if (pick !== undefined) {
         shufflePlan.after = pick;
         playSong(pick);
         return;
@@ -969,8 +988,15 @@
     }
     var order = contextOrder();
     if (!order.length) return;
-    var pos = order.indexOf(String(currentIndex));
+    var pos = contextPosition(order);
     playSong(order[(pos + 1) % order.length]);
+  }
+
+  // While queued songs play: the song they interrupted. The context goes on after
+  // it, wherever the queued songs are in the order.
+  var queueReturn = null;
+  function contextPosition(order) {
+    return order.indexOf(queueReturn !== null ? queueReturn : String(currentIndex));
   }
 
   /* ───────────────────────── FUNCTION: getQueuedSong ──────────────────────── */
@@ -989,19 +1015,43 @@
   // Shuffle picks made ahead of time, in order, after the song `after`. nextSong
   // follows them, so the page and the speaker agree on what comes next.
   var shufflePlan = { after: null, picks: [] };
+  // Songs of the context played since shuffle went on, so that every song plays
+  // once before any plays again, and playback can end when repeat is off.
+  var shuffleRound = { context: null, ids: new Set() };
+  function currentRound() {
+    var context = playContext.type + ":" + (playContext.id || "");
+    if (shuffleRound.context !== context) shuffleRound = { context: context, ids: new Set() };
+    return shuffleRound.ids;
+  }
+  function markShufflePlayed(id) {
+    if (!shuffle) return;
+    var ids = currentRound();
+    if (ids.has(id) && id === String(currentIndex)) return; // the same song again
+    if (contextOrder().every(function(o) { return ids.has(o); })) ids.clear(); // a new round
+    ids.add(id);
+  }
+  // Another device shuffles (playersync.js): take over its plan. A short plan
+  // with repeat off is all that is left, so the other songs have played.
+  function followShuffle(after, picks) {
+    shufflePlan = { after: after, picks: picks };
+    shuffleRound = { context: null, ids: new Set() };
+    if (repeatMode !== "off" || picks.length >= UPCOMING_MAX) return;
+    var ids = currentRound();
+    contextOrder().forEach(function(id) { if (picks.indexOf(id) === -1) ids.add(id); });
+  }
   var UPCOMING_MAX = 20; // songs to hand to a speaker
   function upcomingSongs(max) {
     max = max || UPCOMING_MAX;
     if (!songName || window.currentIndex === undefined || window.currentIndex === null) return [];
     if (window.sessionSync && sessionSync.active()) return [];
     var cur = String(currentIndex);
-    if (loop) return new Array(max).fill(cur);
+    if (repeatMode === "song") return new Array(max).fill(cur);
     return autoplayNext ? songsAhead(max) : [];
   }
 
   // What Next plays from here on, whether or not it starts by itself: the
   // queue, the songs stepped back from, then the context. Also lists the
-  // shuffle picks in the queue panel.
+  // shuffle picks in the queue panel. With repeat off it ends with the context.
   function songsAhead(max) {
     var cur = String(currentIndex);
     var ids = [];
@@ -1024,20 +1074,25 @@
     if (shuffle) {
       if (shufflePlan.after !== last) shufflePlan = { after: last, picks: [] };
       var picks = shufflePlan.picks;
+      var played = currentRound();
       for (var k = 0; k < picks.length; k++) {
-        if (order.indexOf(picks[k]) === -1) { picks.length = k; break; }
+        var again = repeatMode === "off" && (played.has(picks[k]) || picks.indexOf(picks[k]) !== k);
+        if (again || order.indexOf(picks[k]) === -1) { picks.length = k; break; }
       }
       while (picks.length < want) {
         var prev = picks.length ? picks[picks.length - 1] : last;
-        // No song twice in the plan, unless there are too few
-        var pool = order.filter(function(o) { return o !== last && picks.indexOf(o) === -1; });
+        // Songs that haven't played yet first; then no song twice in the plan, unless there are too few
+        var pool = order.filter(function(o) { return o !== last && !played.has(o) && picks.indexOf(o) === -1; });
+        if (!pool.length && repeatMode === "off") break;
+        if (!pool.length) pool = order.filter(function(o) { return o !== last && picks.indexOf(o) === -1; });
         if (!pool.length) pool = order.length > 1 ? order.filter(function(o) { return o !== prev; }) : order;
         picks.push(pool[Math.floor(Math.random() * pool.length)]);
       }
       return ids.concat(picks.slice(0, want));
     }
-    var pos = order.indexOf(last);
+    var pos = queue.length || !ids.length ? contextPosition(order) : order.indexOf(last);
     for (var n = 0; n < want; n++) {
+      if (repeatMode === "off" && pos === order.length - 1) break;
       pos = (pos + 1) % order.length;
       ids.push(order[pos]);
     }
@@ -1056,8 +1111,10 @@
   // advanceOnEnd/nextSong would have done, without loading it again.
   function speakerAdvanced(id) {
     id = String(id);
+    var queued = false;
     if (queue.length && String(queue[0]) === id) {
       queue.shift();
+      queued = true;
     } else if (forwardHistory.length && forwardHistory[forwardHistory.length - 1] === id) {
       forwardHistory.pop();
       advancingOnEnd = true;
@@ -1068,7 +1125,7 @@
       shufflePlan.after = id;
     }
     advancingOnEnd = true;
-    try { playSong(id); } finally { advancingOnEnd = false; }
+    try { playSong(id, { queued: queued }); } finally { advancingOnEnd = false; }
   }
 
   /* ───────────────────────── FUNCTION: queueChanged ───────────────────────── */
@@ -1100,13 +1157,28 @@
     queueChanged();
   }
 
-  /* ────────────────────────── FUNCTION: toggleLoop ────────────────────────── */
-  function toggleLoop() {
-    if (sessionBlocked()) return;
-    loop = !loop;
-    player.audio().loop = loop; // Remote looping is handled in cast.js
-    console.log("Loop: " + loop);
-    $(".toggleLoopBtn").toggleClass("active", loop);
+  /* ─────────────────────────── Repeat: off, playlist, song ────────────────── */
+  var REPEAT_MODES = ["off", "playlist", "song"];
+  // The mode in a saved or synced state. Before there were three: loop, on or off.
+  function repeatOf(state) {
+    if (REPEAT_MODES.indexOf(state.repeat) !== -1) return state.repeat;
+    return state.loop ? "song" : "off";
+  }
+  function cycleRepeat() {
+    setRepeat(REPEAT_MODES[(REPEAT_MODES.indexOf(repeatMode) + 1) % REPEAT_MODES.length]);
+  }
+  function showRepeat() {
+    player.audio().loop = repeatMode === "song"; // speakers: see upcomingSongs
+    var label = "Repeat: " + (repeatMode === "song" ? "this song" : repeatMode);
+    $(".repeatBtn")
+      .toggleClass("active", repeatMode !== "off")
+      .attr({ title: label + " (L)", "aria-label": label })
+      .html(lucideIcon(repeatMode === "song" ? "repeat-1" : "repeat"));
+  }
+  function setRepeat(mode) {
+    if (REPEAT_MODES.indexOf(mode) === -1 || mode === repeatMode || sessionBlocked()) return;
+    repeatMode = mode;
+    showRepeat();
     saveState();
     queueChanged();
     sessionChanged();
@@ -1134,6 +1206,8 @@
   function toggleShuffle() {
     if (sessionBlocked()) return;
     shuffle = !shuffle;
+    shuffleRound = { context: null, ids: new Set() };
+    if (songName) markShufflePlayed(String(currentIndex));
     console.log("Shuffle: " + shuffle);
     $(".toggleShuffleBtn").toggleClass("active", shuffle);
     saveState();
@@ -1663,7 +1737,7 @@
     }
 
     /* ─────────────────────────── NOTE: Keyboard shortcuts ───────────────────── */
-    // Space: play/pause · ←/→: seek 5s · Shift+←/→: prev/next · ↑/↓: volume · M: mute · L: loop · S: shuffle
+    // Space: play/pause · ←/→: seek 5s · Shift+←/→: prev/next · ↑/↓: volume · M: mute · L: repeat · S: shuffle
     // While the song table has focus (click a row): ↑/↓ move the selection, Enter plays it, Esc leaves the table.
     $(document).on("keydown", function(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1691,7 +1765,7 @@
         case 'ArrowUp':    changeVolume(0.05); break;
         case 'ArrowDown':  changeVolume(-0.05); break;
         case 'KeyM':       $(".volumeIcon").first().trigger('click'); break;
-        case 'KeyL':       toggleLoop(); break;
+        case 'KeyL':       cycleRepeat(); break;
         case 'KeyS':       toggleShuffle(); break;
         case 'KeyA':       toggleAutoplay(); break;
         case 'KeyQ':       if (window.queuePanel) queuePanel.toggle(); break;
@@ -1740,7 +1814,7 @@
       // Defaults used on the next page load; nothing else to change now
       default_volume:         function(v) { defaultVolume = parseFloat(v); },
       start_shuffle:          function(v) { startShuffle = asBool(v); },
-      start_loop:             function(v) { startLoop = asBool(v); },
+      start_repeat:           function(v) { startRepeat = String(v); },
       autoplay_next:          function() {},
     };
 

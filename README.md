@@ -37,11 +37,11 @@ Taken with a generated demo library.
 - [x] Live waveform in the playbar that follows the music and freezes when paused
 - [x] Media keys and OS media overlay (title, play/pause, next/previous, seek) via the Media Session API
 - [x] Keyboard shortcuts (see below)
-- [x] Remembers the current song, position, loop and shuffle across page refreshes
+- [x] Remembers the current song, position, repeat and shuffle across page refreshes
 - [x] **One player on all your devices**: pick up on your phone what the PC plays, and control it from there (see [Your devices](#your-devices))
 - [x] **Listen together**: shared sessions where every device plays the same song in sync (see below)
 - [x] **Playlists** and **Favorites**, shared on the server, with drag-to-reorder, zip download and M3U import/export (see below)
-- [x] Queue ("Add to queue" and "Play next"), shuffle and loop
+- [x] Queue ("Add to queue" and "Play next"), shuffle (every song once before any plays again) and repeat: off (stop after the last song), playlist or song
 - [x] **Previous** works like other players: after 3 seconds it restarts the song; otherwise it goes back to the song actually played before (a play history, also with shuffle on), and Next then retraces the songs you stepped back from
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
 - [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It can be open together with the queue and lyrics panels (see [Side panels](#side-panels))
@@ -77,7 +77,7 @@ everything; turning the switch off stops recording and keeps what is there.
 | <kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>Shift</kbd>+<kbd>→</kbd> | Previous / next song |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Volume up / down (moves the selection while the song list has focus) |
 | <kbd>M</kbd> | Mute / unmute |
-| <kbd>L</kbd> | Toggle loop |
+| <kbd>L</kbd> | Repeat: off, playlist, song |
 | <kbd>S</kbd> | Toggle shuffle |
 | <kbd>A</kbd> | Toggle autoplay (play the next song when one ends) |
 | <kbd>Q</kbd> | Show / hide the queue panel |
@@ -224,7 +224,7 @@ Where there is no account to share playback with, the button opens the speaker p
   (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP casting is disabled, and the menu says so.
 - The speaker fetches the audio itself, so the page must be opened via an address the speaker can reach
   (your server's LAN IP or hostname, not `localhost`).
-- While casting, play/pause, seek, volume, previous/next, queue, shuffle and loop all control the speaker. Disconnecting
+- While casting, play/pause, seek, volume, previous/next, queue, shuffle and repeat all control the speaker. Disconnecting
   continues locally (paused) from where the speaker left off.
 - The speaker gets the next 20 songs ahead of time, so it plays on while the phone is locked. The list is topped up
   whenever the page is awake. (Not in a listening session.)
@@ -294,7 +294,7 @@ Click the people button in the header to **create** or **join** a session.
 - **Join** with the 8-character code, with an invite link (`…/?join=<code>`, copy it from the session card), by
   scanning the **QR code** on the session card with a phone, or by picking a **public** session from the list in the
   Join card.
-- **The host controls playback** (play/pause, seek, skip, queue, loop, shuffle). Listeners' controls are dimmed.
+- **The host controls playback** (play/pause, seek, skip, queue, repeat, shuffle). Listeners' controls are dimmed.
   The host can switch on *Let everyone control playback* to make the session a shared jukebox, or tick it in the
   Create form so the session starts that way.
 - Set **your name** at the top of the dialog (with an account this is your display name; without one it is remembered
@@ -461,8 +461,9 @@ Where settings live:
 | `autoplay_next` | `true` | Play the next song automatically; when off, playback stops after each song |
 | `default_volume` | `0.5` | Starting volume (the last used volume is remembered per browser) |
 | `seek_step` | `5` | Seconds jumped by ←/→ and media seek buttons |
-| `start_shuffle` / `start_loop` | `false` | Turn shuffle / loop on when the page loads |
-| `remember_position` | `true` | Restore song, position, loop and shuffle after a refresh |
+| `start_shuffle` | `false` | Turn shuffle on when the page loads |
+| `start_repeat` | `off` | Repeat mode when the page loads: `off` (stop after the last song), `playlist` or `song` |
+| `remember_position` | `true` | Restore song, position, repeat and shuffle after a refresh |
 | `auto_scroll` | `true` | Keep the playing song in view |
 | `auto_scroll_on_end` | `false` | Also scroll to the next song when it starts because the previous one finished |
 | `cast_end_action` | `continue` | When casting stops: `continue` playing on this device or `pause` |

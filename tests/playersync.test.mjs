@@ -55,11 +55,11 @@ async function open(signIn, { storage = {}, local = {}, locks, desktop } = {}) {
       return { json: async () => res };
     },
     apiURL: "api.php", csrfToken: "", sessionCode: null, rememberPosition: true, playerShare: first.data,
-    songName: null, currentIndex: undefined, playing: false, loop: false, shuffle: false, autoplayNext: true,
+    songName: null, currentIndex: undefined, playing: false, repeatMode: "off", shuffle: false, autoplayNext: true,
     queue: [], playContext: { type: "library", id: null }, shufflePlan: {}, UPCOMING_MAX: 20, duration: 0,
     findIndexByFilename: (n) => (SONGS.includes(n) ? String(SONGS.indexOf(n)) : null),
     getSongNameByIndex: (i) => SONGS[+i],
-    songTable: { librarySortKey: () => "name:asc" }, songsAhead: () => [], skipShuffleTo() {},
+    songTable: { librarySortKey: () => "name:asc" }, songsAhead: () => [], skipShuffleTo() {}, followShuffle() {},
     showToast: (t) => log.push(t), updateVolumeIcon() {}, updateAutoplayBtn() {}, updateTime() {},
     updateMediaMetadata() {}, queueChanged() {}, playlistsUI: {},
     setPlayingUI: (p) => { w.playing = p; },
@@ -91,7 +91,8 @@ async function open(signIn, { storage = {}, local = {}, locks, desktop } = {}) {
       sync().changed({ playing: true });
     },
     pauseSong: () => { if (sync().forward({ do: "pause" })) return; audio.pause(); w.playing = false; sync().changed({ playing: false }); },
-    toggleLoop: () => { w.loop = !w.loop; sync().changed(); },
+    repeatOf: (state) => state.repeat ?? "off", showRepeat() {},
+    setRepeat: (mode) => { if (mode !== w.repeatMode) { w.repeatMode = mode; sync().changed(); } },
     // cast.js: a session starts, and another device takes over
     cast: (name) => { if (w.player.remote?.mirror) audio.play(w.player.getTime()); w.player.remote = speaker; w.playing = true; sync().castChanged(name, true); },
     castRelease: (name) => { if (w.player.remote === speaker) { log.push("released to " + name); w.player.remote = null; audio.pause(); w.playing = false; } },
@@ -145,8 +146,8 @@ test("a second device follows, controls and takes over", async () => {
   b.w.player.seek(90);
   await until("a seeks", () => a.audio.time() >= 90);
   b.w.queue = ["1"];
-  b.w.toggleLoop();
-  await until("a has the queue and repeat", () => a.w.loop && a.w.queue[0] === "1");
+  b.w.setRepeat("playlist");
+  await until("a has the queue and repeat", () => a.w.repeatMode === "playlist" && a.w.queue[0] === "1");
   b.w.pauseSong();
   await until("a pauses", () => a.audio.paused);
   b.w.playSong(1);
