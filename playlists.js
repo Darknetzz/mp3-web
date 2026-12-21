@@ -2,7 +2,7 @@
 /*                                  Playlists                                 */
 /* ────────────────────────────────────────────────────────────────────────── */
 // Playlist bar, playlist views in the song table, favorites, the ⋯ row menu,
-// drag-to-reorder and M3U import/export. Playlists live on the server
+// drag-to-reorder, zip download and M3U import/export. Playlists live on the server
 // (playlists.php); this file keeps a cache and renders the UI.
 // Relies on globals from js.php: playlistTable, library helpers, playSong,
 // queueSong, contextOrder, apiURL, csrfToken, showToast, songName, currentIndex.
@@ -990,6 +990,9 @@ function moreFormatter(value, row) {
         ? { label: "Unpin", icon: "pin-off", run: function () { setPinned(id, false); } }
         : { label: "Pin to top", icon: "pin", run: function () { setPinned(id, true); } });
     }
+    items.push({ label: "Download songs", icon: "download", disabled: !p.count, run: function () {
+      window.location.href = apiURL + "?action=downloadPlaylist&id=" + encodeURIComponent(id);
+    } });
     items.push({ label: "Export .m3u", icon: "download", disabled: !p.count, run: function () {
       window.location.href = apiURL + "?action=exportPlaylist&id=" + encodeURIComponent(id);
     } });

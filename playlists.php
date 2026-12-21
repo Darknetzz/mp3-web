@@ -773,11 +773,103 @@ function exportPlaylist($id): void {
         $lines[] = "$scheme://$host$base/" . songUrl($song) . $token;
     }
 
-    $filename = preg_replace('/[^\w\- ]+/u', '', $p['name']) ?: 'playlist';
-    header('Content-Type: audio/x-mpegurl; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '.m3u"; filename*=UTF-8\'\'' . rawurlencode($p['name']) . '.m3u');
-    header('X-Content-Type-Options: nosniff');
+    playlistSendDownloadHeaders($p, 'audio/x-mpegurl; charset=utf-8', 'm3u');
     echo implode("\n", $lines) . "\n";
+    exit;
+}
+
+/** Safe file stem and Content-Disposition for a playlist download. */
+function playlistSendDownloadHeaders(array $p, string $type, string $ext): void {
+    $filename = preg_replace('/[^\w\- ]+/u', '', $p['name']) ?: 'playlist';
+    header('Content-Type: ' . $type);
+    header('Content-Disposition: attachment; filename="' . $filename . '.' . $ext . '"; filename*=UTF-8\'\'' . rawurlencode($p['name']) . '.' . $ext);
+    header('X-Content-Type-Options: nosniff');
+}
+
+/** Zip entry name: playlist order as a number prefix, nested keys keep their folders. */
+function playlistZipEntry(int $n, int $pad, string $song): string {
+    $song = str_replace('\\', '/', $song);
+    $base = basename($song);
+    $dir  = str_contains($song, '/') ? substr($song, 0, strrpos($song, '/')) : '';
+    $file = str_pad((string) $n, $pad, '0', STR_PAD_LEFT) . ' - ' . $base;
+    return $dir === '' ? $file : $dir . '/' . $file;
+}
+
+/** Keep zip names unique if two entries would otherwise collide. */
+function playlistZipUnique(string $name, array &$used): string {
+    if (!isset($used[$name])) {
+        $used[$name] = true;
+        return $name;
+    }
+    $ext  = pathinfo($name, PATHINFO_EXTENSION);
+    $stem = $ext !== '' ? substr($name, 0, -strlen($ext) - 1) : $name;
+    $i = 2;
+    do {
+        $try = $stem . ' (' . $i . ')' . ($ext !== '' ? '.' . $ext : '');
+        $i++;
+    } while (isset($used[$try]));
+    $used[$try] = true;
+    return $try;
+}
+
+/** Send the playlist's audio files as a zip (not JSON). */
+function downloadPlaylist($id): void {
+    $id = playlistRequireId($id);
+    $p = playlistRead($id);
+    if ($p === null) playlistNotFound();
+    if (!class_exists('ZipArchive')) {
+        apiResponse("error", "Downloading a playlist needs the PHP zip extension.");
+    }
+
+    $library = musicLibrary();
+    $files = [];
+    foreach ($p['songs'] as $song) {
+        if (!isset($library[$song])) continue;
+        $path = songPath($song);
+        if ($path === null || !is_readable($path)) continue;
+        $files[] = [$song, $path];
+    }
+    if (!$files) {
+        apiResponse("error", $p['songs'] ? "None of the songs in this playlist are in the library." : "This playlist has no songs.");
+    }
+
+    $tmp = tempnam(sys_get_temp_dir(), 'mp3pl');
+    if ($tmp === false) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+    register_shutdown_function(static function () use ($tmp): void {
+        if (is_file($tmp)) @unlink($tmp);
+    });
+
+    $zip = new ZipArchive();
+    if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+
+    $pad  = max(2, strlen((string) count($files)));
+    $used = [];
+    $flags = ZipArchive::FL_OVERWRITE | ZipArchive::FL_ENC_UTF_8;
+    foreach ($files as $i => [$song, $path]) {
+        $entry = playlistZipUnique(playlistZipEntry($i + 1, $pad, $song), $used);
+        if ($entry === '' || str_contains($entry, '..')) continue;
+        if (!$zip->addFile($path, $entry, 0, 0, $flags)) {
+            $zip->close();
+            apiResponse("error", "The playlist could not be packed.");
+        }
+        $zip->setCompressionName($entry, ZipArchive::CM_STORE);
+    }
+    if (!$zip->close() || !is_file($tmp) || filesize($tmp) === 0) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+
+    session_write_close();
+    set_time_limit(0);
+    while (ob_get_level()) ob_end_clean();
+    playlistSendDownloadHeaders($p, 'application/zip', 'zip');
+    header('Content-Length: ' . filesize($tmp));
+    header('Cache-Control: private, no-store');
+    readfile($tmp);
+    @unlink($tmp);
     exit;
 }
 

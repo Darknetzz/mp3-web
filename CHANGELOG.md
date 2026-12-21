@@ -13,6 +13,7 @@ All notable changes to mp3-web are documented here. The format is based on
   header shows the total time too.
 - **Play from the playlist list:** hover a playlist (or *All songs*) and click its cover to play or pause it.
 - **What's playing in the playlist list:** the playlist the music comes from has a green name and moving bars.
+- **Download songs:** *Download songs* in a playlist's ⋯ menu saves its audio files as a zip, numbered in playlist order.
 
 ### Changed
 

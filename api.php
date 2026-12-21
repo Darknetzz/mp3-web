@@ -3,6 +3,7 @@ require_once('_includes.php');
 
 # The API should always return JSON, no matter what.
 # You want to return something else? You're in the wrong place.
+# Exceptions: exportPlaylist returns an .m3u file, downloadPlaylist a zip.
 header('Content-Type: application/json');
 
 /**
@@ -175,6 +176,9 @@ do {
     }
     if ($action === 'exportPlaylist') {
         exportPlaylist($_GET['id'] ?? '');
+    }
+    if ($action === 'downloadPlaylist') {
+        downloadPlaylist($_GET['id'] ?? '');
     }
     if ($action === 'createPlaylist') {
         require_csrf_token();
