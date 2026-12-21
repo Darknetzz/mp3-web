@@ -516,6 +516,7 @@
   var api = {
     active: isActive,
     canControl: canControl,
+    isHost: function () { return !view || !!view.is_host; },
     // True when a control action must be refused (listener without permission).
     blocks: function () {
       return isActive() && !applying && !canControl();

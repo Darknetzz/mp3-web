@@ -21,6 +21,8 @@ All notable changes to mp3-web are documented here. The format is based on
 ### Fixed
 
 - *Play* in a playlist's right-click menu did nothing if the playlist hadn't been opened yet.
+- **Songs that don't load:** the player got stuck at 0:00 when a song couldn't be loaded (a missing file, or a server or
+  network problem). It now tries once more, then plays the next song. After three failures in a row it stops.
 
 ## [2.2.0] - 2026-12-21
 
