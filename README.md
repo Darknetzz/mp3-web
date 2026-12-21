@@ -44,7 +44,7 @@ Taken with a generated demo library.
 - [x] Queue ("Add to queue" and "Play next"), shuffle and loop
 - [x] **Previous** works like other players: after 3 seconds it restarts the song; otherwise it goes back to the song actually played before (a play history, also with shuffle on), and Next then retraces the songs you stepped back from
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
-- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It sits above the queue or lyrics panel when both are open; small windows show one at a time
+- [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It can be open together with the queue and lyrics panels (see [Side panels](#side-panels))
 - [x] **Edit song info**: fix a song's title, artist, album, year, genre, track, comment and cover, kept in the app or written into the file's tags (see [Editing song info](#editing-song-info))
 - [x] **Profile** with your listening history: minutes listened, most played songs and artists, recent plays. Optional and private (see [Listening history](#listening-history))
 - [x] **Lyrics** for the current song from [LRCLIB](https://lrclib.net), synced line by line when available (see below)
@@ -121,10 +121,20 @@ On wide screens the page makes room for the panel. On narrower screens it opens 
 it fills the screen above the playbar. In a listening session, queue changes are shared like any other playback
 change. If you can't control playback, the panel is read-only.
 
+### Side panels
+
+The queue, lyrics and song info open on the right side of the page:
+
+- **Two open:** they share one column, split in half.
+- **Three open:** on windows at least 1600 px wide, one of them gets a full-height column of its own. Pick which one
+  with *Panel with its own column* in Settings → Layout (`side_column`). The queue is the default.
+- **No room:** narrower windows fit two panels, phones and windows less than 600 px high fit one. Opening another
+  closes the one that was opened longest ago.
+
 ### Lyrics
 
-The microphone button in the playbar (<kbd>Y</kbd>) opens a lyrics panel in the queue panel's spot (only one of the two
-is open at a time; the song info card can stay open above either). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
+The microphone button in the playbar (<kbd>Y</kbd>) opens a lyrics panel on the right side (see
+[Side panels](#side-panels)). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
 
 - **Synced lyrics** highlight the current line and keep it in view; click a line to jump there. Scrolling the lyrics
   yourself pauses the auto-scroll for a few seconds.
@@ -478,6 +488,7 @@ Where settings live:
 | `use_legacy_player` | `false` | Use the browser's built-in audio controls |
 | **Layout** | | |
 | `playlist_nav` | `sidebar` | List All songs and playlists in a left `sidebar` or `top` (above the songs) |
+| `side_column` | `queue` | The panel that gets its own column when all three are open: `queue`, `lyrics` or `songinfo` |
 | `show_upload` | `true` | Show the upload box |
 | `compact_rows` | `false` | Tighter song list rows |
 | `fluid-container` | `false` | Full-width layout |
@@ -555,6 +566,7 @@ VERSION  = "vX.Y.Z"
 | `session.js` | Listening session sync and session modal |
 | `playlists.js` | Playlist bar and views, ⋯ song menu, favorites, drag-to-reorder |
 | `songtable.js` | Song table (DataTables): columns, sorting, search, List/Grid view |
+| `panels.js` | Layout of the side panels: queue, lyrics and song info |
 | `queue.js` | Queue side panel: now playing, queue (drag to reorder), next from the play context |
 | `lyrics.js` | Lyrics panel: synced highlighting, click to seek |
 | `style.css` | Custom styles |

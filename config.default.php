@@ -298,6 +298,17 @@ $config = [
             "top"     => "Above the songs",
         ],
     ],
+    "side_column" => [
+        "name"        => "Panel with its own column",
+        "description" => "With the queue, lyrics and song info all open, this one gets a full-height column. Needs a wide window.",
+        "value"       => "queue",
+        "type"        => "selection",
+        "options"     => [
+            "queue"    => "Queue",
+            "lyrics"   => "Lyrics",
+            "songinfo" => "Song info",
+        ],
+    ],
 
     /* ────────────────────────────── Player bar ────────────────────────────── */
     "player_size" => [

@@ -52,7 +52,7 @@ foreach (array_keys(getConfig('player_buttons', 'options')) as $btn) {
   if (!in_array($btn, $shownButtons, true)) $playerClasses[] = 'hide-pbtn-' . $btn;
 }
 ?>
-<body class="<?= htmlspecialchars(implode(' ', $playerClasses), ENT_QUOTES, 'UTF-8') ?>">
+<body class="<?= htmlspecialchars(implode(' ', $playerClasses), ENT_QUOTES, 'UTF-8') ?>" data-side-column="<?= htmlspecialchars((string) getConfig('side_column'), ENT_QUOTES, 'UTF-8') ?>">
 <?php
 
 
@@ -470,6 +470,7 @@ echo '</div>'; // .appLayout
 <script src="imagecrop.js?v=<?= @filemtime(__DIR__ . '/imagecrop.js') ?>"></script>
 <script src="lightbox.js?v=<?= @filemtime(__DIR__ . '/lightbox.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>
+<script src="panels.js?v=<?= @filemtime(__DIR__ . '/panels.js') ?>"></script>
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>
 <script src="lyrics.js?v=<?= @filemtime(__DIR__ . '/lyrics.js') ?>"></script>
 <script src="songinfo.js?v=<?= @filemtime(__DIR__ . '/songinfo.js') ?>"></script>

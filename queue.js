@@ -6,6 +6,7 @@
  * Uses globals from js.php: queue, currentIndex, playContext, contextOrder,
  * shuffle, loop, songsAhead, skipShuffleTo, UPCOMING_MAX, playSong, getSongByIndex, getSongNameByIndex, songTitle,
  * coverUrl, sessionBlocked, sessionChanged, queueChanged, lucideIcon.
+ * panels.js places it next to the lyrics and song info panels.
  * js.php calls queuePanel.refresh() (through queueChanged) whenever the queue,
  * the song or the play order changes, including from a listening session.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -120,10 +121,9 @@
 
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on, opts) {
-    if (on && window.lyricsPanel) lyricsPanel.close();
-    if (on && window.songInfoPanel && !panelsStack()) songInfoPanel.close();
     panel.prop("hidden", !on);
-    $("body").toggleClass("queue-open", on);
+    if (on) sidePanels.opened("queue", opts);
+    else sidePanels.closed("queue");
     $(".queueToggleBtn").toggleClass("active", on).attr("aria-expanded", on ? "true" : "false");
     if (!opts || opts.save !== false) {
       try { localStorage.setItem(OPEN_KEY, on ? "1" : "0"); } catch (e) {}
@@ -133,6 +133,7 @@
       render();
     }
   }
+  sidePanels.register("queue", panel[0], function (opts) { setOpen(false, opts); });
   function toggle() {
     var on = !isOpen();
     setOpen(on);

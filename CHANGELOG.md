@@ -6,6 +6,13 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Queue, lyrics and song info at the same time:** on wide windows (1600 px and up) a third panel opens in a second
+  column. *Panel with its own column* in Settings → Layout picks which one goes there: the queue, the lyrics or the
+  song info.
+- **Queue and lyrics together:** they can share the side column, like song info already could.
+
 ### Removed
 
 - **Play first and Random buttons** in the page header, and their setting. Click a song, or play *All songs* or a

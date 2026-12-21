@@ -3,8 +3,7 @@
  * caches every answer). Synced lyrics highlight and follow the current line;
  * click a line to jump there. Plain lyrics are shown as text.
  *
- * Shares the queue panel's spot: opening one closes the other. The song info
- * panel sits above them when there is room (panelsStack in js.php).
+ * panels.js places it next to the queue and song info panels.
  * Uses globals from js.php: songName, player, seekBy, sessionBlocked, lucideIcon.
  * ────────────────────────────────────────────────────────────────────────── */
 (function () {
@@ -161,10 +160,9 @@
 
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on, opts) {
-    if (on && window.queuePanel && queuePanel.close) queuePanel.close();
-    if (on && window.songInfoPanel && !panelsStack()) songInfoPanel.close();
     panel.prop("hidden", !on);
-    $("body").toggleClass("lyrics-open", on);
+    if (on) sidePanels.opened("lyrics", opts);
+    else sidePanels.closed("lyrics");
     $(".lyricsToggleBtn").toggleClass("active", on).attr("aria-expanded", on ? "true" : "false");
     if (!opts || opts.save !== false) {
       try { localStorage.setItem(OPEN_KEY, on ? "1" : "0"); } catch (e) {}
@@ -177,6 +175,7 @@
       tick(true);
     }
   }
+  sidePanels.register("lyrics", panel[0], function (opts) { setOpen(false, opts); });
   function toggle() {
     var on = !isOpen();
     setOpen(on);

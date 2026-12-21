@@ -728,12 +728,6 @@
   }
   // Title and artist to show for a song file: its ID3 tags when it has them,
   // else the display name and no artist. Tag cells are server-escaped HTML.
-  // Room for the song info panel above the queue or lyrics panel? Otherwise only
-  // one of them is open. Same condition as "Stacked panels" in style.css.
-  function panelsStack() {
-    return window.matchMedia("(min-width: 577px) and (min-height: 600px)").matches;
-  }
-
   function songInfo(name) {
     var id  = name ? findIndexByFilename(name) : null;
     var row = id !== null ? getSongByIndex(id) : null;
@@ -1807,6 +1801,10 @@
       if (key === "player_position") {
         body.classList.toggle("player-top", value === "top");
         body.classList.toggle("player-bottom", value !== "top");
+      }
+      if (key === "side_column") {
+        body.dataset.sideColumn = value;
+        sidePanels.layout();
       }
       if (key === "player_show_cover") body.classList.toggle("player-no-cover", !value);
       if (key === "player_buttons") {
