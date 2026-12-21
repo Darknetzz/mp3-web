@@ -13,6 +13,11 @@ All notable changes to mp3-web are documented here. The format is based on
   song info.
 - **Queue and lyrics together:** they can share the side column, like song info already could.
 
+### Changed
+
+- **One line per song in the list:** long titles, artists and other columns no longer wrap. They're trimmed with "…",
+  and the full text is the tooltip.
+
 ### Removed
 
 - **Play first and Random buttons** in the page header, and their setting. Click a song, or play *All songs* or a

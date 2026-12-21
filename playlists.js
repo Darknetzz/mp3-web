@@ -17,12 +17,11 @@ function favoriteFormatter(value, row) {
          'title="' + (on ? 'Remove from Favorites' : 'Add to Favorites') + '" aria-label="' + (on ? 'Remove from Favorites' : 'Add to Favorites') + '">' +
          lucideIcon('heart', on ? 'filled' : '') + '</button>';
 }
-// Song names wrap to at most two lines and are trimmed with "…"; the full name is the tooltip.
 // value is the server-rendered cell, already HTML-escaped.
 function nameFormatter(value, row) {
   var html = String(value == null ? "" : value).trim();
   if (songTable.isGrid()) return songCardText(html, row);
-  return '<span class="songName" title="' + html.replace(/"/g, "&quot;") + '">' + html + '</span>';
+  return html;
 }
 // Card text: ID3 title + artist when tagged, else the file name. Values are
 // server-rendered cells, already HTML-escaped.
