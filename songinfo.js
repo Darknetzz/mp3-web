@@ -8,7 +8,7 @@
  * above the queue or lyrics panel; on small windows only one of them is open.
  * Uses globals from js.php: songName, playing, toggleSong, findIndexByFilename,
  * getSongByIndex, songInfo, coverUrl, coverChanged, selectSong, playSelected, downloadSong,
- * lucideIcon.
+ * lucideIcon; also lightbox (lightbox.js).
  * Online details (release, artist bio, similar artists, a missing cover) come
  * from api.php?action=songOnline (metadata.php) and load after the local ones.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -73,7 +73,8 @@
     body.html(
       '<div class="siHero">' +
         '<span class="coverThumb siCover">' +
-          '<img class="coverImg" alt="" src="' + esc(coverUrl(song, "lg")) + '" onerror="this.hidden=true">' +
+          '<img class="coverImg" alt="" src="' + esc(coverUrl(song, "lg")) + '" onload="this.nextElementSibling.hidden=false" onerror="this.hidden=this.nextElementSibling.hidden=true">' +
+          '<button type="button" class="siZoom" data-zoom="cover" title="Show large" aria-label="Show the cover large" hidden></button>' +
         '</span>' +
         '<h4 class="siTitle">' + esc(info.title) + '</h4>' +
         '<div class="siArtist text-secondary"' + (info.artist ? "" : " hidden") + '>' + esc(info.artist) + '</div>' +
@@ -258,7 +259,8 @@
     // Artist
     if (o.bio) {
       html += '<section class="siSection siBio"><h4 class="qpTitle">' + lucideIcon("user") + 'About ' + esc(o.bio.title || o.artist.name) + '</h4>' +
-        (o.bio.thumb ? '<img class="siBioImg" alt="" loading="lazy" referrerpolicy="no-referrer" src="' + esc(o.bio.thumb) + '" onerror="this.remove()">' : "") +
+        (o.bio.thumb ? '<span class="siBioImg"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + esc(o.bio.thumb) + '" onerror="this.parentNode.remove()">' +
+          '<button type="button" class="siZoom" data-zoom="artist" title="Show large" aria-label="Show the photo large"></button></span>' : "") +
         '<p class="small">' + esc(o.bio.extract) + '</p>' +
         '<div class="small">' + link(o.bio.url, "Read more on Wikipedia") + '</div>' +
       '</section>';
@@ -423,6 +425,16 @@
       e.preventDefault();
       e.stopPropagation();
       if (window.songName) toggle();
+    }
+  });
+  // The cover or the artist photo: show it large
+  body.on("click", ".siZoom", function () {
+    var src = $(this).prev("img").attr("src");
+    if (this.dataset.zoom === "cover") {
+      lightbox.open(src, coverUrl(shown, "xl"), "Cover: " + songInfo(shown).title);
+    } else {
+      // Wikimedia only makes thumbnails in set widths, and none wider than the photo
+      lightbox.open(src, src.replace(/\/\d+px-(?=[^/]*$)/, "/960px-"), "Artist photo");
     }
   });
   panel.find(".songInfoClose").on("click", function () {

@@ -2,9 +2,10 @@
 /**
  * cover.php — embedded cover art for a song (an ID3v2 picture, or a picture tag in other formats).
  *
- *   cover.php?file=<song file name>&size=sm|lg[&v=<mtime>]
+ *   cover.php?file=<song file name>&size=sm|lg|xl[&v=<mtime>]
  *
- * sm = 96px thumbnail (table rows), lg = 512px (playbar, Media Session, Cast).
+ * sm = 96px thumbnail (table rows), lg = 512px (playbar, Media Session, Cast),
+ * xl = 1600px (lightbox).
  * Responds 204 (cacheable) when the file has no cover, so the <img> fails quietly
  * (a 404 would log a console error for every song) and the placeholder shows.
  * Extracted/resized covers are cached in cache/covers/ (git-ignored).
@@ -14,7 +15,7 @@ requireMediaAccess(); // a session, or a signed token (?t=) for Cast devices
 // Covers don't need the session; release its lock so thumbnails load in parallel.
 session_write_close();
 
-const COVER_SIZES = ['sm' => 96, 'lg' => 512];
+const COVER_SIZES = ['sm' => 96, 'lg' => 512, 'xl' => 1600];
 
 function coverFail(int $code, string $message, bool $cacheable = false): void {
     http_response_code($code);
@@ -66,8 +67,8 @@ if (($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag)
 }
 
 /* ──────────────────────────────── Animated ──────────────────────────────── */
-// Only the large size moves; the song list shows the still.
-if ($edited && $size === 'lg' && is_file($anim = songCoverSibling($edited, 'anim.webp'))) {
+// Only the large sizes move; the song list shows the still.
+if ($edited && $size !== 'sm' && is_file($anim = songCoverSibling($edited, 'anim.webp'))) {
     header('Content-Type: image/webp');
     header('Content-Length: ' . filesize($anim));
     readfile($anim);

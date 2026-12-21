@@ -133,6 +133,7 @@ function moreFormatter(value, row) {
       summary.version = p.version;
       summary.description = p.description || "";
       summary.image   = p.image || null;
+      summary.cover_songs = p.songs.filter(function (s) { return p.missing.indexOf(s) === -1; }).slice(0, 4);
       summary.shared  = p.shared;
       summary.collab  = p.collab;
       summary.can_edit = p.can_edit;
@@ -207,7 +208,9 @@ function moreFormatter(value, row) {
       }
       var active = view.type === "playlist" && view.id === p.id;
       var icon = p.image ? '<img class="plThumb" src="' + esc(imageURL(p)) + '" alt="" loading="lazy">'
-               : isFav ? lucideIcon("heart", "filled") : lucideIcon("list-video");
+               : isFav ? lucideIcon("heart", "filled")
+               : (p.cover_songs || []).length ? '<span class="plThumb plCover">' + coverHtml({ id: p.id, songs: p.cover_songs }) + '</span>'
+               : lucideIcon("list-video");
       var tip = p.name + (p.mine === false ? "\nBy " + (p.owner_name || "someone else") + (p.can_edit ? " · you can edit" : "") : p.shared ? "\nShared with everyone" : "") +
                 (p.description ? "\n" + p.description : "");
       html += '<button type="button" class="plPill' + (active ? " active" : "") + (isFav ? " plFav" : "") + (p.pinned ? " plPinned" : "") + '"' +
@@ -273,7 +276,9 @@ function moreFormatter(value, row) {
   function hideBrokenCover(e) {
     if (e.target.tagName === "IMG") e.target.style.visibility = "hidden";
   }
-  document.getElementById("playlistHeader").addEventListener("error", hideBrokenCover, true);
+  ["playlistHeader", "playlistBar"].forEach(function (id) {
+    document.getElementById(id).addEventListener("error", hideBrokenCover, true);
+  });
 
   /* ─────────────────────────────── Hearts ────────────────────────────────── */
   function updateHearts() {
