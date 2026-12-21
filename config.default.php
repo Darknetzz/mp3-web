@@ -428,12 +428,6 @@ $config = [
         "value"       => true,
         "type"        => "bool",
     ],
-    "show_quick_buttons" => [
-        "name"        => "Play first / Random buttons",
-        "description" => "Show the quick-start buttons above the song list.",
-        "value"       => true,
-        "type"        => "bool",
-    ],
     "compact_rows" => [
         "name"        => "Compact song list",
         "description" => "Tighter rows so more songs fit on screen.",

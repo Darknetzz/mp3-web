@@ -369,7 +369,7 @@ $settingsCategories = [
   "playback"   => ["name" => "Playback",   "icon" => "circle-play", "keys" => ["autoplay_next", "default_volume", "loudness_equalization", "seek_step", "start_shuffle", "start_loop", "remember_position", "auto_scroll", "auto_scroll_on_end", "cast_end_action"]],
   "appearance" => ["name" => "Appearance", "icon" => "palette",         "keys" => ["player_theme", "custom_base", "custom_background", "custom_surface", "custom_text", "accent_color", "custom_accent"]],
   "player"     => ["name" => "Player bar", "icon" => "music",           "keys" => ["player_position", "player_size", "player_buttons", "player_show_cover", "player_progress", "player_time_format", "show_waveform", "waveform_placement", "waveform_style", "waveform_bars", "waveform_color", "waveform_custom_color", "waveform_opacity", "waveform_sensitivity", "use_legacy_player"]],
-  "layout"     => ["name" => "Layout",     "icon" => "panels-top-left", "keys" => ["playlist_nav", "show_quick_buttons", "show_upload", "compact_rows", "fluid-container"]],
+  "layout"     => ["name" => "Layout",     "icon" => "panels-top-left", "keys" => ["playlist_nav", "show_upload", "compact_rows", "fluid-container"]],
   "background" => ["name" => "Background", "icon" => "image",           "keys" => ["background_image", "background_dim", "background_blur"]],
   "other"      => ["name" => "Other",      "icon" => "ellipsis", "keys" => []],
 ];

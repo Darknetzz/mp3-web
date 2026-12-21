@@ -478,7 +478,7 @@ Where settings live:
 | `use_legacy_player` | `false` | Use the browser's built-in audio controls |
 | **Layout** | | |
 | `playlist_nav` | `sidebar` | List All songs and playlists in a left `sidebar` or `top` (above the songs) |
-| `show_quick_buttons`, `show_upload` | `true` | Show the Play first/Random buttons in the page header, the upload box |
+| `show_upload` | `true` | Show the upload box |
 | `compact_rows` | `false` | Tighter song list rows |
 | `fluid-container` | `false` | Full-width layout |
 | **Background** | | |

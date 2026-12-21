@@ -370,10 +370,6 @@ echo '
         <h2><span class="siteTitle">'.getConfig("site_title").'</span> <small class="text-muted m-2"><a href="#" data-bs-toggle="modal" data-bs-target="#changelogModal" title="What\'s new">'.ENV['VERSION'].'</a></small></h2>
       </div>
       <div class="d-flex align-items-center gap-2 mainHeaderButtons">
-      <div class="btn-group quickButtons"'.(getConfig('show_quick_buttons') ? '' : ' style="display:none;"').'>
-        <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="playFirst()" title="Play the first song">'.icon('play', filled: true).'<span class="d-none d-md-inline">Play first</span></button>
-        <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="randomSong(true)" title="Play a random song">'.icon('dice-'.mt_rand(1,6)).'<span class="d-none d-md-inline">Random</span></button>
-      </div>
       <div class="btn-group">'.($showUpload ? '
         <button type="button" class="btn btn-sm btn-pill btn-primary uploadToggleBtn" data-bs-toggle="collapse" data-bs-target="#uploadCollapse" aria-expanded="false" aria-controls="uploadCollapse" title="Upload music" aria-label="Upload music">
           '.icon("plus").'

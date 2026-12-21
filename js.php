@@ -882,24 +882,14 @@
   }
 
   /* ────────────────────────── FUNCTION: randomSong ────────────────────────── */
-  function randomSong(fromView) {
+  function randomSong() {
     if (sessionBlocked()) return;
-    if (fromView) setContextFromView();
     var order = contextOrder();
     if (!order.length) return;
     if (order.length > 1) {
       order = order.filter(function(id) { return id !== String(currentIndex); });
     }
     playSong(order[Math.floor(Math.random() * order.length)]);
-  }
-
-  /* ─────────────────────────── FUNCTION: playFirst ────────────────────────── */
-  // Play the first song of the view on screen (library or playlist).
-  function playFirst() {
-    if (sessionBlocked()) return;
-    setContextFromView();
-    var order = contextOrder();
-    if (order.length) playSong(order[0]);
   }
 
   /* ─────────────────────────── FUNCTION: stopSong ─────────────────────────── */
@@ -1800,7 +1790,6 @@
         noSongText = String(value);
         if (!songName) $("#songtitle").text(noSongText).attr("title", noSongText);
       }
-      if (key === "show_quick_buttons") $(".quickButtons").toggle(asBool(value));
       if (key === "compact_rows") playlistTable.toggleClass("table-sm", asBool(value));
       if (key === "default_sort" || key === "default_sort_order") {
         var sortName = settingValue("default_sort");

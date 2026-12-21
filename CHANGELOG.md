@@ -6,6 +6,11 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Removed
+
+- **Play first and Random buttons** in the page header, and their setting. Click a song, or play *All songs* or a
+  playlist from the playlist list, with shuffle on for a random order.
+
 ### Fixed
 
 - **Æ, Ø and Å in file names:** uploads keep letters like æ, ø, å, ö and é. They used to become `__`. To repair songs
