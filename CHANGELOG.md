@@ -10,6 +10,12 @@ All notable changes to mp3-web are documented here. The format is based on
 
 - **Large covers:** click the cover on the song info card to see it as large as the window allows. The artist
   photo works the same way. A click or Esc closes it.
+- **Playlist covers in the sidebar:** a playlist without its own image shows the covers of its first four songs
+  there too, like in the playlist header.
+
+### Fixed
+
+- **Playlist cover mosaic:** one song without a cover no longer hides the other three.
 
 ## [2.1.1] - 2026-12-19
 

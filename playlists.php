@@ -354,6 +354,8 @@ function listPlaylists(): void {
     $lists = [];
     foreach (playlistsVisible() as $p) {
         $view = playlistView($p);
+        // The first songs in the library, for the sidebar's cover mosaic
+        $view['cover_songs'] = array_slice(array_values(array_diff($view['songs'], $view['missing'])), 0, 4);
         unset($view['songs']);
         $view['missing'] = count($view['missing']);
         $lists[] = $view;

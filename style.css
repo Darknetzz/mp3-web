@@ -1600,6 +1600,7 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
   object-fit: cover;
   flex: 0 0 auto;
 }
+.plThumb .plCoverIcon .lucide { width: 75%; height: 75%; }
 .plPill .plPinIcon,
 .plTitle .plPinIcon {
   width: 0.8em;
@@ -1659,7 +1660,8 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 }
 .plCover .plMosaic {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a missing cover must not squeeze the others */
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
 }
 .plCover .plMosaic img {
   width: 100%;
