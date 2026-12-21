@@ -216,6 +216,7 @@ function playlistView(array $p): array {
         "songs"   => array_values($p['songs']),
         "count"   => count($p['songs']) - count($missing),
         "missing" => $missing,
+        "cover_songs" => empty($p['image']) ? playlistCoverSongs($p['songs'], $library) : [],
         "updated" => $p['updated'] ?? null,
         "description" => (string) ($p['description'] ?? ''),
         // Cache-busting token for the image URL, or null without an image
@@ -223,6 +224,17 @@ function playlistView(array $p): array {
         // Where the image's square is in the original (imagecrop.js)
         "image_crop" => $p['imageCrop'] ?? null,
     ] + playlistAccessView($p);
+}
+
+/** The first four songs with a cover, for the playlist's cover mosaic. */
+function playlistCoverSongs(array $songs, array $library): array {
+    $found = [];
+    foreach ($songs as $song) {
+        if (!isset($library[$song]) || !songHasCover($library[$song])) continue;
+        $found[] = $song;
+        if (count($found) === 4) break;
+    }
+    return $found;
 }
 
 /** Ownership and sharing, as the browser sees it. */
@@ -354,8 +366,6 @@ function listPlaylists(): void {
     $lists = [];
     foreach (playlistsVisible() as $p) {
         $view = playlistView($p);
-        // The first songs in the library, for the sidebar's cover mosaic
-        $view['cover_songs'] = array_slice(array_values(array_diff($view['songs'], $view['missing'])), 0, 4);
         unset($view['songs']);
         $view['missing'] = count($view['missing']);
         $lists[] = $view;
@@ -401,6 +411,54 @@ function getPlaylist($id): void {
     $p = playlistRead($id);
     if ($p === null) playlistNotFound();
     apiResponse("success", "ok", playlistView($p));
+}
+
+/** Totals for the playlist info dialog: playing time, size, file types, longest and shortest song. */
+function playlistInfo($id): void {
+    $id = playlistRequireId($id);
+    $p = playlistRead($id);
+    if ($p === null) playlistNotFound();
+    $saved   = is_file(playlistPath($id));
+    $library = musicLibrary();
+    $count = $seconds = $timed = $bytes = 0;
+    $formats = [];
+    $longest = $shortest = null;
+    foreach ($p['songs'] as $song) {
+        if (!isset($library[$song])) continue;
+        $path = $library[$song];
+        $count++;
+        $size   = (int) @filesize($path);
+        $bytes += $size;
+        $type   = strtoupper(pathinfo($path, PATHINFO_EXTENSION));
+        $formats[$type] ??= ["type" => $type, "count" => 0, "bytes" => 0];
+        $formats[$type]["count"]++;
+        $formats[$type]["bytes"] += $size;
+
+        $meta = getSongMeta($path);
+        [$min, $sec] = array_map('intval', explode(':', $meta['duration'])) + [0, 0];
+        $length = $min * 60 + $sec;
+        if ($length <= 0) continue; // unreadable: no known length
+        $timed++;
+        $seconds += $length;
+        $entry = ["song" => $song, "title" => $meta['title'] !== '' ? $meta['title'] : pathinfo($song, PATHINFO_FILENAME), "seconds" => $length];
+        if ($longest === null || $length > $longest["seconds"]) $longest = $entry;
+        if ($shortest === null || $length < $shortest["seconds"]) $shortest = $entry;
+    }
+    usort($formats, function ($a, $b) { return $b["count"] <=> $a["count"]; });
+    apiResponse("success", "ok", [
+        "id"       => $id,
+        "count"    => $count,
+        "missing"  => count($p['songs']) - $count,
+        "seconds"  => $seconds,
+        "timed"    => $timed, // songs with a known length
+        "bytes"    => $bytes,
+        "formats"  => $formats,
+        "longest"  => $longest,
+        "shortest" => $shortest,
+        // Favorites without a file yet: no dates
+        "created"  => $saved ? $p['created'] ?? null : null,
+        "updated"  => $saved ? $p['updated'] ?? null : null,
+    ]);
 }
 
 /** Share a playlist with everyone (read-only, or editable with $collab). Owner only. */
@@ -725,11 +783,103 @@ function exportPlaylist($id): void {
         $lines[] = "$scheme://$host$base/" . songUrl($song) . $token;
     }
 
-    $filename = preg_replace('/[^\w\- ]+/u', '', $p['name']) ?: 'playlist';
-    header('Content-Type: audio/x-mpegurl; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '.m3u"; filename*=UTF-8\'\'' . rawurlencode($p['name']) . '.m3u');
-    header('X-Content-Type-Options: nosniff');
+    playlistSendDownloadHeaders($p, 'audio/x-mpegurl; charset=utf-8', 'm3u');
     echo implode("\n", $lines) . "\n";
+    exit;
+}
+
+/** Safe file stem and Content-Disposition for a playlist download. */
+function playlistSendDownloadHeaders(array $p, string $type, string $ext): void {
+    $filename = preg_replace('/[^\w\- ]+/u', '', $p['name']) ?: 'playlist';
+    header('Content-Type: ' . $type);
+    header('Content-Disposition: attachment; filename="' . $filename . '.' . $ext . '"; filename*=UTF-8\'\'' . rawurlencode($p['name']) . '.' . $ext);
+    header('X-Content-Type-Options: nosniff');
+}
+
+/** Zip entry name: playlist order as a number prefix, nested keys keep their folders. */
+function playlistZipEntry(int $n, int $pad, string $song): string {
+    $song = str_replace('\\', '/', $song);
+    $base = basename($song);
+    $dir  = str_contains($song, '/') ? substr($song, 0, strrpos($song, '/')) : '';
+    $file = str_pad((string) $n, $pad, '0', STR_PAD_LEFT) . ' - ' . $base;
+    return $dir === '' ? $file : $dir . '/' . $file;
+}
+
+/** Keep zip names unique if two entries would otherwise collide. */
+function playlistZipUnique(string $name, array &$used): string {
+    if (!isset($used[$name])) {
+        $used[$name] = true;
+        return $name;
+    }
+    $ext  = pathinfo($name, PATHINFO_EXTENSION);
+    $stem = $ext !== '' ? substr($name, 0, -strlen($ext) - 1) : $name;
+    $i = 2;
+    do {
+        $try = $stem . ' (' . $i . ')' . ($ext !== '' ? '.' . $ext : '');
+        $i++;
+    } while (isset($used[$try]));
+    $used[$try] = true;
+    return $try;
+}
+
+/** Send the playlist's audio files as a zip (not JSON). */
+function downloadPlaylist($id): void {
+    $id = playlistRequireId($id);
+    $p = playlistRead($id);
+    if ($p === null) playlistNotFound();
+    if (!class_exists('ZipArchive')) {
+        apiResponse("error", "Downloading a playlist needs the PHP zip extension.");
+    }
+
+    $library = musicLibrary();
+    $files = [];
+    foreach ($p['songs'] as $song) {
+        if (!isset($library[$song])) continue;
+        $path = songPath($song);
+        if ($path === null || !is_readable($path)) continue;
+        $files[] = [$song, $path];
+    }
+    if (!$files) {
+        apiResponse("error", $p['songs'] ? "None of the songs in this playlist are in the library." : "This playlist has no songs.");
+    }
+
+    $tmp = tempnam(sys_get_temp_dir(), 'mp3pl');
+    if ($tmp === false) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+    register_shutdown_function(static function () use ($tmp): void {
+        if (is_file($tmp)) @unlink($tmp);
+    });
+
+    $zip = new ZipArchive();
+    if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+
+    $pad  = max(2, strlen((string) count($files)));
+    $used = [];
+    $flags = ZipArchive::FL_OVERWRITE | ZipArchive::FL_ENC_UTF_8;
+    foreach ($files as $i => [$song, $path]) {
+        $entry = playlistZipUnique(playlistZipEntry($i + 1, $pad, $song), $used);
+        if ($entry === '' || str_contains($entry, '..')) continue;
+        if (!$zip->addFile($path, $entry, 0, 0, $flags)) {
+            $zip->close();
+            apiResponse("error", "The playlist could not be packed.");
+        }
+        $zip->setCompressionName($entry, ZipArchive::CM_STORE);
+    }
+    if (!$zip->close() || !is_file($tmp) || filesize($tmp) === 0) {
+        apiResponse("error", "The playlist could not be packed.");
+    }
+
+    session_write_close();
+    set_time_limit(0);
+    while (ob_get_level()) ob_end_clean();
+    playlistSendDownloadHeaders($p, 'application/zip', 'zip');
+    header('Content-Length: ' . filesize($tmp));
+    header('Cache-Control: private, no-store');
+    readfile($tmp);
+    @unlink($tmp);
     exit;
 }
 

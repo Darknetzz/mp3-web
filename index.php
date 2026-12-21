@@ -26,6 +26,7 @@ $me = currentUser();
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-bs5@3.1.8/js/dataTables.bootstrap5.min.js" integrity="sha384-2JCJ65zPWIsFF9Flk2ZSwukEbtRkZygX6+sTerFFqbL7dwPDVsMf2FR3r3XDAub0" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons@4.1.4/js/dataTables.buttons.min.js" integrity="sha384-RlrRYdhbKJjszH4xMfbJwGszbO+bM6ptOYW1lqORYh+g2JZaxA8D+CwxSVq/zyi+" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons-bs5@4.1.4/js/buttons.bootstrap5.min.js" integrity="sha384-hHInxvsn5D3K6vnAgjuiSpnXcnLKxNnMDzSqfgEIbLWrwbx+hG5C+wBEGARfUeSU" crossorigin="anonymous"></script>
+    <script src="timeago.js?v=<?= @filemtime(__DIR__ . '/timeago.js') ?>"></script>
     <script src="songtable.js?v=<?= @filemtime(__DIR__ . '/songtable.js') ?>"></script>
     <link rel="stylesheet" href="assets/icons/table.css?v=<?= @filemtime(__DIR__ . '/assets/icons/table.css') ?>">
 
@@ -154,6 +155,7 @@ $columns = [
     "field"    => "date",
     "visible"  => false,
     "align"    => null,
+    "formatter" => "dateFormatter",
   ],
   "favorite" => [
     "name"      => "",

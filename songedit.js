@@ -299,9 +299,9 @@
 
     var log = job.log || [];
     panel.find(".metaJobLogWrap").prop("hidden", !log.length);
-    panel.find(".metaJobLog").text(log.slice().reverse().map(function (l) {
-      if (!Array.isArray(l)) return String(l);
-      return new Date(l[0] * 1000).toLocaleTimeString() + "  " + l[1];
+    panel.find(".metaJobLog").html(log.slice().reverse().map(function (l) {
+      if (!Array.isArray(l)) return esc(l);
+      return relTime(l[0]) + "  " + esc(l[1]);
     }).join("\n"));
 
     renderUnknown(d.library || { notFound: [], unchecked: 0 });

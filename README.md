@@ -40,7 +40,7 @@ Taken with a generated demo library.
 - [x] Remembers the current song, position, loop and shuffle across page refreshes
 - [x] **One player on all your devices**: pick up on your phone what the PC plays, and control it from there (see [Your devices](#your-devices))
 - [x] **Listen together**: shared sessions where every device plays the same song in sync (see below)
-- [x] **Playlists** and **Favorites**, shared on the server, with drag-to-reorder and M3U import/export (see below)
+- [x] **Playlists** and **Favorites**, shared on the server, with drag-to-reorder, zip download and M3U import/export (see below)
 - [x] Queue ("Add to queue" and "Play next"), shuffle and loop
 - [x] **Previous** works like other players: after 3 seconds it restarts the song; otherwise it goes back to the song actually played before (a play history, also with shuffle on), and Next then retraces the songs you stepped back from
 - [x] **Queue panel**: a side panel with what's playing now, your queue and what plays next (see below)
@@ -224,9 +224,15 @@ Where there is no account to share playback with, the button opens the speaker p
 
 ### Android app
 
-[mp3-web-android](https://gitlab.roste.org/kriss/mp3-web-android) shows this site in an app. While casting, the
+[mp3-web-android](https://gitlab.roste.org/mp3-web/mp3-web-android) shows this site in an app. While casting, the
 phone's volume keys change the speaker's volume, also when the phone is locked. Android browsers get a download
 link on the sign-in page and in the user menu.
+
+### Desktop app
+
+[mp3-web-desktop](https://gitlab.roste.org/mp3-web/mp3-web-desktop) shows this site in an app for Linux and Windows.
+The music plays on when its window is closed, and the tray icon has play, pause, next and previous. It casts to
+speakers too.
 
 ### Accounts and sign-in
 
@@ -304,8 +310,9 @@ between **All songs**, **Favorites** and your playlists.
   *Add to Favorites*. The heart next to a song, or next to the title in the player, toggles Favorites.
 - **Play** or **Shuffle** a playlist from its header, or add all of it to the queue. Next, previous and shuffle stay
   inside the playlist you started from, even if you switch the list to another view.
+- **See the totals** (songs, playing time, file size, file types) with *Playlist info* in the playlist's ⋯ menu.
 - **Reorder** by dragging songs (when the list isn't sorted or searched), or with *Move up* / *Move down* in the ⋯ menu.
-- **Rename**, **export** (`.m3u` with links to the songs, playable in e.g. VLC) or **delete** from the playlist's ⋯ menu.
+- **Rename**, **download songs** (a zip of the audio files), **export** (`.m3u` with links to the songs, playable in e.g. VLC) or **delete** from the playlist's ⋯ menu.
 - Playlists and Favorites are **your own**. To share a playlist, pick *Sharing* in its ⋯ menu: *Everyone can listen*
   (others see it, marked with the share icon and your name, read-only) or *Everyone can edit*. Only the owner can
   change sharing or delete it. Favorites can't be shared.
@@ -315,7 +322,7 @@ between **All songs**, **Favorites** and your playlists.
 ## Requirements
 
 - PHP 8.x with a web server (Apache, nginx + PHP-FPM, etc.)
-- PHP extensions: `mbstring` and `pdo_sqlite` (required), `curl` (lyrics), `gd` (optional: resizes cover art; without it covers are sent at full size)
+- PHP extensions: `mbstring` and `pdo_sqlite` (required), `zip` (playlist song download), `curl` (lyrics), `gd` (optional: resizes cover art; without it covers are sent at full size)
 - `ffmpeg` (optional: keeps animated GIF and WebP covers moving; without it they become stills)
 - [Composer](https://getcomposer.org/) (dependencies: `vlucas/phpdotenv`, `wapmorgan/mp3info`, `james-heinrich/getid3`)
 - Write access for the web server user to:
@@ -332,7 +339,7 @@ between **All songs**, **Favorites** and your playlists.
 
 The [Dockerfile](Dockerfile) builds a `php:8.3-apache` image, clones the `main` branch of this repo (so the image
 always contains the latest `main`, not your local checkout) and runs `composer install`. It also installs the `gd`,
-`intl`, `zip`, `pdo_mysql` and `mysqli` extensions; only `gd` is used by the app.
+`intl`, `zip`, `pdo_mysql` and `mysqli` extensions; `gd` and `zip` are used by the app.
 
 ```bash
 # Get the Dockerfile
@@ -526,12 +533,13 @@ VERSION  = "vX.Y.Z"
 | `cover.php` | Cover art endpoint (`?file=<song key>&size=sm\|lg`), cached in `cache/covers/` |
 | `sessions.php` | Listening sessions: storage (locked JSON files), membership, host handover, sync API |
 | `playersync.php`, `playersync.js` | One player per account: the active device's state, commands from the others, moving playback |
-| `playlists.php` | Playlists and Favorites: storage (locked JSON files), M3U import/export |
+| `playlists.php` | Playlists and Favorites: storage (locked JSON files), zip download, M3U import/export |
 | `lyrics.php` | Lyrics lookup on LRCLIB (ID3 tags / file name matching) with a disk cache |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
 | `songedit.php` | Edited song info: app overrides (`metadata/`) and writing ID3 tags with getID3 |
+| `timeago.js` | Dates as relative time, with the full date on hover |
 | `songedit.js` | Song editor dialog and the *Fetch metadata* panel in Settings |
 | `auth.php` | Accounts: SQLite storage, sign-in, remember-me, setup, media tokens, user management |
 | `login.php`, `setup.php` | Sign-in page and first-run setup screen |
@@ -570,8 +578,8 @@ All actions live in `api.php`. Responses are JSON shaped like
 `{ "status": "success" | "error" | "conflict", "statuscode": 0 | 1, "response": "<message, may contain HTML>", "data": {...} }`
 (`statuscode` is `1` only for `error`). `conflict` is returned by `sessionUpdate` and `reorderPlaylist` when the
 `if_version` you sent is out of date, and by `playerSync` when another device is active; `data` then holds the
-current state. `exportPlaylist` is the exception: it
-returns an `.m3u` file.
+current state. `exportPlaylist` and `downloadPlaylist` are the exceptions: they
+return an `.m3u` file and a zip of the playlist's songs.
 
 The action is passed as `action` in the query string or POST body. Actions marked POST require a POST with a valid
 `csrf_token` (from the PHP session; the frontend sends it automatically). Every action except `login`, `logout`,
@@ -619,6 +627,7 @@ setting is `demo`, every action returns an error.
 | `setUserPrefs` | POST | `prefs` (JSON object) | Save session defaults: `session_allow_all`, `session_public`, `session_name`, `session_share_playback`. Unknown keys are ignored; returns the full set |
 | `listPlaylists` | GET | | Playlist summaries |
 | `getPlaylist` | GET | `id` | One playlist's songs (`favorites` is the built-in Favorites list) |
+| `playlistInfo` | GET | `id` | A playlist's totals: songs, playing time, size, file types, longest and shortest song |
 | `createPlaylist` | POST | `name`, optional `songs[]` | Create a playlist |
 | `renamePlaylist` | POST | `id`, `name` | Rename a playlist |
 | `deletePlaylist` | POST | `id` | Delete a playlist |
@@ -627,6 +636,7 @@ setting is `demo`, every action returns an error.
 | `reorderPlaylist` | POST | `id`, `songs[]`, `if_version` | Set a new order; `conflict` if the playlist changed meanwhile |
 | `toggleFavorite` | POST | `song` | Add or remove a song from Favorites |
 | `exportPlaylist` | GET | `id` | Download the playlist as `.m3u` |
+| `downloadPlaylist` | GET | `id` | Download the playlist's audio files as a zip |
 | `importPlaylist` | POST | `playlist` (file, max 1 MB) | Create a playlist from an `.m3u` / `.m3u8` upload |
 | `lyrics` | GET | `song` | `found`, `synced` (`[[seconds, line], …]`), `plain`, `instrumental`, `match` |
 

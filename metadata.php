@@ -323,6 +323,29 @@ function metaHasEmbeddedCover(string $path): bool {
     return metaEmbeddedCover($path) !== null;
 }
 
+/** Would cover.php show a cover for this song? Answers from its cache when it can.
+ *  Reading the files of songs it hasn't seen may take a second per request in
+ *  total; after that they count as "no cover" until a later request. */
+function songHasCover(string $path): bool {
+    static $spent = 0.0;
+    if (songOverrideCoverFile($path) || metaCoverFile($path)) return true;
+    $dir     = __DIR__ . '/cache/covers';
+    $base    = $dir . '/' . songMetaCacheKey($path);
+    $version = songCoverVersion($path);
+    foreach (['sm', 'lg'] as $size) {
+        foreach (['jpg' => true, 'none2' => false, 'png' => true, 'gif' => true, 'webp' => true] as $ext => $has) {
+            if (is_file("$base-$size.$ext") && filemtime("$base-$size.$ext") >= $version) return $has;
+        }
+    }
+    if ($spent > 1) return false;
+    $start = microtime(true);
+    $has   = metaHasEmbeddedCover($path);
+    $spent += microtime(true) - $start;
+    // A cover that is found gets cached by cover.php when the page shows it.
+    if (!$has && (is_dir($dir) || @mkdir($dir, 0775, true))) @touch("$base-sm.none2");
+    return $has;
+}
+
 /** Look a song up. Returns the record to cache; throws MetaNetworkError. */
 function metaLookup(string $path): array {
     $duration = null;

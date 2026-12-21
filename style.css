@@ -1355,11 +1355,91 @@ body.player-top .toast-container {
   background: var(--tblr-bg-surface);
   color: var(--tblr-body-color);
   border-radius: 999px;
-  padding: 0.35rem 0.85rem;
+  padding: 0.3rem 0.9rem 0.3rem 0.4rem;
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   white-space: nowrap;
   cursor: pointer;
+}
+/* The two buttons in an entry: the cover plays, the rest opens */
+.plPlay,
+.plOpen {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.plPlay {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: 6px;
+}
+.plOpen {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.plPlay:focus-visible,
+.plOpen:focus-visible {
+  outline: 2px solid var(--tblr-primary);
+  outline-offset: 2px;
+}
+.plPlayIcon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .5);
+  color: #fff;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.plPlayIcon .lucide { width: 50%; height: 50%; }
+.plPill:hover .plPlayIcon,
+.plPlay:focus-visible .plPlayIcon { opacity: 1; }
+@media (hover: none) {
+  .plPill .plPlayIcon { opacity: 1; background: rgba(0, 0, 0, .35); }
+}
+.plPlayIcon .icon-pause,
+body.songIsPlaying .plCurrent .plPlayIcon .icon-play { display: none; }
+body.songIsPlaying .plCurrent .plPlayIcon .icon-pause { display: inline-block; }
+
+/* The entry the music comes from: green name and bars, which move while it plays */
+.plPill.plCurrent:not(.active) { border-color: var(--tblr-success); }
+.plPill.plCurrent:not(.active) .plName { color: var(--tblr-success); }
+.plBars {
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+  height: 0.9rem;
+}
+.plCurrent .plBars { display: inline-flex; }
+.plBars i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--tblr-success);
+  transform: scaleY(.3);
+  transform-origin: bottom;
+}
+body.songIsPlaying .plBars i { animation: plBars 1s ease-in-out infinite alternate; }
+body.songIsPlaying .plBars i:nth-child(2) { animation-duration: .7s; animation-delay: -.4s; }
+body.songIsPlaying .plBars i:nth-child(3) { animation-duration: .85s; animation-delay: -.6s; }
+@keyframes plBars {
+  from { transform: scaleY(.25); }
+  to   { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.songIsPlaying .plBars i { animation: none !important; transform: scaleY(.6); }
+  body.songIsPlaying .plBars i:nth-child(2) { transform: scaleY(1); }
 }
 .plPill:hover {
   border-color: color-mix(in oklab, var(--tblr-border-color) 50%, var(--tblr-body-color));
@@ -1374,9 +1454,8 @@ body.player-top .toast-container {
   opacity: 0.65;
   font-size: 0.8rem;
 }
-.plPill.plFav .lucide { color: #e5484d; }
-.plPill.plFav.active .lucide { color: inherit; }
 .plPill.plAdd {
+  padding-left: 0.85rem;
   border-style: dashed;
   background: transparent;
 }
@@ -1410,8 +1489,8 @@ body.player-top .toast-container {
     min-width: 0;
   }
   body.nav-sidebar .sideNav {
-    flex: 0 0 240px;
-    width: 240px;
+    flex: 0 0 290px;
+    width: 290px;
     margin-right: 0 !important;
     position: sticky;
     top: 1rem;
@@ -1443,11 +1522,16 @@ body.player-top .toast-container {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    padding: 0.5rem 0.6rem;
+    padding: 0.4rem 0.6rem 0.4rem 0.4rem;
+    gap: 0.75rem;
     text-align: left;
+    font-size: 1rem;
     font-weight: 500;
   }
-  body.nav-sidebar .sideNav .plPill > span:not(.plCount) {
+  body.nav-sidebar .sideNav .plOpen {
+    align-self: stretch;
+  }
+  body.nav-sidebar .sideNav .plName {
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1462,10 +1546,16 @@ body.player-top .toast-container {
     color: var(--tblr-body-color);
     font-weight: 600;
   }
-  body.nav-sidebar .sideNav .plPill.plFav.active .lucide {
-    color: #e5484d;
+  body.nav-sidebar .sideNav .plCurrent .plName {
+    color: var(--tblr-success);
+    font-weight: 600;
+  }
+  body.nav-sidebar .sideNav .plPill .plThumb {
+    width: 48px;
+    height: 48px;
   }
   body.nav-sidebar .sideNav .plPill.plAdd {
+    padding: 0.6rem;
     margin-top: 0.4rem;
     border: 1px dashed var(--tblr-border-color);
     color: var(--tblr-secondary);
@@ -1593,14 +1683,6 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 }
 
 /* Playlist images, pins and the pinned / other divider */
-.plPill .plThumb {
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 4px;
-  object-fit: cover;
-  flex: 0 0 auto;
-}
-.plThumb .plCoverIcon .lucide { width: 75%; height: 75%; }
 .plPill .plPinIcon,
 .plTitle .plPinIcon {
   width: 0.8em;
@@ -1650,6 +1732,15 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
   color: var(--tblr-secondary);
   cursor: pointer;
 }
+/* In the playlist list */
+.plPill .plThumb {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.plPill.active .plThumb { color: inherit; }
+.plThumb .plCoverIcon .lucide { width: 50%; height: 50%; }
 .plCover > img,
 .plCover .plMosaic {
   position: absolute;
@@ -2924,8 +3015,12 @@ a.siChip {
 .profileSide { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .profileNoPlay { width: 32px; flex-shrink: 0; }
 .profileDay { margin: 1rem 0 .25rem; font-size: .8rem; }
+.profileDay::first-letter { text-transform: uppercase; }
 .profileMore { margin-top: 1rem; }
 @media (max-width: 767.98px) {
   .profileColumns { grid-template-columns: 1fr; }
   .profileRange { display: flex; }
 }
+
+/* Relative dates (timeago.js) */
+.relTime { white-space: nowrap; }

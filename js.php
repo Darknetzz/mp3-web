@@ -161,6 +161,49 @@
   }
   window.skipBadSpot = skipBadSpot;
 
+  // A song that doesn't load here (file gone, server or network trouble). Try it
+  // once more, then move on to the next one. A few songs in a row means the
+  // trouble isn't the song: stop instead of running through the whole queue.
+  var LOAD_RETRY_MS   = 2000;
+  var LOAD_FAILS_MAX  = 3; // songs in a row
+  var loadFail = { song: null, songs: 0, timer: null };
+  function songLoadFailed(at) {
+    if (player.isRemote() || !songName) return;
+    var a = player.audio(), song = songName, loadedAt = player.loadedAt;
+    clearTimeout(loadFail.timer);
+    var retried = loadFail.song === song;
+    loadFail.timer = setTimeout(function() {
+      // Another song, a reload, Pause or a speaker came in between
+      if (player.isRemote() || songName !== song || player.loadedAt !== loadedAt || a.paused) return;
+      if (!retried) {
+        console.warn("Player: " + song + " didn't load, trying again");
+        loadFail.song = song;
+        player.load(song, { startTime: at, autoplay: true });
+        return;
+      }
+      loadFail.song = null;
+      loadFail.songs++;
+      var title = $("<div>").text(songTitle(currentIndex) || song).html();
+      // Listening along in a session: it may play fine for the others, so leave the session alone.
+      if (window.sessionSync && sessionSync.active() && !sessionSync.isHost()) {
+        showToast(title + " couldn't be loaded on this device.", "warning");
+        return;
+      }
+      if (loop || !autoplayNext || loadFail.songs >= LOAD_FAILS_MAX) {
+        showToast(loadFail.songs >= LOAD_FAILS_MAX
+          ? "Playback stopped: " + loadFail.songs + " songs in a row couldn't be loaded. Check the connection and the music folder."
+          : title + " couldn't be loaded.", "danger");
+        loadFail.songs = 0;
+        player.pause();
+        setPlayingUI(false);
+        sessionChanged({ playing: false });
+        return;
+      }
+      showToast(title + " couldn't be loaded. Playing the next song.", "warning");
+      onSongEnded();
+    }, retried ? 0 : LOAD_RETRY_MS);
+  }
+
   /* ─────────────────────────── FUNCTION: songUrl ──────────────────────────── */
   // Absolute, encoded URL for a song (Cast devices need an absolute URL).
   // stream.php serves it, since music folders can be outside the web root.
@@ -331,6 +374,7 @@
       window.waveform.setPlaying(isPlaying);
     }
     if (window.songInfoPanel) songInfoPanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
     // Keeps media keys working while casting (see cast.js)
     if (window.castKeepAlive) {
       window.castKeepAlive.update(isPlaying);
@@ -757,6 +801,7 @@
     if (window.playlistsUI) playlistsUI.songChanged();
     if (window.songInfoPanel) songInfoPanel.refresh();
     if (window.queuePanel) queuePanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
   }
 
   /* ─────────────────────────── FUNCTION: playSong ─────────────────────────── */
@@ -1047,6 +1092,7 @@
   // the queue panel (queue.js) and the speaker's queue while casting.
   function queueChanged() {
     if (window.queuePanel) queuePanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
     if (window.castQueue) castQueue.sync();
   }
 
@@ -1334,6 +1380,7 @@
       if (body.data("loaded")) return;
       $.get("changelog.php").done(function(html) {
         body.html(html).data("loaded", true);
+        relTime.refresh(body[0]);
       }).fail(function() {
         body.html('<p class="text-danger">Could not load the changelog.</p>');
       });
@@ -1570,9 +1617,22 @@
     $(audioElement).on('error', function() {
       var err = audioElement.error;
       if (player.isRemote() || audioElement.hasAttribute("src")) return;
-      if (!err || err.code !== err.MEDIA_ERR_DECODE || !playing) return;
+      if (!err || !playing) return;
       var at = audioElement.currentTime || player.lastTime || 0;
+      if (err.code === err.MEDIA_ERR_NETWORK) songLoadFailed(at); // the connection broke while playing
+      if (err.code !== err.MEDIA_ERR_DECODE) return;
       setTimeout(function() { skipBadSpot(at, "this device"); }, 0);
+    });
+    // A song that doesn't load at all fires "error" on its <source>, not on the <audio>.
+    $("#audioSource").on('error', function() {
+      if (!$(this).attr("src") || audioElement.hasAttribute("src")) return;
+      songLoadFailed(player.pendingStart || player.lastTime || 0);
+    });
+    $(audioElement).on('playing', function() {
+      if (audioElement.hasAttribute("src")) return;
+      clearTimeout(loadFail.timer);
+      loadFail.song = null;
+      loadFail.songs = 0;
     });
 
     /* ─────────────────────────────── NOTE: Play ─────────────────────────────── */

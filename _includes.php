@@ -26,7 +26,7 @@
         }
     }
 
-    const ANDROID_APP_URL = 'https://gitlab.roste.org/kriss/mp3-web-android/-/releases/permalink/latest/downloads/mp3-web.apk';
+    const ANDROID_APP_URL = 'https://gitlab.roste.org/mp3-web/mp3-web-android/-/releases/permalink/latest/downloads/mp3-web.apk';
 
     $env     = $_ENV['ENV'];
     $version = $_ENV['VERSION'];

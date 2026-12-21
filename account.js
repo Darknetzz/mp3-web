@@ -186,7 +186,7 @@
         '<option value="admin"' + (u.role === "admin" ? " selected" : "") + '>Admin</option></select>';
     }
     function when(ts) {
-      return ts ? new Date(ts * 1000).toLocaleDateString() : "never";
+      return relTime(ts) || "never";
     }
     function render(list) {
       if (!list.length) {
@@ -198,7 +198,7 @@
         return '<div class="userRow" data-id="' + u.id + '">' +
           userAvatarHtml(u.id, u.display_name, u.avatar, self ? "myAvatar" : "") +
           '<div class="userInfo"><div class="settingName">' + esc(u.display_name) + (self ? ' <span class="badge bg-green-lt">you</span>' : '') + '</div>' +
-          '<div class="settingDesc">' + esc(u.username) + ' · last sign-in ' + esc(when(u.last_login)) + '</div></div>' +
+          '<div class="settingDesc">' + esc(u.username) + ' · last sign-in ' + when(u.last_login) + '</div></div>' +
           '<div class="userActions">' + roleSelect(u) +
           '<button type="button" class="btn btn-sm btn-ghost-secondary btn-icon userResetPw" title="Set a new password" aria-label="Set a new password for ' + esc(u.username) + '">' + lucideIcon("key-round") + '</button>' +
           (self ? '' : '<button type="button" class="btn btn-sm btn-ghost-danger btn-icon userDelete" title="Delete user" aria-label="Delete ' + esc(u.username) + '">' + lucideIcon("trash-2") + '</button>') +

@@ -91,10 +91,11 @@
   })();
 
   /* ─────────────────────────────── This device ────────────────────────────── */
-  var inApp = !!window.mp3webBridge;
+  var inApp     = !!window.mp3webBridge;  // the Android app
+  var inDesktop = !!window.mp3webDesktop; // the desktop app
   // Per tab, so that a reload stays the same device. The app has one page, and
   // forgets its tab when it closes.
-  var idStore = inApp ? localStorage : sessionStorage;
+  var idStore = inApp || inDesktop ? localStorage : sessionStorage;
 
   function newId() {
     var id = "";
@@ -112,6 +113,7 @@
              /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" :
              /Linux/.test(ua) ? "Linux" : "";
     if (inApp) return "Android app";
+    if (inDesktop) return "Desktop app" + (os ? " on " + os : "");
     var browser = /Edg/.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox|FxiOS/.test(ua) ? "Firefox" :
                   /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser";
     return browser + (os ? " on " + os : "");

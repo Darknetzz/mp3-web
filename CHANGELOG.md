@@ -6,6 +6,32 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-21
+
+### Added
+
+- **Desktop app:** [the app](https://gitlab.roste.org/mp3-web/mp3-web-desktop) for Linux and Windows shows up in the
+  devices list under its own name.
+- **Playlist info:** *Playlist info* in a playlist's ⋯ menu shows the number of songs, total time, total size,
+  file types, average length, the longest and shortest song, and when it was created and changed. The playlist
+  header shows the total time too.
+- **Play from the playlist list:** hover a playlist (or *All songs*) and click its cover to play or pause it.
+- **What's playing in the playlist list:** the playlist the music comes from has a green name and moving bars.
+- **Download songs:** *Download songs* in a playlist's ⋯ menu saves its audio files as a zip, numbered in playlist order.
+
+### Changed
+
+- **Relative dates:** dates and times are shown as "5 minutes ago" or "yesterday". Hover one to see the full date and time.
+- **Bigger playlist list:** larger covers and text in the sidebar, which is a little wider.
+- **What's new:** the *Project page* button has a GitHub icon and an outlined, rounded style.
+
+### Fixed
+
+- **Playlist cover mosaic:** it only uses songs that have a cover, so there are no more empty squares.
+- *Play* in a playlist's right-click menu did nothing if the playlist hadn't been opened yet.
+- **Songs that don't load:** the player got stuck at 0:00 when a song couldn't be loaded (a missing file, or a server or
+  network problem). It now tries once more, then plays the next song. After three failures in a row it stops.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added
@@ -36,7 +62,7 @@ One player shared by all your devices, listening history and profiles, drag-and-
 - **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
   others show the same song, position and queue and work as a remote. The devices button in the playbar
   moves the music between them, and to a speaker. *Play separately on this device* gives a browser or phone its own player.
-- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
+- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/mp3-web/mp3-web-android)
   on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
   also when the phone is locked.
 - **Listening history and profile:** turn on "Keep my listening history" under Settings → Account, and your
@@ -322,7 +348,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.3.0...dev
+[2.3.0]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0

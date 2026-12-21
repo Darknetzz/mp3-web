@@ -291,7 +291,7 @@
        .on("mouseleave focusout", ".profileBarSlot", function () { stats.find(".profileTip").prop("hidden", true); });
 
   function renderStats(d) {
-    modal.find(".profileSince").text(d.member_since ? "Member since " + new Date(d.member_since * 1000).toLocaleDateString(undefined, { year: "numeric", month: "long" }) : "");
+    modal.find(".profileSince").html(d.member_since ? "Joined " + relTime(d.member_since) : "");
     modal.find(".profileOff").prop("hidden", d.track_history);
     modal.find(".profileRange").toggle(!!d.first_play);
     if (!d.first_play) {
@@ -347,12 +347,16 @@
       if (first) { history.empty(); lastDay = null; }
       res.data.plays.forEach(function (p) {
         var at  = new Date(p.at * 1000);
-        var day = at.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        // A heading per day, or per "2 months ago" further back
+        var date = at.getFullYear() + "-" + String(at.getMonth() + 1).padStart(2, "0") + "-" + String(at.getDate()).padStart(2, "0");
+        var heading = $('<h3 class="profileDay text-secondary"></h3>').html(relTime(date));
+        var day = heading.text();
         if (day !== lastDay) {
-          history.append($('<h3 class="profileDay text-secondary"></h3>').text(day), '<ul class="profileList"></ul>');
+          if (/month|year/.test(day)) heading.text(day); // several days: no single date to show
+          history.append(heading, '<ul class="profileList"></ul>');
           lastDay = day;
         }
-        history.children("ul").last().append(songRow(p, at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+        history.children("ul").last().append(songRow(p, relTime(p.at)));
       });
       nextPage = res.data.next;
       more.prop("hidden", !nextPage);
