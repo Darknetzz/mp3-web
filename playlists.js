@@ -217,9 +217,35 @@ function moreFormatter(value, row) {
   }
 
   /* ──────────────────────────────── Bar ──────────────────────────────────── */
+  // One entry: the cover, which plays or pauses, and the name, which opens it.
+  // thumb: HTML of the cover or icon; o: { cls, attrs, icons, count }
+  function pillHtml(id, name, thumb, o) {
+    var active = id === "library" ? view.type === "library" : view.type === "playlist" && view.id === id;
+    var art = '<span class="plThumb plCover">' + thumb + '</span>';
+    return '<div class="plPill' + (active ? " active" : "") + (o.cls || "") + '" data-view="' + esc(id) + '"' + (o.attrs || "") + '>' +
+           (+o.count ? '<button type="button" class="plPlay" data-name="' + attr(name) + '">' + art +
+             '<span class="plPlayIcon">' + lucideIcon("play", "filled") + lucideIcon("pause", "filled") + '</span></button>' : art) +
+           '<button type="button" class="plOpen"' + (active ? ' aria-current="true"' : "") + '><span class="plName">' + esc(name) + '</span>' +
+           (o.icons || "") + '<span class="plBars" aria-hidden="true"><i></i><i></i><i></i></span>' +
+           '<span class="plCount">' + o.count + '</span></button></div>';
+  }
+  function attr(str) {
+    return esc(str).replace(/"/g, "&quot;");
+  }
+
+  // Mark the entry the music comes from (playContext), playing or paused.
+  function updatePlayingPill() {
+    var from = !window.songName ? null : playContext.type === "playlist" ? String(playContext.id) : "library";
+    $("#playlistBar .plPill[data-view]").each(function () {
+      var current = String($(this).data("view")) === from;
+      var label = (current && playing ? "Pause " : "Play ") + $(this).find(".plPlay").attr("data-name");
+      $(this).toggleClass("plCurrent", current).find(".plPlay").attr({ title: label, "aria-label": label });
+    });
+  }
+
   function renderBar() {
-    var html = '<button type="button" class="plPill' + (view.type === "library" ? " active" : "") + '" data-view="library">' +
-               lucideIcon('list-music') + '<span>All songs</span><span class="plCount">' + (library ? library.length : "") + '</span></button>';
+    var html = pillHtml("library", "All songs", '<span class="plCoverIcon">' + lucideIcon("list-music") + '</span>',
+                        { count: library ? library.length : "" });
     var hasPinned = lists.some(function (p) { return p.pinned; });
     var divided = false;
     lists.forEach(function (p) {
@@ -228,23 +254,21 @@ function moreFormatter(value, row) {
         html += '<span class="plDivider" role="separator"></span>';
         divided = true;
       }
-      var active = view.type === "playlist" && view.id === p.id;
-      var icon = p.image ? '<img class="plThumb" src="' + esc(imageURL(p)) + '" alt="" loading="lazy">'
-               : isFav ? lucideIcon("heart", "filled")
-               : (p.cover_songs || []).length ? '<span class="plThumb plCover">' + coverHtml({ id: p.id, songs: p.cover_songs }) + '</span>'
-               : lucideIcon("list-video");
+      var thumb = coverHtml({ id: p.id, image: p.image, songs: isFav ? [] : p.cover_songs });
       var tip = p.name + (p.mine === false ? "\nBy " + (p.owner_name || "someone else") + (p.can_edit ? " · you can edit" : "") : p.shared ? "\nShared with everyone" : "") +
                 (p.description ? "\n" + p.description : "");
-      html += '<button type="button" class="plPill' + (active ? " active" : "") + (isFav ? " plFav" : "") + (p.pinned ? " plPinned" : "") + '"' +
-              ' data-view="' + esc(p.id) + '"' + (isFav ? "" : ' draggable="true"') + ' title="' + esc(tip) + '">' +
-              icon + '<span>' + esc(p.name) + '</span>' +
-              (p.pinned ? lucideIcon("pin", "plPinIcon") : "") +
-              (p.shared || p.mine === false ? lucideIcon("share-2", "plShareIcon") : "") +
-              '<span class="plCount">' + p.count + '</span></button>';
+      html += pillHtml(p.id, p.name, thumb, {
+        cls: (isFav ? " plFav" : "") + (p.pinned ? " plPinned" : ""),
+        attrs: (isFav ? "" : ' draggable="true"') + ' title="' + attr(tip) + '"',
+        icons: (p.pinned ? lucideIcon("pin", "plPinIcon") : "") +
+               (p.shared || p.mine === false ? lucideIcon("share-2", "plShareIcon") : ""),
+        count: p.count
+      });
     });
     html += '<button type="button" class="plPill plAdd" data-action="add-menu" aria-haspopup="menu" title="New or import playlist">' +
             lucideIcon('plus') + '<span>New playlist</span></button>';
     $("#playlistBar").html(html);
+    updatePlayingPill();
     if (window.queuePanel) queuePanel.refresh(); // playlist names may have changed
   }
 
@@ -553,16 +577,35 @@ function moreFormatter(value, row) {
   }
 
   /* ──────────────────────────────── Playback ─────────────────────────────── */
+  var playRequest = 0; // only the last playlist picked plays once it is loaded
   function playPlaylist(id, shuffled) {
-    var p = cache[id];
-    if (!p) return;
-    var ids = idsFor(p.songs);
-    if (!ids.length) return;
     if (window.sessionSync && sessionSync.blocks()) return sessionSync.denied();
+    var turn = ++playRequest;
+    var p = cache[id];
+    if (!p) {
+      if (window.sessionSync) sessionSync.unlockAudio(); // still inside the tap
+      loadPlaylist(id).then(function (loaded) {
+        if (loaded && turn === playRequest) playPlaylist(id, shuffled);
+      }, function () { showToast("Could not reach the server.", "danger"); });
+      return;
+    }
+    var ids = idsFor(p.songs);
+    if (!ids.length) return showToast("None of the songs in that playlist are in your library.", "warning");
     playContext = { type: "playlist", id: id };
     if (shuffled && !shuffle) toggleShuffle();
     if (!shuffled && shuffle) toggleShuffle();
     playSong(shuffled ? ids[Math.floor(Math.random() * ids.length)] : ids[0]);
+  }
+
+  // All songs, in the order of the library view.
+  function playLibrary() {
+    if (window.sessionSync && sessionSync.blocks()) return sessionSync.denied();
+    playRequest++;
+    playContext = { type: "library", id: null };
+    var ids = contextOrder();
+    if (!ids.length) return;
+    if (shuffle) toggleShuffle();
+    playSong(ids[0]);
   }
 
   /* ─────────────────────────────── Popup menu ────────────────────────────── */
@@ -1228,7 +1271,7 @@ function moreFormatter(value, row) {
 
   // Drag playlist pills to reorder them (Favorites stays first).
   dnd.sortable("#playlistBar", ".plPill[draggable=true]", {
-    text: function (el) { return $(el).text(); },
+    text: function (el) { return $(el).find(".plName").text(); },
     horizontal: function () { return $("#playlistBar").css("flex-direction") !== "column"; },
     onDrop: function (from, to, after) {
       movePlaylist(String($(from).data("view")), String($(to).data("view")), after);
@@ -1237,13 +1280,19 @@ function moreFormatter(value, row) {
   $("#playlistBar")
     .on("contextmenu", '.plPill[data-view]:not([data-view="library"])', function (e) {
       e.preventDefault();
-      playlistMenu(this, String($(this).data("view")), { x: e.clientX, y: e.clientY });
+      playlistMenu($(this).find(".plOpen")[0], String($(this).data("view")), { x: e.clientX, y: e.clientY });
     });
 
   /* ───────────────────────────── Event wiring ────────────────────────────── */
-  $("#playlistBar").on("click", ".plPill", function () {
+  $("#playlistBar").on("click", ".plPill", function (e) {
     var target = $(this).data("view");
     if ($(this).data("action") === "add-menu") return addMenu(this);
+    if ($(e.target).closest(".plPlay").length) {
+      if ($(this).hasClass("plCurrent")) toggleSong();
+      else if (target === "library") playLibrary();
+      else playPlaylist(String(target), false);
+      return;
+    }
     if (target === "library") showLibrary(); else showPlaylist(String(target));
   });
 
@@ -1297,6 +1346,8 @@ function moreFormatter(value, row) {
     },
     songOf: songOf,
     songChanged: updatePlayerHeart,
+    // What is playing, or where it was started from, changed (js.php).
+    playbackChanged: updatePlayingPill,
     // Songs were added to the library (js.php). Playlists may have listed them as missing.
     libraryChanged: function (songs) {
       renderBar();

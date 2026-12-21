@@ -11,6 +11,16 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Playlist info:** *Playlist info* in a playlist's ⋯ menu shows the number of songs, total time, total size,
   file types, average length, the longest and shortest song, and when it was created and changed. The playlist
   header shows the total time too.
+- **Play from the playlist list:** hover a playlist (or *All songs*) and click its cover to play or pause it.
+- **What's playing in the playlist list:** the playlist the music comes from has a green name and moving bars.
+
+### Changed
+
+- **Bigger playlist list:** larger covers and text in the sidebar, which is a little wider.
+
+### Fixed
+
+- *Play* in a playlist's right-click menu did nothing if the playlist hadn't been opened yet.
 
 ## [2.2.0] - 2026-12-21
 

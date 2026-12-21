@@ -331,6 +331,7 @@
       window.waveform.setPlaying(isPlaying);
     }
     if (window.songInfoPanel) songInfoPanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
     // Keeps media keys working while casting (see cast.js)
     if (window.castKeepAlive) {
       window.castKeepAlive.update(isPlaying);
@@ -757,6 +758,7 @@
     if (window.playlistsUI) playlistsUI.songChanged();
     if (window.songInfoPanel) songInfoPanel.refresh();
     if (window.queuePanel) queuePanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
   }
 
   /* ─────────────────────────── FUNCTION: playSong ─────────────────────────── */
@@ -1047,6 +1049,7 @@
   // the queue panel (queue.js) and the speaker's queue while casting.
   function queueChanged() {
     if (window.queuePanel) queuePanel.refresh();
+    if (window.playlistsUI) playlistsUI.playbackChanged();
     if (window.castQueue) castQueue.sync();
   }
 
