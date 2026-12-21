@@ -155,7 +155,7 @@ function moreFormatter(value, row) {
       summary.version = p.version;
       summary.description = p.description || "";
       summary.image   = p.image || null;
-      summary.cover_songs = p.songs.filter(function (s) { return p.missing.indexOf(s) === -1; }).slice(0, 4);
+      summary.cover_songs = p.cover_songs;
       summary.shared  = p.shared;
       summary.collab  = p.collab;
       summary.can_edit = p.can_edit;
@@ -254,7 +254,7 @@ function moreFormatter(value, row) {
         html += '<span class="plDivider" role="separator"></span>';
         divided = true;
       }
-      var thumb = coverHtml({ id: p.id, image: p.image, songs: isFav ? [] : p.cover_songs });
+      var thumb = coverHtml({ id: p.id, image: p.image, cover_songs: isFav ? [] : p.cover_songs });
       var tip = p.name + (p.mine === false ? "\nBy " + (p.owner_name || "someone else") + (p.can_edit ? " · you can edit" : "") : p.shared ? "\nShared with everyone" : "") +
                 (p.description ? "\n" + p.description : "");
       html += pillHtml(p.id, p.name, thumb, {
@@ -311,9 +311,10 @@ function moreFormatter(value, row) {
   }
 
   // The playlist's image, else a 2×2 mosaic of its first song covers, else an icon.
+  // p.cover_songs: the first songs that have a cover (from the server).
   function coverHtml(p) {
     if (p.image) return '<img src="' + esc(imageURL(p)) + '" alt="">';
-    var ids = idsFor(p.songs).slice(0, 4);
+    var ids = idsFor(p.cover_songs).slice(0, 4);
     var icon = '<span class="plCoverIcon">' + lucideIcon(p.id === FAVORITES ? 'heart' : 'list-music', p.id === FAVORITES ? 'filled' : '') + '</span>';
     if (!ids.length) return icon;
     var names = ids.map(function (sid) { return songOf(sid); }).filter(Boolean);
@@ -1090,7 +1091,7 @@ function moreFormatter(value, row) {
   // locally (already positioned) and uploaded once the playlist exists.
   function newPlaylist(songs, onCreated) {
     var pending = null, previewURL = null;
-    var blank = coverHtml({ id: "", songs: songs || [] });
+    var blank = coverHtml({ id: "", cover_songs: songs || [] });
     function setPreview(picked) {
       if (previewURL) URL.revokeObjectURL(previewURL);
       pending = picked;
@@ -1155,7 +1156,10 @@ function moreFormatter(value, row) {
 
   /* ──────────────────────────────── Dialogs ──────────────────────────────── */
   var dialog = $('<div class="plDialogBackdrop" style="display:none;"><form class="plDialog" role="dialog" aria-modal="true" aria-labelledby="plDialogTitle"></form></div>').appendTo(document.body);
-  dialog[0].addEventListener("error", hideBrokenCover, true);
+  // The new playlist dialog doesn't know which songs have covers: show the icon if one hasn't.
+  dialog[0].addEventListener("error", function (e) {
+    if (e.target.tagName === "IMG") $(e.target.closest(".plMosaic") || e.target).remove();
+  }, true);
   var dialogSubmit = null;
   var dialogImage = null;   // takes an image dropped on the dialog, if it has one
   var dialogReturnFocus = null;

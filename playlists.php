@@ -216,6 +216,7 @@ function playlistView(array $p): array {
         "songs"   => array_values($p['songs']),
         "count"   => count($p['songs']) - count($missing),
         "missing" => $missing,
+        "cover_songs" => empty($p['image']) ? playlistCoverSongs($p['songs'], $library) : [],
         "updated" => $p['updated'] ?? null,
         "description" => (string) ($p['description'] ?? ''),
         // Cache-busting token for the image URL, or null without an image
@@ -223,6 +224,17 @@ function playlistView(array $p): array {
         // Where the image's square is in the original (imagecrop.js)
         "image_crop" => $p['imageCrop'] ?? null,
     ] + playlistAccessView($p);
+}
+
+/** The first four songs with a cover, for the playlist's cover mosaic. */
+function playlistCoverSongs(array $songs, array $library): array {
+    $found = [];
+    foreach ($songs as $song) {
+        if (!isset($library[$song]) || !songHasCover($library[$song])) continue;
+        $found[] = $song;
+        if (count($found) === 4) break;
+    }
+    return $found;
 }
 
 /** Ownership and sharing, as the browser sees it. */
@@ -354,8 +366,6 @@ function listPlaylists(): void {
     $lists = [];
     foreach (playlistsVisible() as $p) {
         $view = playlistView($p);
-        // The first songs in the library, for the sidebar's cover mosaic
-        $view['cover_songs'] = array_slice(array_values(array_diff($view['songs'], $view['missing'])), 0, 4);
         unset($view['songs']);
         $view['missing'] = count($view['missing']);
         $lists[] = $view;
