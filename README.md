@@ -224,13 +224,13 @@ Where there is no account to share playback with, the button opens the speaker p
 
 ### Android app
 
-[mp3-web-android](https://gitlab.roste.org/kriss/mp3-web-android) shows this site in an app. While casting, the
+[mp3-web-android](https://gitlab.roste.org/mp3-web/mp3-web-android) shows this site in an app. While casting, the
 phone's volume keys change the speaker's volume, also when the phone is locked. Android browsers get a download
 link on the sign-in page and in the user menu.
 
 ### Desktop app
 
-[mp3-web-desktop](https://gitlab.roste.org/kriss/mp3-web-desktop) shows this site in an app for Linux and Windows.
+[mp3-web-desktop](https://gitlab.roste.org/mp3-web/mp3-web-desktop) shows this site in an app for Linux and Windows.
 The music plays on when its window is closed, and the tray icon has play, pause, next and previous. It casts to
 speakers too.
 

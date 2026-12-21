@@ -8,7 +8,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
-- **Desktop app:** [the app](https://gitlab.roste.org/kriss/mp3-web-desktop) for Linux and Windows shows up in the
+- **Desktop app:** [the app](https://gitlab.roste.org/mp3-web/mp3-web-desktop) for Linux and Windows shows up in the
   devices list under its own name.
 - **Playlist info:** *Playlist info* in a playlist's ⋯ menu shows the number of songs, total time, total size,
   file types, average length, the longest and shortest song, and when it was created and changed. The playlist
@@ -60,7 +60,7 @@ One player shared by all your devices, listening history and profiles, drag-and-
 - **One player on all your devices:** playback belongs to your account. One device plays or casts, and the
   others show the same song, position and queue and work as a remote. The devices button in the playbar
   moves the music between them, and to a speaker. *Play separately on this device* gives a browser or phone its own player.
-- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/kriss/mp3-web-android)
+- **Android app:** Android browsers get a link to [the app](https://gitlab.roste.org/mp3-web/mp3-web-android)
   on the sign-in page and in the user menu. In the app, the volume keys change the speaker while casting,
   also when the phone is locked.
 - **Listening history and profile:** turn on "Keep my listening history" under Settings → Account, and your
