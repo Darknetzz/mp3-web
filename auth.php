@@ -457,7 +457,7 @@ function authIsApi(): bool {
     return basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'api.php';
 }
 
-/** The app's URL path ("/mp3/"), for cookies and redirects. */
+/** The app's path on this server ("/mp3/"). Behind a proxy the browser may see another one. */
 function appBasePath(): string {
     $dir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
     return rtrim($dir, '/') . '/';
@@ -612,9 +612,19 @@ function authStartSession(array $user): void {
     authSetUser($user);
 }
 
-function authCookieOptions(int $expires): array {
+/**
+ * The path is "/", like the PHP session cookie's: behind a proxy that maps the
+ * site to a subfolder, SCRIPT_NAME says "/mp3/" while the browser sees "/".
+ */
+function authCookieOptions(int $expires, string $path = '/'): array {
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    return ['expires' => $expires, 'path' => appBasePath(), 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax'];
+    return ['expires' => $expires, 'path' => $path, 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax'];
+}
+
+function authClearRememberCookie(bool $oldPathOnly = false): void {
+    if (!$oldPathOnly) setcookie(AUTH_REMEMBER_COOKIE, '', authCookieOptions(time() - 3600));
+    // Up to 2.3.0 the cookie was set on the app's folder, where it would hide the one on "/".
+    if (appBasePath() !== '/') setcookie(AUTH_REMEMBER_COOKIE, '', authCookieOptions(time() - 3600, appBasePath()));
 }
 
 function authIssueRemember(int $userId): void {
@@ -624,6 +634,7 @@ function authIssueRemember(int $userId): void {
     db()->prepare('DELETE FROM remember_tokens WHERE expires < ?')->execute([time()]);
     db()->prepare('INSERT INTO remember_tokens(selector, validator_hash, user_id, expires) VALUES(?, ?, ?, ?)')
         ->execute([$selector, hash('sha256', $validator), $userId, $expires]);
+    authClearRememberCookie(true);
     setcookie(AUTH_REMEMBER_COOKIE, $selector . ':' . $validator, authCookieOptions($expires));
 }
 
@@ -634,7 +645,7 @@ function authFromRememberCookie(): ?array {
     $st->execute([$m[1]]);
     $row = $st->fetch();
     if (!$row || $row['expires'] < time() || !hash_equals($row['validator_hash'], hash('sha256', $m[2]))) {
-        if (!headers_sent()) setcookie(AUTH_REMEMBER_COOKIE, '', authCookieOptions(time() - 3600));
+        if (!headers_sent()) authClearRememberCookie();
         return null;
     }
     $user = userRow((int) $row['user_id']);
@@ -651,7 +662,7 @@ function authLogout(): void {
     if (preg_match('/^([a-f0-9]{18}):/', $raw, $m)) {
         db()->prepare('DELETE FROM remember_tokens WHERE selector = ?')->execute([$m[1]]);
     }
-    setcookie(AUTH_REMEMBER_COOKIE, '', authCookieOptions(time() - 3600));
+    authClearRememberCookie();
     if (function_exists('sessionLeaveCurrent') && !empty($_SESSION['session_code'])) {
         sessionLeaveCurrent();
     }

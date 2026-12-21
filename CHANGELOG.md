@@ -25,6 +25,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Fixed
 
+- **Keep me signed in** now works behind a reverse proxy that maps the site to a subfolder. The browser never sent the
+  cookie back, so you were signed out when the browser or app closed. Sign in once more for it to take effect.
 - **Æ, Ø and Å in file names:** uploads keep letters like æ, ø, å, ö and é. They used to become `__`. To repair songs
   uploaded earlier, run `sudo -u www-data php tools/restore-names.php`. It lists the new names, taken from the songs'
   tags, and `--apply` renames the files. Playlists, favorites, history and edits follow along.
