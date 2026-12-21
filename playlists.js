@@ -42,6 +42,10 @@ function coverFormatter(value) {
   var html = String(value == null ? "" : value);
   return songTable.isGrid() ? html.replace(/([?&](?:amp;)?size=)sm\b/, "$1lg") : html;
 }
+// The timestamp itself (UTC) is what the table sorts and searches by.
+function dateFormatter(value) {
+  return relTime(String(value == null ? "" : value).trim());
+}
 function moreFormatter(value, row) {
   return '<button type="button" class="moreBtn" data-song-id="' + String(row.id).trim() + '" title="More" aria-label="More actions" aria-haspopup="menu">' +
          lucideIcon('ellipsis') + '</button>';
@@ -1013,11 +1017,8 @@ function moreFormatter(value, row) {
       var d = res.data;
       var p = listById(id) || cache[id] || {};
       var rows = [];
-      var add = function (label, value) { if (value) rows.push('<dt>' + label + '</dt><dd>' + esc(value) + '</dd>'); };
-      var date = function (value) {
-        var t = value ? new Date(value) : null;
-        return t && !isNaN(t) ? t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
-      };
+      var addHtml = function (label, html) { if (html) rows.push('<dt>' + label + '</dt><dd>' + html + '</dd>'); };
+      var add = function (label, value) { addHtml(label, esc(value)); };
       var song = function (s) { return s ? s.title + " (" + fmtLength(s.seconds) + ")" : ""; };
       var untimed = d.count - d.timed;
       add("Songs", String(d.count));
@@ -1031,8 +1032,8 @@ function moreFormatter(value, row) {
         return d.formats.length > 1 ? f.type + ": " + f.count + " (" + fmtBytes(f.bytes) + ")" : f.type;
       }).join(", "));
       add("Owner", p.mine === false ? p.owner_name : "");
-      add("Created", date(d.created));
-      add("Changed", date(d.updated));
+      addHtml("Created", relTime(d.created));
+      addHtml("Changed", relTime(d.updated));
       openDialog(
         '<h3 id="plDialogTitle">' + esc(p.name || "Playlist info") + '</h3>' +
         '<dl class="siList">' + rows.join("") + '</dl>' +

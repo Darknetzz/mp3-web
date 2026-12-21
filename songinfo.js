@@ -44,10 +44,6 @@
     if (bytes < 1048576) return Math.round(bytes / 1024) + " KB";
     return (bytes / 1048576).toFixed(1) + " MB";
   }
-  function fmtDate(unix) {
-    if (!unix) return "";
-    return new Date(unix * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-  }
   function fmtRate(hz) {
     return hz ? (hz / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " kHz" : "";
   }
@@ -164,13 +160,13 @@
       ["Channels", d.channels],
       ["Format", d.format],
       ["Size", fmtSize(d.size)],
-      ["Added", fmtDate(d.modified)],
+      ["Added", relTime(d.modified)],
       ["File", d.file],
     ];
     var html = '<dl class="siList">';
     rows.forEach(function (r) {
       if (!r[1]) return;
-      html += '<dt>' + esc(r[0]) + '</dt><dd' + (r[0] === "File" ? ' class="siFile"' : "") + '>' + esc(r[1]) + (r[2] ? MB_HINT : "") + (r[3] ? EDIT_HINT : "") + '</dd>';
+      html += '<dt>' + esc(r[0]) + '</dt><dd' + (r[0] === "File" ? ' class="siFile"' : "") + '>' + (r[0] === "Added" ? r[1] : esc(r[1])) + (r[2] ? MB_HINT : "") + (r[3] ? EDIT_HINT : "") + '</dd>';
     });
     html += '</dl>';
     if (d.comment) html += '<p class="siComment text-secondary small">' + esc(d.comment) + '</p>';
@@ -219,10 +215,9 @@
   function onlineBox(html) {
     body.find(".siOnline").html(html);
   }
-  function fmtReleaseDate(date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return date || "";
-    var t = new Date(date + "T12:00:00");
-    return isNaN(t) ? date : t.toLocaleDateString(undefined, { dateStyle: "long" });
+  // MusicBrainz often knows only the year; that stays as it is.
+  function releaseDate(date) {
+    return (/^\d{4}-\d{2}/.test(date || "") && relTime(date)) || esc(date);
   }
   function link(url, text) {
     return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(text) +
@@ -241,7 +236,7 @@
     // Release
     var rows = [
       ["Appears on", o.album ? link(o.albumUrl, o.album) + (o.albumType ? ' <span class="text-secondary">· ' + esc(o.albumType) + '</span>' : "") : ""],
-      ["Released", esc(fmtReleaseDate(o.date))],
+      ["Released", releaseDate(o.date)],
       ["Label", esc(o.label)],
       ["ISRC", esc(o.isrc)],
     ];

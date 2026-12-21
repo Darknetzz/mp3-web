@@ -17,6 +17,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Relative dates:** dates and times are shown as "5 minutes ago" or "yesterday". Hover one to see the full date and time.
 - **Bigger playlist list:** larger covers and text in the sidebar, which is a little wider.
 
 ### Fixed

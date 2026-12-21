@@ -1380,6 +1380,7 @@
       if (body.data("loaded")) return;
       $.get("changelog.php").done(function(html) {
         body.html(html).data("loaded", true);
+        relTime.refresh(body[0]);
       }).fail(function() {
         body.html('<p class="text-danger">Could not load the changelog.</p>');
       });

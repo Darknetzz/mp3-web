@@ -593,7 +593,7 @@
             "year"     => $esc($meta['year']),
             "duration" => (string) $meta['duration'],
             "size"     => round(filesize($path) / 1024 / 1024).'MB',
-            "date"     => date("Y-m-d H:i:s", filemtime($path)),
+            "date"     => gmdate('Y-m-d\TH:i:s\Z', filemtime($path)),  # shown as relative time (dateFormatter)
             "favorite" => "",
             "queue"    => $link('link-primary queueBtn', 'circle-plus'),
             "more"     => "",

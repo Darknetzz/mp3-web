@@ -533,6 +533,7 @@ VERSION  = "vX.Y.Z"
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
 | `songedit.php` | Edited song info: app overrides (`metadata/`) and writing ID3 tags with getID3 |
+| `timeago.js` | Dates as relative time, with the full date on hover |
 | `songedit.js` | Song editor dialog and the *Fetch metadata* panel in Settings |
 | `auth.php` | Accounts: SQLite storage, sign-in, remember-me, setup, media tokens, user management |
 | `login.php`, `setup.php` | Sign-in page and first-run setup screen |

@@ -3015,8 +3015,12 @@ a.siChip {
 .profileSide { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .profileNoPlay { width: 32px; flex-shrink: 0; }
 .profileDay { margin: 1rem 0 .25rem; font-size: .8rem; }
+.profileDay::first-letter { text-transform: uppercase; }
 .profileMore { margin-top: 1rem; }
 @media (max-width: 767.98px) {
   .profileColumns { grid-template-columns: 1fr; }
   .profileRange { display: flex; }
 }
+
+/* Relative dates (timeago.js) */
+.relTime { white-space: nowrap; }

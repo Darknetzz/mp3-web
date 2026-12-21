@@ -53,7 +53,7 @@ function changelogHtml(string $md): string {
         if (preg_match('/^##\s+(.*)$/', $line, $m) && !str_starts_with($line, '###')) {
             $flush();
             $started = true;
-            $html .= '<h3 class="changelogVersion">' . changelogInline(trim($m[1]), $refs) . '</h3>';
+            $html .= '<h3 class="changelogVersion">' . preg_replace('/\d{4}-\d{2}-\d{2}$/', '<time class="relTime" datetime="$0">$0</time>', changelogInline(trim($m[1]), $refs)) . '</h3>';
             continue;
         }
         if (!$started) continue;
