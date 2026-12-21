@@ -228,6 +228,12 @@ Where there is no account to share playback with, the button opens the speaker p
 phone's volume keys change the speaker's volume, also when the phone is locked. Android browsers get a download
 link on the sign-in page and in the user menu.
 
+### Desktop app
+
+[mp3-web-desktop](https://gitlab.roste.org/kriss/mp3-web-desktop) shows this site in an app for Linux and Windows.
+The music plays on when its window is closed, and the tray icon has play, pause, next and previous. It casts to
+speakers too.
+
 ### Accounts and sign-in
 
 Everyone signs in with their own account (turn this off with the *Require sign-in* setting or `AUTH_REQUIRED=false`).

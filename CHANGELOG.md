@@ -8,6 +8,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
+- **Desktop app:** [the app](https://gitlab.roste.org/kriss/mp3-web-desktop) for Linux and Windows shows up in the
+  devices list under its own name.
 - **Playlist info:** *Playlist info* in a playlist's ⋯ menu shows the number of songs, total time, total size,
   file types, average length, the longest and shortest song, and when it was created and changed. The playlist
   header shows the total time too.

@@ -27,7 +27,7 @@ async function account() {
 const pages = [];
 after(() => pages.forEach((p) => p.close()));
 
-async function open(signIn, { storage = {}, locks } = {}) {
+async function open(signIn, { storage = {}, local = {}, locks, desktop } = {}) {
   const client = await signIn();
   const first = await client.api("playerSync", { device: "f".repeat(16) }); // like js.php's playerShare
   server.sql("DELETE FROM player_devices WHERE device_id = '" + "f".repeat(16) + "'");
@@ -45,7 +45,7 @@ async function open(signIn, { storage = {}, locks } = {}) {
   const w = {
     $, console, URLSearchParams, AbortSignal, Uint8Array, crypto, Promise, Date, log, controls,
     setTimeout: (f, ms) => { const t = setTimeout(f, ms); timers.add(t); return t; }, clearTimeout,
-    localStorage: store({}), sessionStorage: store(storage),
+    localStorage: store(local), mp3webDesktop: desktop && {}, sessionStorage: store(storage),
     navigator: { userAgent: "Windows Chrome/1", locks, sendBeacon: () => true },
     document: { hidden: false, addEventListener() {} }, addEventListener() {},
     fetch: async (url, { body }) => {
@@ -117,6 +117,21 @@ async function until(what, check) {
 
 // Side by side: they mostly wait for the devices to ask the server.
 describe("devices of one account", { concurrency: true }, () => {
+
+test("the desktop app has its own name, and stays the same device after a restart", async () => {
+  const signIn = await account(), local = {};
+  const devices = () => server.sql(`SELECT device_id, d.name, kind FROM player_devices d JOIN users u ON u.id = d.user_id WHERE u.username = '${signIn.user}'`);
+  const a = await open(signIn, { local, desktop: true });
+  await until("it is known", () => devices().length === 1);
+  const [first] = devices();
+  assert.equal(first.name, "Desktop app on Windows");
+  assert.equal(first.kind, "computer");
+  a.close();
+  const b = await open(signIn, { local, desktop: true });
+  b.w.playSong(0);
+  await until("it is playing", () => !b.audio.paused);
+  assert.deepEqual(devices().map((d) => d.device_id), [first.device_id]);
+});
 
 test("a second device follows, controls and takes over", async () => {
   const signIn = await account();
