@@ -218,6 +218,12 @@ window.songTable = (function () {
         if (row) $(table).trigger("songs:" + type, [$(this).attr("data-field"), row, $(this)]);
       });
     });
+
+    // Text trimmed with "…" shows in full as a tooltip
+    $(table).on("mouseenter", "> tbody > tr[data-uniqueid] > td", function () {
+      if (this.scrollWidth > this.clientWidth && !this.firstElementChild) this.title = this.textContent.trim();
+      else this.removeAttribute("title");
+    });
   }
   $(init);
 

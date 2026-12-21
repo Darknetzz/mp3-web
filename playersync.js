@@ -198,11 +198,10 @@
   // Song, queue and buttons as in `state`. Loads nothing.
   function showState() {
     if (!state) return;
-    loop         = !!state.loop;
+    repeatMode   = repeatOf(state);
     shuffle      = !!state.shuffle;
     autoplayNext = !!state.autoplay;
-    player.audio().loop = loop;
-    $(".toggleLoopBtn").toggleClass("active", loop);
+    showRepeat();
     $(".toggleShuffleBtn").toggleClass("active", shuffle);
     updateAutoplayBtn();
     var c = state.context || {};
@@ -210,7 +209,7 @@
     queue = idsOf(state.queue);
     if (state.song !== songName) showSong(state.song);
     var last = queue.length ? queue[queue.length - 1] : currentIndex;
-    if (shuffle) shufflePlan = { after: last === undefined ? null : String(last), picks: idsOf(state.upcoming).map(String) };
+    if (shuffle) followShuffle(last === undefined ? null : String(last), idsOf(state.upcoming).map(String));
     $(".ctrlBtn").prop("disabled", !state.song);
     queueChanged();
   }
@@ -332,7 +331,7 @@
       case "seek":   player.seek(+cmd.position || 0); updateTime(); break;
       case "volume": $("#volumeSlider").val(+cmd.volume || 0).trigger("input"); break;
       case "options":
-        if (!!cmd.loop !== !!loop) toggleLoop();
+        setRepeat(repeatOf(cmd));
         if (!!cmd.shuffle !== !!shuffle) toggleShuffle();
         if (!!cmd.autoplay !== !!autoplayNext) toggleAutoplay({ silent: true });
         queue = idsOf(cmd.queue);
@@ -354,7 +353,7 @@
       playing:  !!songName && !!playing,
       duration: player.getDuration() || 0,
       volume:   parseFloat($("#volumeSlider").val()) || 0,
-      loop:     !!loop, shuffle: !!shuffle, autoplay: !!autoplayNext,
+      repeat:   repeatMode, shuffle: !!shuffle, autoplay: !!autoplayNext,
       queue:    queue.map(getSongNameByIndex).filter(Boolean),
       context:  contextOut(),
       upcoming: shuffle && songName ? songsAhead(queue.length + UPCOMING_MAX).slice(queue.length).map(getSongNameByIndex).filter(Boolean) : [],
@@ -575,8 +574,8 @@
   function changed(override) {
     if (role === "remote") {
       if (override) return; // a seek; the rest went through forward()
-      command({ "do": "options", loop: !!loop, shuffle: !!shuffle, autoplay: !!autoplayNext, queue: queue.map(getSongNameByIndex).filter(Boolean) });
-      expect({ loop: !!loop, shuffle: !!shuffle, autoplay: !!autoplayNext, queue: queue.map(getSongNameByIndex).filter(Boolean) });
+      command({ "do": "options", repeat: repeatMode, shuffle: !!shuffle, autoplay: !!autoplayNext, queue: queue.map(getSongNameByIndex).filter(Boolean) });
+      expect({ repeat: repeatMode, shuffle: !!shuffle, autoplay: !!autoplayNext, queue: queue.map(getSongNameByIndex).filter(Boolean) });
       return;
     }
     if (role === "off") return;

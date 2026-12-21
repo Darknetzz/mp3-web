@@ -6,6 +6,38 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-21
+
+### Added
+
+- **Queue, lyrics and song info at the same time:** on wide windows (1600 px and up) a third panel opens in a second
+  column. *Panel with its own column* in Settings → Layout picks which one goes there: the queue, the lyrics or the
+  song info.
+- **Queue and lyrics together:** they can share the side column, like song info already could.
+
+### Changed
+
+- **One line per song in the list:** long titles, artists and other columns no longer wrap. They're trimmed with "…",
+  and the full text is the tooltip.
+- **Repeat has three modes:** the button (and <kbd>L</kbd>) goes through off, repeat playlist and repeat song (marked
+  with a 1). With repeat off, playback now stops after the last song. It used to start over; pick repeat playlist
+  for that. *Start with loop on* in the settings is now *Start with repeat*.
+- **Shuffle plays every song once** before any song plays again.
+- **After queued songs, the playlist goes on where it was**, also when a queued song is from the same playlist.
+
+### Removed
+
+- **Play first and Random buttons** in the page header, and their setting. Click a song, or play *All songs* or a
+  playlist from the playlist list, with shuffle on for a random order.
+
+### Fixed
+
+- **Keep me signed in** now works behind a reverse proxy that maps the site to a subfolder. The browser never sent the
+  cookie back, so you were signed out when the browser or app closed. Sign in once more for it to take effect.
+- **Æ, Ø and Å in file names:** uploads keep letters like æ, ø, å, ö and é. They used to become `__`. To repair songs
+  uploaded earlier, run `sudo -u www-data php tools/restore-names.php`. It lists the new names, taken from the songs'
+  tags, and `--apply` renames the files. Playlists, favorites, history and edits follow along.
+
 ## [2.3.0] - 2026-12-21
 
 ### Added
@@ -348,7 +380,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.3.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.4.0...dev
+[2.4.0]: https://github.com/Darknetzz/mp3-web/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...v2.1.1

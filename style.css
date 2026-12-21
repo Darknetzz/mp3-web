@@ -212,18 +212,30 @@ div.dt-button-collection > .dropdown-menu {
   flex-direction: row;
 }
 
-/* Song names: at most two lines, then trimmed with "…" */
-#playlistTable .songName {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+/* List view: every row is one line. The text columns share the width left over
+   by the others, in proportion to their min-width, and are trimmed with "…". */
+.dt-container:not(.songGrid) #playlistTable > thead > tr > th,
+.dt-container:not(.songGrid) #playlistTable > tbody > tr > td {
+  white-space: nowrap;
 }
-/* …and the name column takes the width left over by the other columns */
-#playlistTable > thead > tr > th[data-field="name"] {
-  width: 100%;
+/* DataTables sets pixel widths here, which would override the ones below */
+#playlistTable > colgroup > col {
+  width: auto !important;
+}
+#playlistTable > thead > tr > th {
+  width: 1px;
+}
+#playlistTable > thead > tr > th:is([data-field="name"], [data-field="filename"], [data-field="folder"], [data-field="title"], [data-field="artist"], [data-field="album"]) {
+  width: auto;
+  min-width: 7rem;
+}
+#playlistTable > thead > tr > th:is([data-field="name"], [data-field="filename"], [data-field="title"]) {
+  min-width: 10rem;
+}
+.dt-container:not(.songGrid) #playlistTable > tbody > tr > td:is([data-field="name"], [data-field="filename"], [data-field="folder"], [data-field="title"], [data-field="artist"], [data-field="album"]) {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* Phones: fit the song table to the screen so names get the room */
 @media (max-width: 576px) {
@@ -252,15 +264,18 @@ div.dt-button-collection > .dropdown-menu {
     padding-left: .4rem;
     padding-right: .4rem;
   }
+  #playlistTable > thead > tr > th:is([data-field="name"], [data-field="filename"], [data-field="folder"], [data-field="title"], [data-field="artist"], [data-field="album"]) {
+    min-width: 4.5rem;
+  }
+  #playlistTable > thead > tr > th:is([data-field="name"], [data-field="filename"], [data-field="title"]) {
+    min-width: 6rem;
+  }
   /* Size the duration column by the times, not by its header (which trims) */
   #playlistTable > thead > tr > th[data-field="duration"] .dt-column-title {
     width: 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  #playlistTable td.durationCol {
-    white-space: nowrap;
   }
   /* Queue is in the ⋯ menu, the right-click menu and the long-press menu */
   #playlistTable > thead > tr > th[data-field="queue"],
@@ -2014,6 +2029,7 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
    Wide screens make room for it; narrower ones show it over the list. */
 .queuePanel {
   --qp-w: 360px;
+  --qp-half: calc((100vh - var(--player-h, 0px)) / 2);
   position: fixed;
   right: 0;
   top: 0;
@@ -2164,17 +2180,32 @@ body.player-top .queuePanel {
     opacity: 1;
   }
 }
-/* Wide screens: the page makes room for the panel instead of hiding under it */
+/* Where panels.js put it: a full column, half of one, or the second column */
+.queuePanel[data-slot="top"] {
+  bottom: calc(var(--player-h, 0px) + var(--qp-half));
+  border-bottom-width: 1px;
+}
+.queuePanel[data-slot="bottom"] {
+  top: var(--qp-half);
+}
+body.player-top .queuePanel[data-slot="top"] {
+  bottom: var(--qp-half);
+}
+body.player-top .queuePanel[data-slot="bottom"] {
+  top: calc(var(--player-h, 0px) + var(--qp-half));
+}
+.queuePanel[data-slot="side"] {
+  right: var(--qp-w);
+}
+/* Wide screens: the page makes room for the panels instead of hiding under them */
 @media (min-width: 1200px) {
-  body.queue-open,
-  body.lyrics-open,
-  body.songinfo-open {
-    padding-right: 360px;
+  body[data-panel-cols="1"] { --panels-w: 360px; }
+  body[data-panel-cols="2"] { --panels-w: 720px; }
+  body:is([data-panel-cols="1"], [data-panel-cols="2"]) {
+    padding-right: var(--panels-w);
   }
-  body.queue-open .toast-container,
-  body.lyrics-open .toast-container,
-  body.songinfo-open .toast-container {
-    right: 360px !important;
+  body:is([data-panel-cols="1"], [data-panel-cols="2"]) .toast-container {
+    right: var(--panels-w) !important;
   }
 }
 /* Phones: the panel covers the page above the playbar */
@@ -2189,7 +2220,7 @@ body.player-top .queuePanel {
   }
 }
 /* ─────────────────────────────── Lyrics panel ────────────────────────────── */
-/* Same spot and shell as the queue panel (.queuePanel); only one of the two is open. */
+/* Same shell as the queue panel (.queuePanel). */
 .lyricsHeadText {
   min-width: 0;
 }
@@ -2201,6 +2232,9 @@ body.player-top .queuePanel {
 .lyricsBody {
   padding: 1rem 1.25rem 40vh;
   scroll-behavior: auto;
+}
+.lyricsPanel:is([data-slot="top"], [data-slot="bottom"]) .lyricsBody {
+  padding-bottom: 20vh;
 }
 .lyricsBody:focus {
   outline: none;
@@ -2292,31 +2326,9 @@ body.player-top .queuePanel {
 .songInfoBody {
   padding: 1rem 1.25rem 1.5rem;
 }
-/* Stacked panels: song info above the queue or lyrics. Same condition as
-   panelsStack() in js.php; on smaller windows song info covers the other. */
-@media (min-width: 577px) and (min-height: 600px) {
-  body:is(.queue-open, .lyrics-open).songinfo-open {
-    --qp-half: calc((100vh - var(--player-h, 0px)) / 2);
-  }
-  body:is(.queue-open, .lyrics-open).songinfo-open .songInfoPanel {
-    bottom: calc(var(--player-h, 0px) + var(--qp-half));
-    border-bottom-width: 1px;
-  }
-  body:is(.queue-open, .lyrics-open).songinfo-open .queuePanel:not(.songInfoPanel) {
-    top: var(--qp-half);
-  }
-  body.player-top:is(.queue-open, .lyrics-open).songinfo-open .songInfoPanel {
-    bottom: var(--qp-half);
-  }
-  body.player-top:is(.queue-open, .lyrics-open).songinfo-open .queuePanel:not(.songInfoPanel) {
-    top: calc(var(--player-h, 0px) + var(--qp-half));
-  }
-  body:is(.queue-open, .lyrics-open).songinfo-open .coverThumb.siCover {
-    max-width: 120px;
-  }
-  body.lyrics-open.songinfo-open .lyricsBody {
-    padding-bottom: 20vh;
-  }
+/* Half a column: less room for the cover */
+.songInfoPanel:is([data-slot="top"], [data-slot="bottom"]) .coverThumb.siCover {
+  max-width: 120px;
 }
 .siHero {
   display: flex;

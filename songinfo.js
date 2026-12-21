@@ -4,8 +4,8 @@
  *
  * Opened by clicking the song in the playbar (follows the current song) or
  * "Song info" in a row's menu (shows that song). While open, it switches to the
- * song selected in the list; the playing song follows playback again. Sits
- * above the queue or lyrics panel; on small windows only one of them is open.
+ * song selected in the list; the playing song follows playback again.
+ * panels.js places it next to the queue and lyrics panels.
  * Uses globals from js.php: songName, playing, toggleSong, findIndexByFilename,
  * getSongByIndex, songInfo, coverUrl, coverChanged, selectSong, playSelected, downloadSong,
  * lucideIcon; also lightbox (lightbox.js).
@@ -349,16 +349,13 @@
   /* ──────────────────────────────── Open/close ────────────────────────────── */
   function setOpen(on) {
     clearTimeout(selectTimer);
-    if (on && !panelsStack()) {
-      if (window.queuePanel) queuePanel.close();
-      if (window.lyricsPanel) lyricsPanel.close();
-    }
     if (!on) {
       pinned = null;
       shown = null;
     }
     panel.prop("hidden", !on);
-    $("body").toggleClass("songinfo-open", on);
+    if (on) sidePanels.opened("songinfo");
+    else sidePanels.closed("songinfo");
     $(".playerSongInfo").attr("aria-expanded", on ? "true" : "false");
     if (on) {
       render(currentSong());
@@ -368,6 +365,7 @@
       panel.removeClass("siIn");
     }
   }
+  sidePanels.register("songinfo", panel[0], function () { setOpen(false); });
   // From the playbar or the I key: follow the current song.
   function toggle() {
     clearTimeout(selectTimer);

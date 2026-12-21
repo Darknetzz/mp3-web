@@ -722,8 +722,7 @@
         $targetDir  = $folder['real'];
         
         // Sanitize filename - prevent path traversal and dangerous characters
-        $filename = basename($file["name"]);
-        $filename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename);
+        $filename = songCleanFileName(basename($file["name"]));
         $fileExtension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         
         // Validate file extension

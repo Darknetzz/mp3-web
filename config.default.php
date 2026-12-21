@@ -148,15 +148,20 @@ $config = [
         "value"       => false,
         "type"        => "bool",
     ],
-    "start_loop" => [
-        "name"        => "Start with loop on",
-        "description" => "Turn loop on when the page loads.",
-        "value"       => false,
-        "type"        => "bool",
+    "start_repeat" => [
+        "name"        => "Start with repeat",
+        "description" => "Repeat mode when the page loads. When off, playback stops after the last song.",
+        "value"       => "off",
+        "type"        => "selection",
+        "options"     => [
+            "off"      => "Off",
+            "playlist" => "Repeat playlist",
+            "song"     => "Repeat song",
+        ],
     ],
     "remember_position" => [
         "name"        => "Remember where I was",
-        "description" => "Restore the song, position, loop and shuffle after a refresh.",
+        "description" => "Restore the song, position, repeat and shuffle after a refresh.",
         "value"       => true,
         "type"        => "bool",
     ],
@@ -298,6 +303,17 @@ $config = [
             "top"     => "Above the songs",
         ],
     ],
+    "side_column" => [
+        "name"        => "Panel with its own column",
+        "description" => "With the queue, lyrics and song info all open, this one gets a full-height column. Needs a wide window.",
+        "value"       => "queue",
+        "type"        => "selection",
+        "options"     => [
+            "queue"    => "Queue",
+            "lyrics"   => "Lyrics",
+            "songinfo" => "Song info",
+        ],
+    ],
 
     /* ────────────────────────────── Player bar ────────────────────────────── */
     "player_size" => [
@@ -425,12 +441,6 @@ $config = [
     "show_upload" => [
         "name"        => "Upload box",
         "description" => "Show the drag-and-drop upload area.",
-        "value"       => true,
-        "type"        => "bool",
-    ],
-    "show_quick_buttons" => [
-        "name"        => "Play first / Random buttons",
-        "description" => "Show the quick-start buttons above the song list.",
         "value"       => true,
         "type"        => "bool",
     ],

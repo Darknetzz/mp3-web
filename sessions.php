@@ -251,13 +251,15 @@ function sessionCleanState($state, array $previous): array {
     $toBool = function ($v) {
         return $v === true || $v === 'true' || $v === '1' || $v === 1;
     };
+    # Before there were three modes: "loop" (this song), on or off.
+    $repeat = $state['repeat'] ?? (isset($state['loop']) ? ($toBool($state['loop']) ? 'song' : 'off') : ($previous['repeat'] ?? 'off'));
     return [
         "song"       => $song,
         "position"   => max(0, (float) ($state['position'] ?? 0)),
         "playing"    => $song !== null && $toBool($state['playing'] ?? false),
         "updated_ms" => sessionNowMs(),
         "queue"      => $queue,
-        "loop"       => $toBool($state['loop'] ?? ($previous['loop'] ?? false)),
+        "repeat"     => in_array($repeat, ['off', 'playlist', 'song'], true) ? $repeat : 'off',
         "shuffle"    => $toBool($state['shuffle'] ?? ($previous['shuffle'] ?? false)),
     ];
 }
@@ -351,7 +353,7 @@ function createSession(string $name = "", bool $public = false, bool $allowAll =
             "version"   => 1,
             "state"     => [
                 "song" => null, "position" => 0, "playing" => false,
-                "updated_ms" => sessionNowMs(), "queue" => [], "loop" => false, "shuffle" => false,
+                "updated_ms" => sessionNowMs(), "queue" => [], "repeat" => "off", "shuffle" => false,
             ],
             "members"   => [$member => ["name" => $displayName, "user" => currentUserId(), "joined" => $now, "last_seen" => $now]],
         ];

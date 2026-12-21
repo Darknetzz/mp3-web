@@ -88,7 +88,7 @@
       return;
     }
     finishedHandled = true;
-    castLog("track finished (" + source + "), advancing. autoplayNext=" + autoplayNext + " loop=" + loop +
+    castLog("track finished (" + source + "), advancing. autoplayNext=" + autoplayNext + " repeat=" + repeatMode +
       " shuffle=" + shuffle + " listeningSession=" + !!(window.sessionSync && sessionSync.active()));
     onSongEnded();
   }

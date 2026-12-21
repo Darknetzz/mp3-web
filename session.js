@@ -357,7 +357,7 @@
     var st = v.state;
     applying = true;
     try {
-      if (!!loop !== !!st.loop) toggleLoop();
+      setRepeat(repeatOf(st));
       if (!!shuffle !== !!st.shuffle) toggleShuffle();
       applyQueue(st);
 
@@ -444,7 +444,7 @@
       position: songName ? (player.getTime() || 0) : 0,
       playing:  !!songName && playing,
       queue:    names,
-      loop:     !!loop,
+      repeat:   repeatMode,
       shuffle:  !!shuffle,
     };
     return $.extend(st, pushOverride);
@@ -540,7 +540,9 @@
     songEnded: function () {
       if (!canControl()) return; // listeners wait for the next state
       var baseVersion = view ? view.version : null;
-      if (loop && window.currentIndex !== undefined) {
+      if (nothingFollows()) {
+        stopAtEnd();
+      } else if (repeatMode === "song" && window.currentIndex !== undefined) {
         playSong(window.currentIndex);
       } else {
         nextSong();

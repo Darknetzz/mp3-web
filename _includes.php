@@ -55,6 +55,11 @@
         $activeConfig['music_folders'] = ['value' => [['path' => (string) $activeConfig['audio_path']['value'], 'recursive' => true]]];
     }
     unset($activeConfig['audio_path']);
+    # Before start_repeat there was start_loop: repeat the song, on or off.
+    if (!isset($activeConfig['start_repeat']) && in_array($activeConfig['start_loop']['value'] ?? false, [true, 'true', '1', 1], true)) {
+        $activeConfig['start_repeat'] = ['value' => 'song'];
+    }
+    unset($activeConfig['start_loop']);
 
     $config = [];
     foreach ($defaultConfig as $key => $setting) {
@@ -91,7 +96,11 @@
 
     $currentUser = currentUser();
     if ($currentUser && (int) $currentUser['id'] > 0) {
-        foreach (userJson($currentUser, 'settings') as $settingKey => $settingValue) {
+        $userSettings = userJson($currentUser, 'settings');
+        if (in_array($userSettings['start_loop'] ?? false, [true, 'true', '1', 1], true)) {
+            $userSettings += ['start_repeat' => 'song'];
+        }
+        foreach ($userSettings as $settingKey => $settingValue) {
             if (isset($config[$settingKey]) && configIsUserScope($config[$settingKey])) {
                 $config[$settingKey]['value'] = $settingValue;
             }

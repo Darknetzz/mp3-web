@@ -52,7 +52,7 @@ foreach (array_keys(getConfig('player_buttons', 'options')) as $btn) {
   if (!in_array($btn, $shownButtons, true)) $playerClasses[] = 'hide-pbtn-' . $btn;
 }
 ?>
-<body class="<?= htmlspecialchars(implode(' ', $playerClasses), ENT_QUOTES, 'UTF-8') ?>">
+<body class="<?= htmlspecialchars(implode(' ', $playerClasses), ENT_QUOTES, 'UTF-8') ?>" data-side-column="<?= htmlspecialchars((string) getConfig('side_column'), ENT_QUOTES, 'UTF-8') ?>">
 <?php
 
 
@@ -268,7 +268,7 @@ echo '
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary ctrlBtn" data-pbtn="prevnext" onclick="prevSong()" disabled title="Previous (Shift+←)" aria-label="Previous song">'.icon('skip-back', filled: true, margin: 0).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-success ctrlBtn playPauseBtn playMain" onclick="toggleSong()" disabled title="Play/pause (Space)" aria-label="Play or pause">'.icon("play", filled: true).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary ctrlBtn" data-pbtn="prevnext" onclick="nextSong()" disabled title="Next (Shift+→)" aria-label="Next song">'.icon('skip-forward', filled: true, margin: 0).'</button>
-        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary toggleLoopBtn" data-pbtn="repeat" onclick="toggleLoop()" title="Repeat (L)" aria-label="Repeat">'.icon('repeat', margin: 0).'</button>
+        <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary repeatBtn" data-pbtn="repeat" onclick="cycleRepeat()" title="Repeat: off (L)" aria-label="Repeat: off">'.icon('repeat', margin: 0).'</button>
         <button type="button" class="btn btn-icon btn-pill btn-ghost-secondary toggleAutoplayBtn" data-pbtn="autoplay" onclick="toggleAutoplay()" aria-label="Autoplay next song">'.icon('list-end', margin: 0).'</button>
       </div>
       <audio controls style="'.(getConfig('use_legacy_player') ? '' : 'display:none').';width:100%">
@@ -370,10 +370,6 @@ echo '
         <h2><span class="siteTitle">'.getConfig("site_title").'</span> <small class="text-muted m-2"><a href="#" data-bs-toggle="modal" data-bs-target="#changelogModal" title="What\'s new">'.ENV['VERSION'].'</a></small></h2>
       </div>
       <div class="d-flex align-items-center gap-2 mainHeaderButtons">
-      <div class="btn-group quickButtons"'.(getConfig('show_quick_buttons') ? '' : ' style="display:none;"').'>
-        <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="playFirst()" title="Play the first song">'.icon('play', filled: true).'<span class="d-none d-md-inline">Play first</span></button>
-        <button type="button" class="btn btn-sm btn-pill btn-outline-success" onclick="randomSong(true)" title="Play a random song">'.icon('dice-'.mt_rand(1,6)).'<span class="d-none d-md-inline">Random</span></button>
-      </div>
       <div class="btn-group">'.($showUpload ? '
         <button type="button" class="btn btn-sm btn-pill btn-primary uploadToggleBtn" data-bs-toggle="collapse" data-bs-target="#uploadCollapse" aria-expanded="false" aria-controls="uploadCollapse" title="Upload music" aria-label="Upload music">
           '.icon("plus").'
@@ -474,6 +470,7 @@ echo '</div>'; // .appLayout
 <script src="imagecrop.js?v=<?= @filemtime(__DIR__ . '/imagecrop.js') ?>"></script>
 <script src="lightbox.js?v=<?= @filemtime(__DIR__ . '/lightbox.js') ?>"></script>
 <script src="playlists.js?v=<?= @filemtime(__DIR__ . '/playlists.js') ?>"></script>
+<script src="panels.js?v=<?= @filemtime(__DIR__ . '/panels.js') ?>"></script>
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>
 <script src="lyrics.js?v=<?= @filemtime(__DIR__ . '/lyrics.js') ?>"></script>
 <script src="songinfo.js?v=<?= @filemtime(__DIR__ . '/songinfo.js') ?>"></script>
