@@ -6,6 +6,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-21
+
 ### Added
 
 - **Desktop app:** [the app](https://gitlab.roste.org/mp3-web/mp3-web-desktop) for Linux and Windows shows up in the
@@ -346,7 +348,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.3.0...dev
+[2.3.0]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0
