@@ -121,6 +121,41 @@ function songKeyOf(string $keyOrPath): string {
     return songKey($keyOrPath) ?? basename(str_replace('\\', '/', $keyOrPath));
 }
 
+/** File name for an upload: letters (also æ, ø, å), digits, ".", "_" and "-"; the rest becomes "_". */
+function songCleanFileName(string $name): string {
+    $name = mb_scrub($name, 'UTF-8');
+    // macOS sends å as "a" + a combining ring: store one character
+    if (class_exists('Normalizer')) $name = Normalizer::normalize($name, Normalizer::FORM_C) ?: $name;
+    return preg_replace('/[^\p{L}\p{M}\p{N}._-]/u', '_', $name);
+}
+
+/** Up to 2.3.0 uploads got one "_" for every byte outside A-Z a-z 0-9 . _ - ("ø" → "__"). */
+function songOldCleanFileName(string $name): string {
+    return preg_replace('/[^a-zA-Z0-9._-]/', '_', $name);
+}
+
+/** Put the letters songOldCleanFileName() removed back into a file name, where one
+ *  of $texts (the song's title and artists) matches it exactly. */
+function songRestoreFileName(string $name, array $texts): string {
+    if (!str_contains($name, '__') || songOldCleanFileName($name) !== $name) return $name;
+    $masks = [];
+    foreach ($texts as $text) {
+        // Without closing punctuation too: "Hva er det på?" is often saved as "Hva er det på"
+        foreach ([$text, preg_replace('/[^\p{L}\p{M}\p{N}]+$/u', '', $text)] as $t) {
+            $mask = songOldCleanFileName($t);
+            // At least two plain characters, or any "__" would match
+            if (preg_match('/[^\x00-\x7f]/', $t) && preg_match_all('/[a-z0-9]/i', $mask) >= 2) {
+                $masks[$mask] ??= songCleanFileName($t);
+            }
+        }
+    }
+    uksort($masks, fn($a, $b) => strlen($b) <=> strlen($a)); // the longest match wins
+    foreach ($masks as $mask => $clean) {
+        $name = preg_replace_callback('/(?<![A-Za-z0-9])' . preg_quote((string) $mask, '/') . '(?![A-Za-z0-9])/', fn() => $clean, $name);
+    }
+    return $name;
+}
+
 /** URL path that streams a song, relative to the app. */
 function songUrl(string $key): string {
     return 'stream.php?file=' . rawurlencode($key);

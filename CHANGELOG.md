@@ -6,6 +6,12 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Æ, Ø and Å in file names:** uploads keep letters like æ, ø, å, ö and é. They used to become `__`. To repair songs
+  uploaded earlier, run `sudo -u www-data php tools/restore-names.php`. It lists the new names, taken from the songs'
+  tags, and `--apply` renames the files. Playlists, favorites, history and edits follow along.
+
 ## [2.3.0] - 2026-12-21
 
 ### Added

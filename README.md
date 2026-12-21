@@ -538,6 +538,7 @@ VERSION  = "vX.Y.Z"
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
+| `tools/restore-names.php` | Puts letters like `æ ø å` back in the names of files uploaded with 2.3.0 or older. Lists the changes; `--apply` renames the files and updates playlists, favorites, history and edits |
 | `songedit.php` | Edited song info: app overrides (`metadata/`) and writing ID3 tags with getID3 |
 | `timeago.js` | Dates as relative time, with the full date on hover |
 | `songedit.js` | Song editor dialog and the *Fetch metadata* panel in Settings |
@@ -568,7 +569,7 @@ VERSION  = "vX.Y.Z"
 | `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
-| `tests/` | Tests for `playersync.*` and `cast.js`: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
+| `tests/` | Tests: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
 | `Dockerfile` | Container image definition |
 | `IMPROVEMENTS.md` | Notes on known issues and suggested improvements |
 
@@ -609,7 +610,7 @@ setting is `demo`, every action returns an error.
 | `listenClear` | POST | | Delete your listening history |
 | `setPlaylistSharing` | POST | `id`, `shared`, `collab` | Owner only: share a playlist with everyone, read-only or editable |
 | `rm` | POST | `file` (song key) | *Admin.* Move a song to `deleted/` |
-| *(upload)* | POST | `files[]`, no `action` | *Admin.* A multipart request with files and no `action` uploads them to the first music folder. Extensions must be in `allowed_types`; characters other than `A-Z a-z 0-9 . _ -` in the file name become `_` |
+| *(upload)* | POST | `files[]`, no `action` | *Admin.* A multipart request with files and no `action` uploads them to the first music folder. Extensions must be in `allowed_types`; characters other than letters (including `æ ø å`), digits and `. _ -` in the file name become `_` |
 | `getconfig` | GET | optional `key` | All settings, or one setting's value in `data.value` |
 | `browseDirs` | GET | optional `path` | *Admin.* Subfolders (names only) of a folder on the server, for the music folder browser. Starts at the app folder |
 | `setconfig` | POST | `config[key]`, `config[value]` | Update one setting: per-user settings go to your account, *All users* settings (admin only) to the active config file |

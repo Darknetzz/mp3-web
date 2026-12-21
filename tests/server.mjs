@@ -33,7 +33,7 @@ export async function startServer(port) {
     try { await fetch(url + "login.php"); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
   return {
-    url, data,
+    url, data, site,
     /** Run SQL on the test database. Returns the rows. */
     sql(query) {
       const code = `$d = new PDO('sqlite:' . $argv[1]); echo json_encode($d->query($argv[2])->fetchAll(PDO::FETCH_ASSOC));`;
