@@ -6,6 +6,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-21
+
 ### Added
 
 - **Large covers:** click the cover on the song info card to see it as large as the window allows. The artist
@@ -320,7 +322,8 @@ A near-complete redesign: accounts, a new player, playlists, casting and listeni
 
 Initial release.
 
-[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...dev
+[Unreleased]: https://github.com/Darknetzz/mp3-web/compare/v2.2.0...dev
+[2.2.0]: https://github.com/Darknetzz/mp3-web/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/Darknetzz/mp3-web/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/Darknetzz/mp3-web/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Darknetzz/mp3-web/compare/v1.5.0...v2.0.0
