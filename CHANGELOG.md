@@ -6,6 +6,17 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Your song table is remembered:** the columns you show, their order and how the library is sorted are saved to
+  your account, so they're the same on every device. Without an account they stay in the browser.
+- **Move columns** by dragging their headers. *Reset columns* in the column menu puts everything back.
+- *Default table columns* in Settings → Library also offers title, artist, album, year and download.
+
+### Fixed
+
+- *Default table columns* had no effect. It now sets the columns shown until you pick your own.
+
 ## [2.4.0] - 2026-12-21
 
 ### Added

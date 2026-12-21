@@ -439,6 +439,11 @@ do {
         setUserPrefs($_POST['prefs'] ?? null);
     }
 
+    if ($action === 'setTablePrefs') {
+        require_csrf_token();
+        setTablePrefs($_POST['prefs'] ?? null);
+    }
+
     if ($action === 'sessionMember') {
         require_csrf_token();
         sessionMemberAction($_POST['do'] ?? '', $_POST['member'] ?? '');

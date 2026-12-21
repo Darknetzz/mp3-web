@@ -26,6 +26,7 @@ $me = currentUser();
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-bs5@3.1.8/js/dataTables.bootstrap5.min.js" integrity="sha384-2JCJ65zPWIsFF9Flk2ZSwukEbtRkZygX6+sTerFFqbL7dwPDVsMf2FR3r3XDAub0" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons@4.1.4/js/dataTables.buttons.min.js" integrity="sha384-RlrRYdhbKJjszH4xMfbJwGszbO+bM6ptOYW1lqORYh+g2JZaxA8D+CwxSVq/zyi+" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons-bs5@4.1.4/js/buttons.bootstrap5.min.js" integrity="sha384-hHInxvsn5D3K6vnAgjuiSpnXcnLKxNnMDzSqfgEIbLWrwbx+hG5C+wBEGARfUeSU" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/datatables.net-colreorder@3.1.3/js/dataTables.colReorder.min.js" integrity="sha384-csLWlhD0jupEyKPysAX344M2foOgNyMvEDhSXjvHhOw3M1p+ou11Z5LlbbYLxy4i" crossorigin="anonymous"></script>
     <script src="timeago.js?v=<?= @filemtime(__DIR__ . '/timeago.js') ?>"></script>
     <script src="songtable.js?v=<?= @filemtime(__DIR__ . '/songtable.js') ?>"></script>
     <link rel="stylesheet" href="assets/icons/table.css?v=<?= @filemtime(__DIR__ . '/assets/icons/table.css') ?>">
@@ -58,151 +59,9 @@ foreach (array_keys(getConfig('player_buttons', 'options')) as $btn) {
 
 $musicFiles = musicLibrary(); // song key => absolute path, from every music folder
 
-$columns = [
-  "id" => [
-    "class"    => "text-muted",
-    "name"     => "#",
-    "sortable" => true,
-    "sort"     => "number",
-    "field"    => "id",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "cover" => [
-    "class"    => "coverCell",
-    "name"       => "",
-    "field"      => "cover",
-    "visible"    => true,
-    "align"      => "center",
-    "switchable" => false,
-    "searchable" => false,
-    "width"      => 48,
-    "formatter" => "coverFormatter",
-  ],
-  "name" => [
-    "class"    => "cursor-pointer",
-    "name"          => "Name",
-    "sortable"      => true,
-    "field"         => "name",
-    "visible"       => true,
-    "align"         => null,
-    "formatter" => "nameFormatter",
-  ],
-  "filename" => [
-    "name"     => "Filename",
-    "sortable" => true,
-    "field"    => "filename",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "folder" => [
-    "name"     => "Folder",
-    "sortable" => true,
-    "field"    => "folder",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "title" => [
-    "name"     => "Title",
-    "sortable" => true,
-    "field"    => "title",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "artist" => [
-    "name"     => "Artist",
-    "sortable" => true,
-    "field"    => "artist",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "album" => [
-    "name"     => "Album",
-    "sortable" => true,
-    "field"    => "album",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "year" => [
-    "name"     => "Year",
-    "sortable" => true,
-    "field"    => "year",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "duration" => [
-    "class"    => "durationCol",
-    "name"     => "Duration",
-    "sortable" => true,
-    "field"    => "duration",
-    "sort"     => "duration",
-    "visible"  => true,
-    "align"    => null,
-  ],
-  "size" => [
-    "class"    => "sizeCol",
-    "name"     => "Size",
-    "sortable" => true,
-    "field"    => "size",
-    "sort"     => "number",
-    "visible"  => false,
-    "align"    => null,
-  ],
-  "date" => [
-    "class"    => "dateCol",
-    "name"     => "Date",
-    "sortable" => true,
-    "field"    => "date",
-    "visible"  => false,
-    "align"    => null,
-    "formatter" => "dateFormatter",
-  ],
-  "favorite" => [
-    "name"      => "",
-    "field"     => "favorite",
-    "visible"   => true,
-    "align"     => "center",
-    "formatter" => "favoriteFormatter",
-    "searchable" => false,
-    "switchable" => false,
-    "width"      => 44,
-  ],
-  "queue" => [
-    "class"   => "action",
-    "searchable" => false,
-    "name"    => "Queue",
-    "field"   => "queue",
-    "visible" => true,
-    "align"   => "center",
-  ],
-  "more" => [
-    "name"      => "",
-    "field"     => "more",
-    "visible"   => true,
-    "align"     => "center",
-    "formatter" => "moreFormatter",
-    "searchable" => false,
-    "switchable" => false,
-    "width"      => 44,
-  ],
-  "download" => [
-    "class"   => "action",
-    "searchable" => false,
-    "name"    => "Download",
-    "field"   => "download",
-    "visible" => false,
-    "align"   => "center",
-  ],
-  "delete" => [
-    "class"   => "action",
-    "searchable" => false,
-    "name"    => "Delete",
-    "field"   => "delete",
-    "visible" => false,
-    "align"   => "center",
-  ],
-];
-if (!isAdmin()) unset($columns["delete"]); // only admins delete songs
+$defaultColumns = songTableDefaults();
+$tablePrefs = tablePrefs();
+$columns = songTableLayout($defaultColumns, $tablePrefs);
 
 /* ──────────────────────────────────── Reload ─────────────────────────────── */
 if (isset($_GET['reload'])) {
@@ -449,7 +308,15 @@ foreach ($musicFiles as $file => $filePath) {
     echo '</tr>';
 }
 echo '</tbody></table>';
-echo '<script>window.songColumns = '.json_encode($tableColumns).';</script>';
+echo '<script>window.songColumns = '.json_encode($tableColumns).';
+window.songTablePrefs = '.json_encode([
+  'account'  => currentUserId() > 0 && getConfig('env') !== 'demo', // saved on the server, not in the browser
+  'sort'     => $tablePrefs['sort'] ?? null,
+  'defaults' => [
+    'order'   => array_keys($defaultColumns),
+    'visible' => array_map(fn($c) => !empty($c['visible']), $defaultColumns),
+  ],
+]).';</script>';
 echo '</div></div>';
 echo '</div>'; // .appLayout
 ?>

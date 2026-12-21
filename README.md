@@ -31,7 +31,8 @@ Taken with a generated demo library.
 - [x] **Song menu** on right-click, long-press (touch), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
 - [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, lyrics, queue and devices/cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
 - [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ and long-press menus)
-- [x] **Sort menu**: recently added, oldest, name, duration or folder order, above the list (remembered per browser)
+- [x] **Sort menu**: recently added, oldest, name, duration or folder order, above the list (saved to your account)
+- [x] **Your own columns**: show or hide columns in the column menu above the list and drag their headers to reorder them. Both are saved to your account (in the browser when there is none); *Reset columns* goes back to the defaults
 - [x] **List or grid view**: the song table, or cards with cover, title, artist and album (toggle above the list; remembered per browser)
 - [x] **Library sidebar**: All songs, Favorites and your playlists in a left sidebar, or above the songs (`playlist_nav`; small screens always show them above)
 - [x] Live waveform in the playbar that follows the music and freezes when paused
@@ -456,7 +457,7 @@ Where settings live:
 | `allowed_types` | `mp3, ogg, opus, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
 | `include_file_extension` | `true` | Show file extensions in song names |
 | `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added), until a sort is picked in the menu above the list |
-| `default_table_cols` | `name, duration, queue` | Columns shown in the song table |
+| `default_table_cols` | `name, duration, queue` | Columns shown in the song table until a user picks their own in the column menu. Changing it replaces that choice. Also available: `#`, `filename`, `folder`, `title`, `artist`, `album`, `year`, `size`, `date`, `download`, `delete` (admins) |
 | **Playback** | | |
 | `autoplay_next` | `true` | Play the next song automatically; when off, playback stops after each song |
 | `default_volume` | `0.5` | Starting volume (the last used volume is remembered per browser) |
@@ -567,6 +568,7 @@ VERSION  = "vX.Y.Z"
 | `session.js` | Listening session sync and session modal |
 | `playlists.js` | Playlist bar and views, ⋯ song menu, favorites, drag-to-reorder |
 | `songtable.js` | Song table (DataTables): columns, sorting, search, List/Grid view |
+| `songcolumns.php` | The song table's columns, and each user's saved columns, order and sort |
 | `panels.js` | Layout of the side panels: queue, lyrics and song info |
 | `queue.js` | Queue side panel: now playing, queue (drag to reorder), next from the play context |
 | `lyrics.js` | Lyrics panel: synced highlighting, click to seek |

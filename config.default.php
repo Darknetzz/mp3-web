@@ -94,10 +94,10 @@ $config = [
     ],
     "default_table_cols" => [
         "name"        => "Default table columns",
-        "description" => "Columns shown in the song table.",
+        "description" => "Columns shown in the song table until you pick others in its column menu.",
         "value"       => ["name", "duration", "queue"],
         "type"        => "multiselect",
-        "options"     => ["#", "filename", "folder", "size", "date", "name", "duration", "queue", "delete"],
+        "options"     => ["#", "name", "filename", "folder", "title", "artist", "album", "year", "duration", "size", "date", "queue", "download", "delete"],
     ],
 
     "online_metadata" => [

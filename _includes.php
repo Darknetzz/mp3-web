@@ -84,6 +84,7 @@
     include_once('auth.php');
     include_once('library.php');
     include_once('sessions.php');
+    include_once('songcolumns.php');
     include_once('playlists.php');
     include_once('playersync.php');
     include_once('activity.php');

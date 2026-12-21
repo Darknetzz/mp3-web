@@ -304,7 +304,8 @@ function userPrefs(): array {
 function userPrefsSave(array $prefs): array {
     $merged = array_merge(userPrefs(), userPrefsClean($prefs));
     if (currentUserId() > 0) {
-        userUpdate(currentUserId(), ['prefs' => json_encode($merged)]);
+        // Keep what others store there (the song table's layout, songcolumns.php)
+        userUpdate(currentUserId(), ['prefs' => json_encode(array_merge(userJson(currentUser(), 'prefs'), $merged))]);
     } else {
         $_SESSION['user_prefs'] = $merged;
     }

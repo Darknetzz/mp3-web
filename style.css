@@ -203,6 +203,27 @@ div.dt-button-collection > .dropdown-menu {
 #playlistTable > tbody > tr > td {
   vertical-align: middle;
 }
+/* Dragging a column by its header (ColReorder). The cover stays first. */
+#playlistTable > thead > tr > th:not([data-field="cover"]) {
+  touch-action: none; /* a swipe drags the column instead of scrolling */
+}
+body.dtcr-dragging {
+  overflow-x: hidden;
+  cursor: grabbing;
+}
+table.dtcr-cloned {
+  position: absolute !important;
+  z-index: 1080;
+  margin: 0;
+  border-radius: var(--tblr-border-radius);
+  background: var(--tblr-bg-surface, var(--tblr-body-bg));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  opacity: .9;
+  pointer-events: none;
+}
+#playlistTable > tbody > tr > td.dtcr-moving {
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--tblr-primary, #206bc4) 10%, transparent);
+}
 /* Durations and sizes line up with the other columns */
 #playlistTable > thead > tr > th.dt-type-numeric,
 #playlistTable > tbody > tr > td.dt-type-numeric:not(.text-center) {

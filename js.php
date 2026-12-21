@@ -1859,6 +1859,7 @@
         if (!songName) $("#songtitle").text(noSongText).attr("title", noSongText);
       }
       if (key === "compact_rows") playlistTable.toggleClass("table-sm", asBool(value));
+      if (key === "default_table_cols") songTable.showColumns(value);
       if (key === "default_sort" || key === "default_sort_order") {
         var sortName = settingValue("default_sort");
         if (["name", "duration", "size", "date"].indexOf(sortName) !== -1) {

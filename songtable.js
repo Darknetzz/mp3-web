@@ -13,6 +13,7 @@ window.songTable = (function () {
 
   var VIEW_KEY = "songView";           // localStorage: "grid" or "list"
   var SORT_KEY = "songSort";           // localStorage: the library's sort, "field:dir" or ""
+  var LAYOUT_KEY = "songTable";        // localStorage: the columns, without an account
   var SORTS    = [
     ["", "Folder order"],
     ["date:desc", "Recently added"],
@@ -26,6 +27,8 @@ window.songTable = (function () {
   var api = null, table = null, columns = [], grid = false;
   var sortSelect = null, currentSort = "", inLibrary = true, libraryRows = null;
   var sorted = {};                     // the last answer of sortedIds
+  var prefs = {};                      // window.songTablePrefs (index.php)
+  var unsaved = null, saveTimer = null, quiet = false;
 
   /* ─────────────────────────────── Sort values ────────────────────────────── */
   var sortValue = {
@@ -58,13 +61,72 @@ window.songTable = (function () {
     };
   }
 
+  // Position in `columns`, which is the order the page came with. Columns can be
+  // moved, so DataTables may have it somewhere else: see position and fieldAt.
   function indexOf(field) {
     return columns.findIndex(function (c) { return c.field === field; });
   }
+  function position(field) {
+    return !api || indexOf(field) === -1 ? indexOf(field) : api.column(field + ":name").index();
+  }
+  function fieldAt(i) { return api.column(i).dataSrc(); }
   function orderFor(sort) {
-    var i = sort ? indexOf(sort.field) : -1;
+    var i = sort ? position(sort.field) : -1;
     return i === -1 ? [] : [[i, sort.dir === "desc" ? "desc" : "asc"]];
   }
+
+  /* ────────────────────────────── Saved layout ────────────────────────────── */
+  // The shown columns, their order and the library's sort are saved to the
+  // user's account (songcolumns.php), which has them in the page already.
+  // Without an account they are kept in the browser.
+  function saveLayout(changes) {
+    if (!prefs.account) {
+      try {
+        localStorage.setItem(LAYOUT_KEY, JSON.stringify($.extend(JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}"), changes)));
+      } catch (e) {}
+      return;
+    }
+    unsaved = $.extend(unsaved || {}, changes);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(sendLayout, 400);
+  }
+  function sendLayout() {
+    clearTimeout(saveTimer);
+    if (!unsaved) return;
+    var body = new URLSearchParams({ action: "setTablePrefs", csrf_token: csrfToken, prefs: JSON.stringify(unsaved) });
+    unsaved = null;
+    // keepalive: also gets there when the page is closing
+    fetch(apiURL, { method: "POST", body: body, keepalive: true }).catch(function () {});
+  }
+  function columnsChanged() {
+    if (quiet) return;
+    var visible = {};
+    columns.forEach(function (c) { if (c.switchable) visible[c.field] = api.column(c.field + ":name").visible(); });
+    saveLayout({ order: api.columns().dataSrc().toArray(), visible: visible });
+  }
+  // Change columns without saving it as the user's choice.
+  function applyColumns(order, visible) {
+    quiet = true;
+    if (order) {
+      var known = order.filter(function (f) { return indexOf(f) !== -1; });
+      columns.forEach(function (c) { if (known.indexOf(c.field) === -1) known.push(c.field); });
+      api.colReorder.order(known.map(indexOf), true);
+    }
+    columns.forEach(function (c) {
+      if (c.switchable && c.field in visible) api.column(c.field + ":name").visible(visible[c.field]);
+    });
+    quiet = false;
+  }
+  function restoreBrowserLayout() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"); } catch (e) {}
+    if (saved) applyColumns(saved.order, saved.visible || {});
+  }
+  function resetColumns() {
+    applyColumns(prefs.defaults.order, prefs.defaults.visible);
+    saveLayout({ order: null, visible: null });
+  }
+
   /* ─────────────────────────────── Sort menu ──────────────────────────────── */
   // The select and the column headers set the same order. A sort picked in the
   // library is remembered; a playlist always opens in its own order.
@@ -74,14 +136,16 @@ window.songTable = (function () {
   }
   function sortKey() {
     var o = api.order().filter(function (o) { return !!o[1]; })[0];
-    return o ? columns[o[0]].field + ":" + o[1] : "";
+    return o ? fieldAt(o[0]) + ":" + o[1] : "";
   }
   function saveSort(key) {
-    try { localStorage.setItem(SORT_KEY, key); } catch (e) {}
+    prefs.sort = key;
+    if (prefs.account) saveLayout({ sort: key });
+    else try { localStorage.setItem(SORT_KEY, key); } catch (e) {}
   }
   function librarySort() {
-    var saved = null;
-    try { saved = localStorage.getItem(SORT_KEY); } catch (e) {}
+    var saved = prefs.sort;
+    if (saved == null) try { saved = localStorage.getItem(SORT_KEY); } catch (e) {}
     if (saved === "" || (saved && indexOf(parseSort(saved).field) !== -1)) return parseSort(saved);
     return { field: $(table).attr("data-sort-name"), dir: $(table).attr("data-sort-order") };
   }
@@ -98,7 +162,7 @@ window.songTable = (function () {
     // Sorted by a column that isn't in the menu (a click on its header)
     if (!SORTS.some(function (s) { return s[0] === key; })) {
       var sort = parseSort(key);
-      var title = $(api.column(indexOf(sort.field)).header()).text().trim();
+      var title = $(api.column(position(sort.field)).header()).text().trim();
       $('<option class="songSortOther">').val(key)
         .text(title + (sort.dir === "desc" ? " ↓" : " ↑")).appendTo(sortSelect);
     }
@@ -154,10 +218,10 @@ window.songTable = (function () {
     table = document.getElementById("playlistTable");
     if (!table || !window.songColumns) return;
     columns = window.songColumns;
+    prefs = window.songTablePrefs;
     try { grid = localStorage.getItem(VIEW_KEY) === "grid"; } catch (e) {}
 
-    var switchable = [];
-    columns.forEach(function (c, i) { if (c.switchable) switchable.push(i); });
+    var switchable = columns.filter(function (c) { return c.switchable; }).map(function (c) { return c.field + ":name"; });
     var showAll = function (on) {
       return function (e, dt) { dt.columns(switchable).visible(on); };
     };
@@ -168,6 +232,7 @@ window.songTable = (function () {
       paging: false,
       info: false,
       autoWidth: false,
+      colReorder: { columns: function (i, data, th) { return th.getAttribute("data-field") !== "cover"; } },
       createdRow: function (tr, row) {
         $(tr).addClass("songrow hover-pointer").attr("data-uniqueid", String(row.id).trim());
       },
@@ -196,8 +261,8 @@ window.songTable = (function () {
                   buttons: [
                     { text: "Show all", action: showAll(true) },
                     { text: "Hide all", action: showAll(false) },
-                    { extend: "columnsToggle", columns: switchable }
-                  ]
+                    { text: "Reset columns", action: resetColumns }
+                  ].concat(switchable.map(function (name) { return { extend: "columnToggle", columns: name }; }))
                 }
               ]
             }
@@ -206,11 +271,14 @@ window.songTable = (function () {
       }
     });
     applyGrid();
+    if (!prefs.account) restoreBrowserLayout();
     drawn();
     currentSort = sortKey();
     showSort();
     api.on("draw", function () { sortDrawn(); drawn(); });
-    api.on("column-visibility", drawn);
+    api.on("column-visibility columns-reordered", function () { columnsChanged(); drawn(); });
+    // beforeunload comes before a reload asks for the page again; phones may only fire pagehide
+    ["beforeunload", "pagehide"].forEach(function (type) { window.addEventListener(type, sendLayout); });
 
     ["click", "dblclick"].forEach(function (type) {
       $(table).on(type, "> tbody > tr[data-uniqueid] > td", function () {
@@ -291,6 +359,16 @@ window.songTable = (function () {
       var order = orderFor({ field: field, dir: dir });
       saveSort(order.length ? field + ":" + order[0][1] : "");
       if (inLibrary) api.order(order).draw();
+    },
+    // Used when the default_table_cols setting changes; replaces the user's own
+    // choice of columns, but not their order.
+    showColumns: function (fields) {
+      var visible = prefs.defaults.visible;
+      columns.forEach(function (c) {
+        if (c.switchable) visible[c.field] = fields.indexOf(c.field === "id" ? "#" : c.field) !== -1;
+      });
+      applyColumns(null, visible);
+      saveLayout({ visible: null });
     },
     isSorted: function () { return api.order().some(function (o) { return !!o[1]; }); },
     search: function (text) {

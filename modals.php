@@ -546,7 +546,7 @@ function renderSettingControl(string $key, array $setting): string {
 
 # Build the rows per category
 # Settings that change server-rendered markup or the song list: they need a page reload.
-$settingsNeedReload = ["env", "music_folders", "allowed_types", "include_file_extension", "use_legacy_player", "playlist_nav", "show_upload", "default_table_cols"];
+$settingsNeedReload = ["env", "music_folders", "allowed_types", "include_file_extension", "use_legacy_player", "playlist_nav", "show_upload"];
 
 $categoryOf = [];
 foreach ($settingsCategories as $catKey => $cat) {
