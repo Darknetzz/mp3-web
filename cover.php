@@ -1,8 +1,10 @@
 <?php
 /**
- * cover.php — embedded cover art for a song (an ID3v2 picture, or a picture tag in other formats).
+ * cover.php — a song's cover: edited in the app, embedded in the file (an ID3v2 picture,
+ * or a picture tag in other formats), its album's image, found online, or its artist's image.
  *
- *   cover.php?file=<song file name>&size=sm|lg|xl[&v=<mtime>]
+ *   cover.php?file=<song file name>&size=sm|lg|xl[&v=<version>]
+ *   cover.php?image=<id>&size=sm|lg|xl[&v=<version>]   an album's or artist's image
  *
  * sm = 96px thumbnail (table rows), lg = 512px (playbar, Media Session, Cast),
  * xl = 1600px (lightbox).
@@ -34,15 +36,57 @@ function coverNone(): void {
     exit;
 }
 
+// An album's or artist's image (libraryimages.php). The resized copy is cached per
+// image, not per song. No Last-Modified: the image can be older than what it replaces.
+function coverLibraryImage(array $img, string $size, int $maxAge): void {
+    $etag = '"' . $img['id'] . '-' . $img['version'] . '-' . $size . '"';
+    header('Cache-Control: public, max-age=' . $maxAge);
+    header('ETag: ' . $etag);
+    if (trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {
+        http_response_code(304);
+        exit;
+    }
+    $anim = libraryImageSibling($img, 'anim.webp');
+    if ($size !== 'sm' && is_file($anim)) {
+        [$out, $mime] = [(string) file_get_contents($anim), 'image/webp'];
+    } else {
+        $dir    = __DIR__ . '/cache/covers';
+        $cached = "$dir/img-{$img['id']}-{$img['version']}-$size";
+        $out    = is_file($cached) ? (string) file_get_contents($cached) : '';
+        if ($out === '') {
+            $data = (string) @file_get_contents($img['path']);
+            if (coverMime($data) === null) coverNone();
+            [$out] = coverResize($data, coverMime($data), COVER_SIZES[$size]);
+            if (is_dir($dir) || @mkdir($dir, 0775, true)) @file_put_contents($cached, $out, LOCK_EX);
+        }
+        $mime = coverMime($out);
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($out));
+    echo $out;
+    exit;
+}
+
 /* ───────────────────────────── Validate input ───────────────────────────── */
 $file = (string) ($_GET['file'] ?? '');
 $size = array_key_exists($_GET['size'] ?? '', COVER_SIZES) ? $_GET['size'] : 'sm';
+// The page adds &v=<version> to the URL, so a versioned URL can be cached for good.
+$maxAge = isset($_GET['v']) ? 31536000 : 86400;
+if (isset($_GET['image'])) {
+    $img = libraryImage((string) $_GET['image']);
+    if ($img === null) coverFail(404, 'Not found.');
+    coverLibraryImage($img, $size, $maxAge);
+}
 if ($file === '') {
     coverFail(400, 'No file given.');
 }
 $path = songPath($file);
 if ($path === null) {
     coverFail(404, 'Not found.');
+}
+
+if ($img = songFallbackImage($path)) {
+    coverLibraryImage($img, $size, $maxAge);
 }
 
 /* ─────────────────────────────── Conditional ────────────────────────────── */
@@ -52,8 +96,6 @@ $edited = songOverrideCoverFile($path);
 $online = metaCoverFile($path);
 $mtime  = songCoverVersion($path);
 $etag   = '"' . sha1($path . '|' . $mtime . '|' . filesize($path) . '|' . $size . '|' . ($edited ? 'e' : '') . ($online ? 'o' : '')) . '"';
-// The page adds &v=<mtime> to the URL, so a versioned URL can be cached for good.
-$maxAge = isset($_GET['v']) ? 31536000 : 86400;
 header('Cache-Control: public, max-age=' . $maxAge);
 header('ETag: ' . $etag);
 header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');

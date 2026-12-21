@@ -8,6 +8,9 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Added
 
+- **Album and artist images:** songs without their own cover show the image of their album, or else of their artist.
+  Admins set them in *Edit info*, or for the whole library in Settings → Song info → *Album and artist images*, where
+  you can search for an album or artist. An album image also replaces a cover that was found online.
 - **Your song table is remembered:** the columns you show, their order and how the library is sorted are saved to
   your account, so they're the same on every device. Without an account they stay in the browser.
 - **Move columns** by dragging their headers. *Reset columns* in the column menu puts everything back.
@@ -15,6 +18,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Fixed
 
+- Playlist cover mosaics kept showing a song's old cover for up to a day after it changed.
 - *Default table columns* had no effect. It now sets the columns shown until you pick your own.
 
 ## [2.4.0] - 2026-12-21

@@ -202,6 +202,20 @@ year, genre, track, comment and cover. Empty fields keep the file's own value, w
 - **MusicBrainz recording**: for a song that isn't found or matched wrongly, paste the right song's link from
   musicbrainz.org. Its release info, cover and similar artists are then used for the card.
 
+### Album and artist images
+
+Admins can set an image on an album or an artist, for songs without a cover of their own. *Edit info* shows the ones for
+that song's album and artists, and Settings → Song info → *Album and artist images* lists all of them with a search
+box. Choose an image, or drop one on the row.
+
+- An album is its name plus the song's main artist, so two albums called *Greatest Hits* stay apart. A compilation
+  needs an image for each main artist.
+- `A/B`, `A; B` and `A feat. B` are separate artists. The first one with an image is used. `A & B` and `A, B` count as
+  one name. Songs without an artist tag use the file name, if it looks like `Artist - Title`.
+- Capitals, spaces and punctuation don't matter when names are compared.
+- The music files aren't changed, and *Save to file* doesn't write these images into them. They are stored in
+  `metadata/images.json` and `metadata/images/`.
+
 ### Cover art
 
 - Covers are read from the ID3v2 `APIC` frame of each file by `cover.php?file=<name>&size=sm|lg`
@@ -210,7 +224,8 @@ year, genre, track, comment and cover. Empty fields keep the file's own value, w
 - Extracted covers are cached in `cache/covers/` (git-ignored; created automatically if the web server can write to
   the app folder). Responses carry `ETag`/`Last-Modified` headers and are versioned by the file's modification time,
   so a retagged file shows its new cover.
-- A cover set in the song editor wins over the file's own, which wins over one found online (Cover Art Archive).
+- The first of these is shown: the cover set in the song editor, the file's own, the album's image, one found online
+  (Cover Art Archive), the artist's image.
 - Songs without a cover show a music-note placeholder in the current accent colour. The OS media
   overlay and Cast speakers show `assets/branding/logo.png` instead.
 
@@ -543,7 +558,7 @@ VERSION  = "vX.Y.Z"
 | `functions.php` | Helpers: config read/write, listing, upload, delete, durations and ID3 tags, `apiResponse()` |
 | `library.php` | The music library: scans the music folders, maps song keys to files (`musicLibrary()`, `songPath()`) |
 | `stream.php` | Streams a song (`?file=<song key>`) with `Range` support, so folders outside the web root play, seek and cast |
-| `cover.php` | Cover art endpoint (`?file=<song key>&size=sm\|lg`), cached in `cache/covers/` |
+| `cover.php` | Cover art endpoint (`?file=<song key>` or `?image=<album or artist image id>`, `&size=sm\|lg\|xl`), cached in `cache/covers/` |
 | `sessions.php` | Listening sessions: storage (locked JSON files), membership, host handover, sync API |
 | `playersync.php`, `playersync.js` | One player per account: the active device's state, commands from the others, moving playback |
 | `playlists.php` | Playlists and Favorites: storage (locked JSON files), zip download, M3U import/export |
@@ -553,6 +568,7 @@ VERSION  = "vX.Y.Z"
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
 | `tools/restore-names.php` | Puts letters like `æ ø å` back in the names of files uploaded with 2.3.0 or older. Lists the changes; `--apply` renames the files and updates playlists, favorites, history and edits |
 | `songedit.php` | Edited song info: app overrides (`metadata/`) and writing ID3 tags with getID3 |
+| `libraryimages.php`, `libraryimages.js` | Album and artist images: matching songs, storage, the dialog |
 | `timeago.js` | Dates as relative time, with the full date on hover |
 | `songedit.js` | Song editor dialog and the *Fetch metadata* panel in Settings |
 | `auth.php` | Accounts: SQLite storage, sign-in, remember-me, setup, media tokens, user management |
@@ -581,7 +597,7 @@ VERSION  = "vX.Y.Z"
 | `session/` | Listening session JSON files (created at runtime, git-ignored) |
 | `playlists/` | Playlist JSON files (created at runtime, git-ignored) |
 | `data/` | Accounts and listening history database `mp3web.sqlite`, and profile images in `avatars/` (created at runtime, git-ignored) |
-| `metadata/` | Edited song info and covers (created at runtime, git-ignored) |
+| `metadata/` | Edited song info and covers, album and artist images (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
 | `tests/` | Tests: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
@@ -616,6 +632,10 @@ setting is `demo`, every action returns an error.
 | `removeAvatar` | POST | | Remove your profile image |
 | `userAvatar` | GET | `id`, optional `v` | A user's profile image (JPEG, not JSON), or 404 |
 | `avatarSource` | GET | | The original of your own profile image |
+| `libraryImages` | GET | | Every album and artist, with their song count and image (admins) |
+| `setLibraryImage` | POST | `id` (from `libraryImages`), `image` (file), optional `source` (file) and `crop` | Set an album's or artist's image. Returns the new cover URLs of its songs (admins) |
+| `removeLibraryImage` | POST | `id` | Remove an album's or artist's image (admins) |
+| `libraryImageSource` | GET | `id` | The original of an album's or artist's image (admins) |
 | `usersList` / `usersCreate` / `usersUpdate` / `usersDelete` | GET / POST | `username`, `password`, `role`, `display_name`; `id` for update/delete | *Admin.* Manage accounts. Deleting a user deletes their private playlists; shared ones pass to you |
 | `nowPlaying` | POST | `song`, `position`, `playing` | Report what you're playing (ignored unless your account shares it; empty `song` clears it) |
 | `activity` | GET | | What other users are playing now |

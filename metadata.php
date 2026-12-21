@@ -328,7 +328,7 @@ function metaHasEmbeddedCover(string $path): bool {
  *  total; after that they count as "no cover" until a later request. */
 function songHasCover(string $path): bool {
     static $spent = 0.0;
-    if (songOverrideCoverFile($path) || metaCoverFile($path)) return true;
+    if (songOverrideCoverFile($path) || metaCoverFile($path) || array_filter(songLibraryImages($path))) return true;
     $dir     = __DIR__ . '/cache/covers';
     $base    = $dir . '/' . songMetaCacheKey($path);
     $version = songCoverVersion($path);

@@ -2679,6 +2679,95 @@ a.siChip {
 .songEditFooter > * {
   margin: 0;
 }
+/* Album and artist images (libraryimages.js): rows in the song editor and the dialog */
+.songEditImages {
+  width: 100%;
+  margin-top: .5rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--tblr-border-color);
+}
+.libImg {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .3rem;
+  border-radius: 8px;
+  text-align: left;
+}
+.libImg.libImgOver {
+  outline: 2px dashed var(--tblr-success, #2fb344);
+  outline-offset: -2px;
+}
+/* The image is dropped on a row, not on the song's cover */
+.dz-drag-hover:has(.libImgOver) .songEditCover {
+  outline: none;
+}
+.coverThumb.libImgThumb {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.coverThumb.libImgThumb:focus-visible {
+  outline: 2px solid var(--tblr-success, #2fb344);
+  outline-offset: 2px;
+}
+/* No image yet: a faded cover of one of the songs */
+.libImgThumb .libImgSample {
+  opacity: .35;
+}
+.libImgText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.libImgButtons {
+  display: flex;
+  flex-shrink: 0;
+}
+.songEditImages .libImg {
+  flex-wrap: wrap;
+}
+.songEditImages .libImgText {
+  flex-basis: 90px;
+}
+.libImgDialog {
+  width: min(640px, calc(100vw - 1.5rem));
+  height: min(760px, calc(100dvh - 1.5rem));
+  padding: 1.25rem;
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 14px;
+  background: var(--tblr-bg-surface);
+  color: var(--tblr-body-color);
+}
+.libImgDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.libImgDialog::backdrop {
+  background: rgba(0, 0, 0, .6);
+}
+.libImgHead,
+.libImgFilters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+.libImgHead h3 {
+  flex: 1;
+  margin: 0;
+}
+.libImgDialog .libImgList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.libImgStatus {
+  min-height: 1.3em;
+}
+
 .siEdited .lucide {
   margin-right: .3rem;
   vertical-align: -.1em;

@@ -7,6 +7,8 @@
  * A cover chosen or dropped here (or on the song info card) is saved right
  * away, as an override.
  *
+ * The images of the song's album and artists are libraryimages.js's.
+ *
  * Uses globals from js.php: apiURL, csrfToken, showToast, findIndexByFilename,
  * getSongByIndex, coverUrl, coverChanged, updateTitle, songName, lucideIcon.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -77,12 +79,28 @@
       edited: "Your cover (kept in this app).",
       file:   "From the file.",
       online: "Found online (Cover Art Archive).",
+      album:  "From the album image.",
+      artist: "From the artist image.",
       none:   "No cover yet.",
     };
     modal.find(".songEditCoverNote").text(notes[edit.coverSource] || "");
     modal.find("[data-cover=remove]").prop("hidden", !edit.coverEdited);
-    modal.find("[data-cover=adjust]").prop("hidden", edit.coverSource === "none");
+    modal.find("[data-cover=adjust]").prop("hidden", ["none", "album", "artist"].indexOf(edit.coverSource) !== -1);
+    var images = edit.images || [];
+    modal.find(".songEditImages").prop("hidden", !images.length).find(".libImgList").html(images.map(libraryImages.row).join(""));
+    lockImages();
   }
+
+  // The images belong to the saved artist and album, not to what is being typed.
+  function lockImages() {
+    if (!info) return;
+    var unsaved = ["artist", "album"].some(function (f) {
+      return form.find("[name=" + f + "]").val().trim() !== (info.override[f] || "");
+    });
+    modal.find(".songEditImages .libImg button").prop("disabled", unsaved);
+    modal.find(".songEditImagesNote").text(unsaved ? "Save the new artist or album first." : "Shown for songs without their own cover.");
+  }
+  form.on("input", "[name=artist], [name=album]", lockImages);
 
   function fill(edit) {
     info = edit;
@@ -109,7 +127,7 @@
     info = null;
     form[0].reset();
     modal.find(".songEditFile").text(song);
-    modal.find(".songEditCover .coverImg").prop("hidden", true);
+    modal.find(".songEditCover .coverImg, .songEditImages").prop("hidden", true);
     setBusy(true);
     modalOf(modalEl).show();
     $.getJSON(apiURL, { action: "songEditInfo", file: song }).done(function (res) {
@@ -207,7 +225,24 @@
     this.value = "";
     setCover(file);
   });
-  dnd.imageDropTarget(form, function (file) { setCover(file); }, function () { return !busy && !!info; });
+  dnd.imageDropTarget(form, function (file) {
+    var row = libraryImages.droppedOn();
+    if (!row) setCover(file);
+    else if (!$(row).find("button").prop("disabled")) libraryImages.set($(row).data("id"), file);
+    else showToast("Save the new artist or album first.", "warning");
+  }, function () { return !busy && !!info; });
+
+  // An album or artist image changed, here or in its dialog: this song's cover may have too
+  $(document).on("libraryimages:changed", function () {
+    var song = current;
+    if (!song || !info) return;
+    $.getJSON(apiURL, { action: "songEditInfo", file: song }).done(function (res) {
+      if (song !== current || !res || res.status !== "success") return;
+      info = res.data;
+      renderCover(info);
+      updateButtons();
+    });
+  });
 
   // On the song info card: the song it shows, without opening the editor
   dnd.imageDropTarget("#songInfoPanel", function (file) {

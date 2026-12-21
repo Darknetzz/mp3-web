@@ -92,6 +92,7 @@
     include_once('lyrics.php');
     include_once('metadata.php');
     include_once('songedit.php');
+    include_once('libraryimages.php');
     include_once('metajob.php');
     authBootstrapFromEnv();
 

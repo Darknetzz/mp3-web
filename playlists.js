@@ -117,7 +117,7 @@ function moreFormatter(value, row) {
   }
 
   function coverURL(song) {
-    return "cover.php?file=" + encodeURIComponent(song) + "&size=sm";
+    return coverUrl(song, "sm");
   }
 
   function listById(id) {
@@ -1363,6 +1363,13 @@ function moreFormatter(value, row) {
         loadPlaylist(id).then(function (p) {
           if (p && view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
         });
+      });
+    },
+    // Songs got or lost a cover (libraryimages.js): draw the mosaics again.
+    coversChanged: function () {
+      loadLists().then(function () {
+        lists.forEach(function (p) { if (cache[p.id]) cache[p.id].cover_songs = p.cover_songs; });
+        renderHeader();
       });
     },
     // Display name of a playlist, or null if it's unknown.

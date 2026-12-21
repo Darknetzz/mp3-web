@@ -353,6 +353,12 @@ window.songTable = (function () {
     remove: function (id) { api.rows(byId(id)).remove().draw(false); },
     // Redraw a song after its row object changed.
     update: function (id) { api.rows(byId(id)).invalidate("data").draw(false); },
+    // The same for many songs at once.
+    updateAll: function (ids) {
+      var changed = {};
+      ids.forEach(function (id) { changed[id] = true; });
+      api.rows(function (i, row) { return !!changed[row.id]; }).invalidate("data").draw(false);
+    },
     // Used when the default_sort setting changes; replaces the library's remembered
     // sort ("" for folder order). A playlist on screen keeps its order.
     sortBy: function (field, dir) {

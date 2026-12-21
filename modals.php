@@ -162,8 +162,29 @@ echo '
 </div>
 ';
 
-/* ─────────────────────── Song info: fetch metadata job ─────────────────── */
-# Shown in Settings → Song info under the settings rows; driven by songedit.js.
+/* ──────────────────────── Song info: images, metadata job ───────────────── */
+# Shown in Settings → Song info under the settings rows.
+function songInfoHtml(): string {
+  return libraryImagesHtml() . metaJobHtml();
+}
+
+# Opens the album and artist images dialog (libraryimages.js).
+function libraryImagesHtml(): string {
+  return '
+            <div class="settingsCard metaJob" data-search="album artist images covers pictures artwork">
+              <div class="metaJobHead">
+                <div class="settingText">
+                  <div class="settingName">Album and artist images</div>
+                  <div class="settingDesc">Songs without their own cover show the image of their album, or else of their artist.</div>
+                </div>
+                <div class="metaJobControls">
+                  <button type="button" class="btn btn-sm btn-outline-secondary btn-pill" data-library-images>'.icon("image", 0.9, 1).'Choose images</button>
+                </div>
+              </div>
+            </div>';
+}
+
+# The Fetch metadata job; driven by songedit.js.
 function metaJobHtml(): string {
   $modes = '';
   foreach (METAJOB_MODES as $value => $label) {
@@ -330,6 +351,11 @@ echo '
               <button type="button" class="btn btn-sm btn-ghost-danger" data-cover="remove" hidden>'.icon("trash-2", 0.9, 0).' Remove</button>
             </div>
             <div class="songEditCoverNote small text-secondary"></div>
+            <div class="songEditImages" hidden>
+              <div class="libImgList"></div>
+              <div class="songEditImagesNote small text-secondary">Shown for songs without their own cover.</div>
+              <button type="button" class="btn btn-sm btn-link px-0" data-library-images>All albums and artists</button>
+            </div>
           </div>
           <div class="songEditFields row g-2">'.$editFieldsHtml.'
             <div class="col-12">
@@ -365,7 +391,7 @@ $settingsCategories = [
   "users"      => ["name" => "Users",      "icon" => "users",           "keys" => ["auth_required"], "extra" => "usersHtml"],
   "general"    => ["name" => "General",    "icon" => "sliders-horizontal", "keys" => ["site_title", "no_song_text", "env"]],
   "library"    => ["name" => "Library",    "icon" => "list-video", "keys" => ["music_folders", "allowed_types", "include_file_extension", "default_sort", "default_sort_order", "default_table_cols"]],
-  "songinfo"   => ["name" => "Song info",  "icon" => "disc-3",          "keys" => ["online_metadata", "acoustid_key"], "extra" => "metaJobHtml"],
+  "songinfo"   => ["name" => "Song info",  "icon" => "disc-3",          "keys" => ["online_metadata", "acoustid_key"], "extra" => "songInfoHtml"],
   "playback"   => ["name" => "Playback",   "icon" => "circle-play", "keys" => ["autoplay_next", "default_volume", "loudness_equalization", "seek_step", "start_shuffle", "start_repeat", "remember_position", "auto_scroll", "auto_scroll_on_end", "cast_end_action"]],
   "appearance" => ["name" => "Appearance", "icon" => "palette",         "keys" => ["player_theme", "custom_base", "custom_background", "custom_surface", "custom_text", "accent_color", "custom_accent"]],
   "player"     => ["name" => "Player bar", "icon" => "music",           "keys" => ["player_position", "player_size", "player_buttons", "player_show_cover", "player_progress", "player_time_format", "show_waveform", "waveform_placement", "waveform_style", "waveform_bars", "waveform_color", "waveform_custom_color", "waveform_opacity", "waveform_sensitivity", "use_legacy_player"]],

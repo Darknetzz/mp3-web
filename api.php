@@ -48,6 +48,7 @@ if ($inSetup) {
 
 // Actions only admins may use (the rest check per item, e.g. playlists).
 const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songCoverSource', 'songWriteTags',
+                       'libraryImages', 'libraryImageSource', 'setLibraryImage', 'removeLibraryImage',
                        'metaJobStart', 'metaJobStop', 'usersList', 'usersCreate', 'usersUpdate', 'usersDelete'];
 if (!$inSetup && ((!empty($_FILES) && empty($_POST['action'])) || in_array($action, ADMIN_ACTIONS, true))) {
     requireAdmin();
@@ -380,6 +381,22 @@ do {
     if ($action === 'songWriteTags') {
         require_csrf_token();
         songSaveToFile($_POST['file'] ?? '', $_POST, $_FILES);
+    }
+
+    /* ───────────────────────── Album and artist images ─────────────────── */
+    if ($action === 'libraryImages') {
+        libraryImagesList();
+    }
+    if ($action === 'libraryImageSource') {
+        libraryImageSource($_GET['id'] ?? '');
+    }
+    if ($action === 'setLibraryImage') {
+        require_csrf_token();
+        libraryImageSet($_POST['id'] ?? '', $_FILES['image'] ?? [], cropSourceUpload($_FILES['source'] ?? [], $_POST['crop'] ?? ''));
+    }
+    if ($action === 'removeLibraryImage') {
+        require_csrf_token();
+        libraryImageRemove($_POST['id'] ?? '');
     }
 
     /* ──────────────────────────── Fetch metadata job ───────────────────── */

@@ -341,7 +341,8 @@ echo '</div>'; // .appLayout
 <script src="queue.js?v=<?= @filemtime(__DIR__ . '/queue.js') ?>"></script>
 <script src="lyrics.js?v=<?= @filemtime(__DIR__ . '/lyrics.js') ?>"></script>
 <script src="songinfo.js?v=<?= @filemtime(__DIR__ . '/songinfo.js') ?>"></script>
-<?php if (isAdmin()): ?><script src="songedit.js?v=<?= @filemtime(__DIR__ . '/songedit.js') ?>"></script><?php endif; ?>
+<?php if (isAdmin()): ?><script src="libraryimages.js?v=<?= @filemtime(__DIR__ . '/libraryimages.js') ?>"></script>
+<script src="songedit.js?v=<?= @filemtime(__DIR__ . '/songedit.js') ?>"></script><?php endif; ?>
 <script src="account.js?v=<?= @filemtime(__DIR__ . '/account.js') ?>"></script>
 <script src="activity.js?v=<?= @filemtime(__DIR__ . '/activity.js') ?>"></script>
 <script src="history.js?v=<?= @filemtime(__DIR__ . '/history.js') ?>"></script>

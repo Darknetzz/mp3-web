@@ -576,7 +576,7 @@
         $name   = pathinfo($key, PATHINFO_FILENAME);
         if (getConfig("include_file_extension")) $name .= "." . pathinfo($key, PATHINFO_EXTENSION);
         # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
-        $cover = 'cover.php?file='.rawurlencode($key).'&amp;size=sm&amp;v='.songCoverVersion($path);
+        $cover = $esc(songCoverUrl($key, $path));
         $meta  = getSongMeta($path);  # ID3 tags + duration, cached in cache/meta/
         $link  = function (string $class, string $icon) use ($url) {
             return '<a href="javascript:void(0);" data-filename="'.$url.'" class="'.$class.'">'.icon($icon, margin: 0).'</a>';

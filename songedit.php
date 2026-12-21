@@ -122,7 +122,7 @@ function songUnlinkCover(string $cover): void {
 }
 
 /** Latest change to a song's cover: the file, an online cover, an edited one.
- *  Used as cover.php's version (?v=) and ETag. */
+ *  cover.php's caches and ETag use it; its URLs use songCoverTag(). */
 function songCoverVersion(string $path): int {
     $v = (int) @filemtime($path);
     foreach ([metaCoverFile($path), songOverrideCoverFile($path)] as $f) {
@@ -282,8 +282,9 @@ function songEditInfo($song): array {
         'override'    => array_intersect_key($o, array_flip(array_merge(SONGEDIT_FIELDS, ['mbid']))),
         'coverEdited' => songOverrideCoverFile($path) !== null,
         'coverCrop'   => songOverrideCoverFile($path) ? ($o['coverCrop'] ?? null) : null,
-        'coverSource' => songOverrideCoverFile($path) ? 'edited'
-            : (metaHasEmbeddedCover($path) ? 'file' : (metaCoverFile($path) ? 'online' : 'none')),
+        'coverSource' => songOverrideCoverFile($path) ? 'edited' : (metaHasEmbeddedCover($path) ? 'file'
+            : (songFallbackImage($path)['type'] ?? (metaCoverFile($path) ? 'online' : 'none'))),
+        'images'      => songLibraryEntries($path),
         'writeBlocker' => songWriteBlocker($path),
     ];
 }
@@ -431,7 +432,7 @@ function songEditResult(string $path): array {
         'artist' => $meta['artist'],
         'album'  => $meta['album'],
         'year'   => $meta['year'],
-        'cover'  => 'cover.php?file=' . rawurlencode(songKeyOf($path)) . '&size=sm&v=' . songCoverVersion($path),
+        'cover'  => songCoverUrl(songKeyOf($path), $path),
         'edit'   => songEditInfo(songKeyOf($path)),
     ];
 }
