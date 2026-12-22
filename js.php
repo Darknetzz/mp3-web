@@ -50,6 +50,7 @@
   function withMediaToken(url) {
     return mediaToken ? url + (url.indexOf("?") === -1 ? "?" : "&") + "t=" + encodeURIComponent(mediaToken) : url;
   }
+  var pageVersion           = <?= json_encode(pageVersion()) ?>; // read by update.js
   var siteTitle             = <?= json_encode(getConfig("site_title")) ?>;
   var defaultVolume         = <?= json_encode((float) getConfig("default_volume")) ?>;
   window.loudnessEqualization = <?= json_encode((bool) getConfig("loudness_equalization")) ?>; // read by audiograph.js

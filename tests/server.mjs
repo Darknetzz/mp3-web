@@ -14,6 +14,7 @@ function copySite() {
   const site = mkdtempSync(path.join(tmpdir(), "mp3web-site-"));
   const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" });
   for (const file of new Set(files.split("\0"))) {
+    if (file.endsWith("/")) continue; // another checkout inside this one (a git worktree)
     if (file && existsSync(path.join(root, file))) cpSync(path.join(root, file), path.join(site, file));
   }
   symlinkSync(path.join(root, "vendor"), path.join(site, "vendor"));

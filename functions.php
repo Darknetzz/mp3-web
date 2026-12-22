@@ -330,6 +330,16 @@
         return $genre;
     }
 
+    /**
+     * Changes when a file that makes up the main page changes, so that an open
+     * page can tell it's out of date (update.js).
+     */
+    function pageVersion(): string
+    {
+        $files = [...glob(__DIR__ . '/*.js'), ...glob(__DIR__ . '/*.css'), __DIR__ . '/index.php', __DIR__ . '/js.php', __DIR__ . '/modals.php'];
+        return substr(sha1(implode(' ', array_map(fn($f) => basename($f) . ':' . @filemtime($f), $files))), 0, 12);
+    }
+
     /* ────────────────────────── FUNCTION: apiResponse ───────────────────────── */
     function apiResponse(string $status = "error", string $response = "An error occurred.", array $data = []): void {
         if (empty($status)) {

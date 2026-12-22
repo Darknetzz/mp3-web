@@ -24,6 +24,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Songs and artists in your profile** can be clicked: a song plays, an artist shows their songs in the library.
   Right-click or long-press them for the same menu as in the library, or a menu to play, queue or add all the artist's
   songs to a playlist.
+- **New version notice:** a page or app left open tells you when mp3-web was updated, with a *Reload* button. It never
+  reloads by itself.
 
 ### Security
 

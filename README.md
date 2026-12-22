@@ -720,6 +720,7 @@ setting is `demo`, every action returns an error.
 | `setPlaylistSharing` | POST | `id`, `shared`, `collab` | Owner only: share a playlist with everyone, read-only or editable |
 | `rm` | POST | `file` (song key) | *Admin.* Move a song to `deleted/` |
 | *(upload)* | POST | `files[]`, no `action` | *Admin.* A multipart request with files and no `action` uploads them to the first music folder. Extensions must be in `allowed_types`; characters other than letters (including `æ ø å`), digits and `. _ -` in the file name become `_` |
+| `pageVersion` | GET | | `data.version` changes when the page's scripts or styles do. An open page compares it with its own and offers to reload |
 | `getconfig` | GET | optional `key` | All settings, or one setting's value in `data.value` |
 | `browseDirs` | GET | optional `path` | *Admin.* Subfolders (names only) of a folder on the server, for the music folder browser. Starts at the app folder |
 | `setconfig` | POST | `config[key]`, `config[value]` | Update one setting: per-user settings go to your account, *All users* settings (admin only) to the active config file |

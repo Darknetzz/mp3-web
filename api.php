@@ -92,6 +92,10 @@ do {
         break;
     }
 
+    if ($action === 'pageVersion') {
+        apiResponse("success", "ok", ["version" => pageVersion()]);
+    }
+
     if ($action === 'getconfig') {
         if (isset($_GET['key'])) {
             $value = getConfig((string) $_GET['key']);
