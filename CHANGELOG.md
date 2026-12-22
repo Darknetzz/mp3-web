@@ -16,6 +16,10 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Move columns** by dragging their headers. *Reset columns* in the column menu puts everything back.
 - *Default table columns* in Settings → Library also offers title, artist, album, year and download.
 
+- **Songs and artists in your profile** can be clicked: a song plays, an artist shows their songs in the library.
+  Right-click or long-press them for the same menu as in the library, or a menu to play, queue or add all the artist's
+  songs to a playlist.
+
 ### Fixed
 
 - Picking *this device* in the devices menu while casting did nothing. It now stops the speaker and plays on here.

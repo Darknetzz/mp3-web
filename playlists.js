@@ -612,6 +612,17 @@ function moreFormatter(value, row) {
     playSong(ids[0]);
   }
 
+  // An open modal keeps focus inside itself, so what opens over it moves in.
+  function hostInModal(el) {
+    var host = $(".modal.show").last()[0] || document.body;
+    if (el[0].parentNode !== host) el.appendTo(host);
+  }
+  function inModal(el) { return !!el[0].closest(".modal"); }
+  $(document).on("hide.bs.modal", function (e) {
+    if (e.target.contains(menu[0])) closeMenu(false);
+    if (e.target.contains(dialog[0])) closeDialog();
+  });
+
   /* ─────────────────────────────── Popup menu ────────────────────────────── */
   // One menu element serves the ⋯ buttons, the playlist menus and the song
   // context menu (right-click, long-press, context-menu key / Shift+F10).
@@ -660,7 +671,7 @@ function moreFormatter(value, row) {
   function menuBounds() {
     var b = { left: 8, top: 8, right: window.innerWidth - 8, bottom: window.innerHeight - 8 };
     var bar = $(".audio-player-container:visible")[0];
-    if (bar) {
+    if (bar && !inModal(menu)) { // a modal covers the playbar
       var r = bar.getBoundingClientRect();
       if (r.top <= 1) b.top = Math.max(b.top, r.bottom + 8); else b.bottom = Math.min(b.bottom, r.top - 8);
     }
@@ -693,6 +704,7 @@ function moreFormatter(value, row) {
   function openMenu(anchor, items, opts) {
     opts = opts || {};
     if (!items || !items.length) return;
+    hostInModal(menu);
     menuAnchor = anchor;
     menuAt = opts.at || null;
     menuStack = [];
@@ -815,7 +827,11 @@ function moreFormatter(value, row) {
   // Everything you can do with one song. Shared by the ⋯ button and the
   // context menu so they always match. Items the user can't use are left out:
   // playback in a listening session they don't control, edits in demo mode.
-  function songMenuItems(id) {
+  // opts.view: false leaves out "This playlist", for songs shown outside the view.
+  // opts.leave(run): runs what opens on the page, after closing what covers it.
+  function songMenuItems(id, opts) {
+    opts = opts || {};
+    var onPage = function (run) { return function () { if (opts.leave) opts.leave(run); else run(); }; };
     var song = songOf(id);
     if (!song) return null;
     var canPlay = !(window.sessionSync && sessionSync.blocks());
@@ -838,15 +854,15 @@ function moreFormatter(value, row) {
       );
     }
     items.push(
-      { label: "Song info", icon: "info", run: function () { if (window.songInfoPanel) songInfoPanel.openFor(song); } },
+      { label: "Song info", icon: "info", run: onPage(function () { if (window.songInfoPanel) songInfoPanel.openFor(song); }) },
     );
-    if (window.songEditor) items.push({ label: "Edit info", icon: "pencil", run: function () { songEditor.open(song); } });
+    if (window.songEditor) items.push({ label: "Edit info", icon: "pencil", run: onPage(function () { songEditor.open(song); }) });
     items.push(
       { label: "Download", icon: "download", run: function () { downloadSong(id); } },
       { label: "Copy song name", icon: "copy", run: function () { copyText(songTitle(id)); } }
     );
 
-    if (canEdit && view.type === "playlist" && cache[view.id] && canEditList(cache[view.id])) {
+    if (canEdit && opts.view !== false && view.type === "playlist" && cache[view.id] && canEditList(cache[view.id])) {
       var p = cache[view.id];
       var pos = p.songs.indexOf(song);
       var sorted = songTable.isSorted();
@@ -863,6 +879,42 @@ function moreFormatter(value, row) {
           deleteSong(id);
         });
       } });
+    }
+    return items;
+  }
+
+  // Ids of the songs by an artist: the whole artist field, compared like the
+  // listening statistics do (history.php), so "A" doesn't include "A & B".
+  function songsByArtist(name) {
+    var key = function (s) { return s.trim().toLowerCase(); };
+    var wanted = key(String(name || ""));
+    if (!wanted) return [];
+    return library.filter(function (row) {
+      var artist = String(row.artist || ""); // a server-escaped cell
+      if (/[&<]/.test(artist)) artist = new DOMParser().parseFromString(artist, "text/html").body.textContent;
+      return key(artist) === wanted && getSongByIndex(row.id) === row; // skip deleted songs
+    }).map(function (row) { return String(row.id); });
+  }
+
+  // Everything you can do with an artist's songs. opts.leave: see songMenuItems.
+  function artistMenuItems(name, opts) {
+    opts = opts || {};
+    var ids = songsByArtist(name);
+    if (!ids.length) return null;
+    var show = function () { playlistsUI.searchLibrary(name); };
+    var items = [{ label: "Show songs", icon: "search", run: function () { if (opts.leave) opts.leave(show); else show(); } }];
+    if (!(window.sessionSync && sessionSync.blocks())) {
+      items.push("-",
+        { label: "Play all", icon: "play", run: function () {
+          playSong(ids[0]);
+          if (ids.length > 1) queueSong(ids.slice(1), { next: true, silent: true });
+        } },
+        { label: "Play next", icon: "list-start", run: function () { queueSong(ids, { next: true }); } },
+        { label: "Add to queue", icon: "list-ordered", run: function () { queueSong(ids); } }
+      );
+    }
+    if (!window.demoMode) {
+      items.push("-", { label: "Add to playlist", icon: "list-plus", submenu: function () { return addToPlaylistItems(ids.map(songOf)); } });
     }
     return items;
   }
@@ -900,19 +952,70 @@ function moreFormatter(value, row) {
   }
 
   var rowSelector = "tbody > tr[data-uniqueid]";
-  var press = null; // touch long-press in progress
 
-  function cancelPress() {
-    if (press) clearTimeout(press.timer);
-    press = null;
+  // Touch: open(el, x, y) after holding a finger on an item for half a second.
+  // Returns a function that cancels a press in progress.
+  function longPress(root, selector, open) {
+    var press = null;
+    function cancel() {
+      if (press) clearTimeout(press.timer);
+      press = null;
+    }
+    $(root)
+      .on("touchstart", selector, function (e) {
+        var touches = e.originalEvent.touches;
+        cancel();
+        if (touches.length !== 1) return;
+        var el = this;
+        var p = press = { x: touches[0].clientX, y: touches[0].clientY, fired: false };
+        p.timer = setTimeout(function () {
+          p.fired = true;
+          open(el, p.x, p.y);
+          try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+        }, 500);
+      })
+      .on("touchmove", selector, function (e) {
+        var t = e.originalEvent.touches[0];
+        if (press && !press.fired && t && Math.hypot(t.clientX - press.x, t.clientY - press.y) > 10) cancel();
+      })
+      .on("touchend touchcancel", selector, function (e) {
+        // After a long-press, don't let the lift turn into a click (which plays the song)
+        if (press && press.fired && e.cancelable) e.preventDefault();
+        cancel();
+      });
+    return cancel;
   }
+  // Already opened by a long-press or the keyboard for this same gesture
+  function menuJustOpened() {
+    return menu.is(":visible") && Date.now() - menuOpenedAt < 700;
+  }
+
+  // A menu for focusable items in any list: right-click, long-press, and the
+  // context-menu key / Shift+F10. open(el, at): at is null from the keyboard.
+  function itemMenus(root, selector, open) {
+    var cancel = longPress(root, selector, function (el, x, y) { open(el, { x: x, y: y }); });
+    $(root)
+      .on("contextmenu", selector, function (e) {
+        cancel();
+        e.preventDefault();
+        if (!menuJustOpened()) open(this, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null);
+      })
+      .on("keydown", selector, function (e) {
+        if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+        e.preventDefault();
+        open(this, null);
+      });
+  }
+
+  var cancelPress = longPress("#playlistTable", rowSelector, function (row, x, y) {
+    contextMenuAt($(row).attr("data-uniqueid"), x, y);
+  });
 
   $("#playlistTable")
     .on("contextmenu", function (e) {
       var row = $(e.target).closest("#playlistTable > " + rowSelector);
       cancelPress();
-      // Already opened by a long-press or the keyboard for this same gesture
-      if (menu.is(":visible") && Date.now() - menuOpenedAt < 700) return e.preventDefault();
+      if (menuJustOpened()) return e.preventDefault();
       if (!row.length) {
         // Context-menu key / Shift+F10 while the table itself has focus
         if (e.target === playlistTable[0] && contextMenuForSelected()) e.preventDefault();
@@ -937,27 +1040,6 @@ function moreFormatter(value, row) {
     // menu, so a touch press turns dragging off for that row.
     .on("pointerdown", rowSelector, function (e) {
       this.setAttribute("draggable", e.originalEvent.pointerType === "mouse" ? "true" : "false");
-    })
-    .on("touchstart", rowSelector, function (e) {
-      var touches = e.originalEvent.touches;
-      cancelPress();
-      if (touches.length !== 1) return;
-      var id = $(this).attr("data-uniqueid");
-      var p = press = { x: touches[0].clientX, y: touches[0].clientY, fired: false };
-      p.timer = setTimeout(function () {
-        p.fired = true;
-        contextMenuAt(id, p.x, p.y);
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
-      }, 500);
-    })
-    .on("touchmove", rowSelector, function (e) {
-      var t = e.originalEvent.touches[0];
-      if (press && !press.fired && t && Math.hypot(t.clientX - press.x, t.clientY - press.y) > 10) cancelPress();
-    })
-    .on("touchend touchcancel", rowSelector, function (e) {
-      // After a long-press, don't let the lift turn into a click (which plays from the cover)
-      if (press && press.fired && e.cancelable) e.preventDefault();
-      cancelPress();
     });
 
   // Actions for one playlist: from the header's ⋯ (the open one) or a right-click on its pill.
@@ -1165,6 +1247,7 @@ function moreFormatter(value, row) {
   var dialogReturnFocus = null;
 
   function openDialog(html, onSubmit) {
+    hostInModal(dialog);
     dialogReturnFocus = document.activeElement;
     dialogSubmit = onSubmit;
     dialogImage = null;
@@ -1192,6 +1275,11 @@ function moreFormatter(value, row) {
     }
     closeDialog();
     if (submit) submit(String(value || "").trim(), form);
+  });
+  dialog.on("keydown", function (e) {
+    if (e.key !== "Escape" || !inModal(dialog)) return;
+    e.stopPropagation(); // keep the modal behind it open
+    closeDialog();
   });
   dialog.on("click", "[data-dismiss]", closeDialog);
   dialog.on("mousedown", function (e) { if (e.target === this) closeDialog(); });
@@ -1378,10 +1466,16 @@ function moreFormatter(value, row) {
       return p ? p.name : null;
     },
     // The song menu for any element showing a song (the queue panel uses it).
-    songMenu: function (anchor, id, at) {
+    // opts: see songMenuItems.
+    songMenu: function (anchor, id, at, opts) {
       if (!songOf(id)) return;
-      openMenu(anchor, songMenuItems(id), { at: at || null, label: "Actions for " + songTitle(id) });
+      openMenu(anchor, songMenuItems(id, opts), { at: at || null, label: "Actions for " + songTitle(id) });
     },
+    artistMenu: function (anchor, name, at, opts) {
+      openMenu(anchor, artistMenuItems(name, opts), { at: at || null, label: "Actions for " + name });
+    },
+    songsByArtist: songsByArtist,
+    itemMenus: itemMenus,
     cellClicked: function (field, id, $cell, e) {
       if (field === "favorite") toggleFavorite(songOf(id));
       if (field === "more") rowMenu($cell.find(".moreBtn")[0] || $cell[0], id);

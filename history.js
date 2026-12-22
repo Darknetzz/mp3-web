@@ -4,7 +4,7 @@
  * profile dialog.
  * Uses globals from js.php: apiURL, csrfToken, currentUser, songName, playing,
  * player, demoMode, findIndexByFilename, getSongByIndex, playSong, showToast,
- * coverUrl, lucideIcon.
+ * coverUrl, lucideIcon; also playlistsUI (playlists.js) for the menus.
  * ────────────────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
@@ -238,12 +238,12 @@
   function songRow(s, side) {
     var known = s.exists && findIndexByFilename(s.song) !== null;
     var cover = known && window.coverUrl ? coverUrl(s.song, "sm") : "";
-    return '<li class="profileRow">' +
+    return '<li class="profileRow' + (known ? ' profileLink" tabindex="0" data-song="' + esc(s.song) : '') + '">' +
       '<span class="coverThumb profileCover">' + (cover ? '<img class="coverImg" src="' + esc(cover) + '" alt="" loading="lazy" onerror="this.hidden=true">' : '') + '</span>' +
       '<div class="profileText"><div class="text-truncate" title="' + esc(s.title) + '">' + esc(s.title) + '</div>' +
       '<div class="text-secondary small text-truncate">' + esc(s.artist || (known ? "" : "No longer in the library")) + '</div></div>' +
       '<div class="profileSide text-secondary small">' + side + '</div>' +
-      (known ? '<button type="button" class="btn btn-sm btn-icon btn-ghost-success profilePlay" data-song="' + esc(s.song) + '" title="Play" aria-label="Play ' + esc(s.title) + '">' + lucideIcon("play", "filled") + '</button>'
+      (known ? '<button type="button" class="btn btn-sm btn-icon btn-ghost-success profilePlay" title="Play" aria-label="Play ' + esc(s.title) + '">' + lucideIcon("play", "filled") + '</button>'
              : '<span class="profileNoPlay"></span>') +
     '</li>';
   }
@@ -317,7 +317,8 @@
       if (d.top_artists.length) {
         html += '<section><h2 class="profileHeading">Most played artists</h2><ol class="profileList">' +
           d.top_artists.map(function (a) {
-            return '<li class="profileRow"><div class="profileText text-truncate" title="' + esc(a.artist) + '">' + esc(a.artist) + '</div>' +
+            var known = window.playlistsUI && playlistsUI.songsByArtist(a.artist).length;
+            return '<li class="profileRow' + (known ? ' profileLink" tabindex="0" data-artist="' + esc(a.artist) : '') + '"><div class="profileText text-truncate" title="' + esc(a.artist) + '">' + esc(a.artist) + '</div>' +
               '<div class="profileSide text-secondary small">' + plural(a.plays, "play") + "<br>" + timeText(a.seconds) + '</div></li>';
           }).join("") + '</ol></section>';
       }
@@ -375,18 +376,39 @@
   modal.on("change", "[name=profileRange]", loadStats);
   modal.on("click", ".profileMore", function () { loadHistory(false); });
   modal.on("click", ".profileTurnOn", function () { setEnabled(true).then(loadStats); });
-  modal.on("click", ".profilePlay", function () {
-    var id = findIndexByFilename($(this).attr("data-song"));
+
+  /* ──────────────────────── Songs and artists: click and menu ─────────────── */
+  function dialogModal() { return (window.bootstrap || window.tabler).Modal.getOrCreateInstance(modal[0]); } // Tabler: no global bootstrap
+  // Close the profile, then do something on the page behind it.
+  function leaveProfile(run) {
+    modal.one("hidden.bs.modal", run);
+    dialogModal().hide();
+  }
+  function openRow(row) {
+    var artist = $(row).attr("data-artist");
+    if (artist !== undefined) return leaveProfile(function () { playlistsUI.searchLibrary(artist); });
+    var id = findIndexByFilename($(row).attr("data-song"));
     if (id !== null) playSong(id);
+  }
+  modal.on("click", ".profileLink", function () { openRow(this); }); // the play button too
+  modal.on("keydown", ".profileLink", function (e) {
+    if (e.key !== "Enter" || e.target !== this) return;
+    e.preventDefault();
+    openRow(this);
+  });
+  if (window.playlistsUI) playlistsUI.itemMenus(modal, ".profileLink", function (row, at) {
+    var artist = $(row).attr("data-artist");
+    if (artist !== undefined) return playlistsUI.artistMenu(row, artist, at, { leave: leaveProfile });
+    var id = findIndexByFilename($(row).attr("data-song"));
+    if (id !== null) playlistsUI.songMenu(row, id, at, { view: false, leave: leaveProfile });
   });
 
   $(document).on("click", ".openProfile", function (e) {
     e.preventDefault();
-    var Modal = (window.bootstrap || window.tabler).Modal; // Tabler: no global bootstrap
-    var open = function () { Modal.getOrCreateInstance(modal[0]).show(); };
+    var open = function () { dialogModal().show(); };
     var settings = $("#configModal");
     if (!settings.hasClass("show")) { open(); return; }
     settings.one("hidden.bs.modal", open);
-    Modal.getOrCreateInstance(settings[0]).hide();
+    (window.bootstrap || window.tabler).Modal.getOrCreateInstance(settings[0]).hide();
   });
 })();

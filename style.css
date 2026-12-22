@@ -1972,7 +1972,8 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 }
 /* Long-press opens the song menu on touch screens: no text selection or iOS callout */
 @media (hover: none) {
-  #playlistTable tbody tr[data-uniqueid] {
+  #playlistTable tbody tr[data-uniqueid],
+  .profileLink {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -3133,6 +3134,10 @@ a.siChip {
   padding: 6px 0;
 }
 .profileRow + .profileRow { border-top: 1px solid var(--tblr-border-color-translucent, rgba(128,128,128,.15)); }
+.profileLink { margin: 0 -8px; padding: 6px 8px; cursor: pointer; }
+.profileLink:hover,
+.profileLink:focus-visible { background: var(--tblr-bg-surface-secondary, rgba(128, 128, 128, .12)); border-radius: 8px; outline: none; }
+.profileLink:focus-visible { box-shadow: inset 0 0 0 2px var(--tblr-primary); }
 .profileText { flex: 1; min-width: 0; }
 .profileSide { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .profileNoPlay { width: 32px; flex-shrink: 0; }
