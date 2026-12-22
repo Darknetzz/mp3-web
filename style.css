@@ -298,7 +298,7 @@ table.dtcr-cloned {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Queue is in the ⋯ menu, the right-click menu and the long-press menu */
+  /* Queue is in the ⋯ menu and the right-click menu */
   #playlistTable > thead > tr > th[data-field="queue"],
   #playlistTable > tbody > tr > td:has(> .queueBtn) {
     display: none;
@@ -1970,7 +1970,7 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 .popMenu:focus {
   outline: none;
 }
-/* Long-press opens the song menu on touch screens: no text selection or iOS callout */
+/* Holding a finger on a song (or its menu, in the profile and playbar): no text selection or iOS callout */
 @media (hover: none) {
   #playlistTable tbody tr[data-uniqueid],
   .profileLink,

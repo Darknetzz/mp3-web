@@ -451,6 +451,12 @@ $config = [
         "value"       => true,
         "type"        => "bool",
     ],
+    "hold_song_menu" => [
+        "name"        => "Hold a song to open its menu",
+        "description" => "On touch screens, in the song list. The ⋯ button opens the same menu.",
+        "value"       => false,
+        "type"        => "bool",
+    ],
     "compact_rows" => [
         "name"        => "Compact song list",
         "description" => "Tighter rows so more songs fit on screen.",

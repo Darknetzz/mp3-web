@@ -71,6 +71,7 @@
   var playerTimeFormat      = <?= json_encode((string) getConfig("player_time_format")) ?>; // "total" or "remaining"
   var autoScroll            = <?= json_encode((bool) getConfig("auto_scroll")) ?>;
   var autoScrollOnEnd       = <?= json_encode((bool) getConfig("auto_scroll_on_end")) ?>;
+  var holdSongMenu          = <?= json_encode((bool) getConfig("hold_song_menu")) ?>; // read by playlists.js
   var noSongText            = <?= json_encode((string) getConfig("no_song_text")) ?>;
   // Read by waveform.js; the settings modal updates it live via waveform.configure()
   window.waveformConfig     = {
@@ -1813,6 +1814,7 @@
       remember_position:      function(v) { rememberPosition = asBool(v); },
       auto_scroll:            function(v) { autoScroll = asBool(v); },
       auto_scroll_on_end:     function(v) { autoScrollOnEnd = asBool(v); },
+      hold_song_menu:         function(v) { holdSongMenu = asBool(v); },
       // Defaults used on the next page load; nothing else to change now
       default_volume:         function(v) { defaultVolume = parseFloat(v); },
       start_shuffle:          function(v) { startShuffle = asBool(v); },

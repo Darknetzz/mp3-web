@@ -628,7 +628,7 @@ function moreFormatter(value, row) {
 
   /* ─────────────────────────────── Popup menu ────────────────────────────── */
   // One menu element serves the ⋯ buttons, the playlist menus and the song
-  // context menu (right-click, long-press, context-menu key / Shift+F10).
+  // context menu (right-click, context-menu key / Shift+F10, long-press if turned on).
   // Items: "-" (divider), { header }, or { label, icon, filled, danger,
   // disabled, run } or { label, icon, submenu: fn → items } (a second panel).
   var menu = $('<div class="popMenu" role="menu" tabindex="-1" style="display:none;"></div>').appendTo(document.body);
@@ -957,8 +957,8 @@ function moreFormatter(value, row) {
   var rowSelector = "tbody > tr[data-uniqueid]";
 
   // Touch: open(el, x, y) after holding a finger on an item for half a second.
-  // Returns a function that cancels a press in progress.
-  function longPress(root, selector, open) {
+  // Returns a function that cancels a press in progress. enabled() is asked at each touch.
+  function longPress(root, selector, open, enabled) {
     var press = null;
     function cancel() {
       if (press) clearTimeout(press.timer);
@@ -968,7 +968,7 @@ function moreFormatter(value, row) {
       .on("touchstart", selector, function (e) {
         var touches = e.originalEvent.touches;
         cancel();
-        if (touches.length !== 1) return;
+        if (touches.length !== 1 || (enabled && !enabled())) return;
         var el = this;
         var p = press = { x: touches[0].clientX, y: touches[0].clientY, fired: false };
         p.timer = setTimeout(function () {
@@ -1010,14 +1010,21 @@ function moreFormatter(value, row) {
       });
   }
 
+  // Off unless the hold_song_menu setting is on: it's easy to do by accident,
+  // and the row has a ⋯ button.
   var cancelPress = longPress("#playlistTable", rowSelector, function (row, x, y) {
     contextMenuAt($(row).attr("data-uniqueid"), x, y);
-  });
+  }, function () { return holdSongMenu; });
+  var rowTouched = false;
 
   $("#playlistTable")
+    .on("touchstart", rowSelector, function () { rowTouched = true; })
+    .on("touchend touchcancel", rowSelector, function () { rowTouched = false; })
     .on("contextmenu", function (e) {
       var row = $(e.target).closest("#playlistTable > " + rowSelector);
       cancelPress();
+      // Browsers also send this event for a held finger
+      if (!holdSongMenu && row.length && (rowTouched || e.originalEvent.pointerType === "touch")) return e.preventDefault();
       if (menuJustOpened()) return e.preventDefault();
       if (!row.length) {
         // Context-menu key / Shift+F10 while the table itself has focus

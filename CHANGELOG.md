@@ -28,6 +28,11 @@ All notable changes to mp3-web are documented here. The format is based on
 - **New version notice:** a page or app left open tells you when mp3-web was updated, with a *Reload* button. It never
   reloads by itself.
 
+### Changed
+
+- **Holding a finger on a song** in the song list no longer opens its menu; use the ⋯ button. To get it back, turn on
+  *Hold a song to open its menu* in Settings → Layout.
+
 ### Security
 
 - **Private files could be opened without signing in** by anyone who knew or guessed their address: playlists,

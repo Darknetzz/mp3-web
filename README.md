@@ -46,9 +46,9 @@ Taken with a generated demo library.
 - [x] **Cast** to Google Cast / Nest speakers from the playbar (playbar controls, queue and auto-next keep working on the speaker); AirPlay in Safari
 - [x] **Cover art** from each song's embedded ID3v2 picture: a thumbnail per row, a larger cover in the playbar, and artwork in the OS media overlay and on Cast speakers (a neutral placeholder when a song has none; see below)
 - [x] **Click to select, double-click to play**: a single click selects a song, a double-click (or Enter, or the play button on its cover) plays it
-- [x] **Song menu** on right-click, long-press (touch), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
+- [x] **Song menu** on right-click, long-press (touch; off by default, see `hold_song_menu`), the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, and the ⋯ button: play, play next, add to queue, add to a playlist, favorite, download, copy the song name, remove from the shown playlist and delete (with a confirmation). Items you can't use (demo mode, or a listening session you don't control) are hidden
 - [x] **Slim playbar**: an opaque bar about 80 px tall, docked to the bottom (or top) of the window: the song (cover, title, favourite, cast status) on the left, the transport controls with the progress bar in the middle, and volume, lyrics, queue and devices/cast on the right. The page is padded by the bar's height so it never covers the song list. *Play first* and *Random* sit in the page header
-- [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ and long-press menus)
+- [x] **Phone layout**: on narrow screens the playbar is a compact bar (cover, title, play/pause, next) over the progress slider; the chevron expands the full controls, and the choice is remembered. The song table fits the screen: names wrap to at most two lines and are trimmed with "…" (the full name is the tooltip), and the Queue column is hidden (it is in the ⋯ menu)
 - [x] **Sort menu**: recently added, oldest, name, duration or folder order, above the list (saved to your account)
 - [x] **Your own columns**: show or hide columns in the column menu above the list and drag their headers to reorder them. Both are saved to your account (in the browser when there is none); *Reset columns* goes back to the defaults
 - [x] **List or grid view**: the song table, or cards with cover, title, artist and album (toggle above the list; remembered per browser)
@@ -578,6 +578,7 @@ Where settings live:
 | `playlist_nav` | `sidebar` | List All songs and playlists in a left `sidebar` or `top` (above the songs) |
 | `side_column` | `queue` | The panel that gets its own column when all three are open: `queue`, `lyrics` or `songinfo` |
 | `show_upload` | `true` | Show the upload box |
+| `hold_song_menu` | `false` | Touch: hold a finger on a song in the list to open its menu |
 | `compact_rows` | `false` | Tighter song list rows |
 | `fluid-container` | `false` | Full-width layout |
 | **Background** | | |
