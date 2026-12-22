@@ -160,7 +160,8 @@ do {
         apiResponse(
             $status,
             $message,
-            ["results" => $results, "total" => $totalFiles, "succeeded" => $successCount, "failed" => $errorCount]
+            // filled: playlists that were missing one of these songs
+            ["filled" => $successCount ? playlistsFillWanted() : [], "results" => $results, "total" => $totalFiles, "succeeded" => $successCount, "failed" => $errorCount]
         );
         break;
     }
@@ -242,6 +243,31 @@ do {
     if ($action === 'importPlaylist') {
         require_csrf_token();
         importPlaylist($_FILES['playlist'] ?? []);
+    }
+
+    if ($action === 'playlistWanted') {
+        playlistWanted($_GET['id'] ?? '');
+    }
+    if ($action === 'wantedChoose') {
+        require_csrf_token();
+        playlistWantedSettle($_POST['id'] ?? '', $_POST['wanted'] ?? '', (string) ($_POST['song'] ?? ''));
+    }
+    if ($action === 'wantedDismiss') {
+        require_csrf_token();
+        playlistWantedSettle($_POST['id'] ?? '', $_POST['wanted'] ?? '', null);
+    }
+
+    /* ────────────────────────────── Spotify import ──────────────────────── */
+    if ($action === 'spotifyStatus') {
+        spotifyStatus();
+    }
+    if (in_array($action, ['spotifyConnect', 'spotifyDisconnect', 'spotifyPlaylists', 'spotifyPage', 'spotifyImport'], true)) {
+        require_csrf_token();
+        if ($action === 'spotifyConnect') spotifyConnect($_POST['redirect_uri'] ?? '');
+        if ($action === 'spotifyDisconnect') spotifyDisconnect();
+        if ($action === 'spotifyPlaylists') spotifyPlaylists($_POST['offset'] ?? 0);
+        if ($action === 'spotifyPage') spotifyPage($_POST['link'] ?? '', $_POST['offset'] ?? 0);
+        playlistImportItems($_POST['data'] ?? '');
     }
 
     /* ─────────────────────────── Account and users ─────────────────────── */

@@ -2031,6 +2031,35 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
   margin-top: 1rem;
 }
 
+/* Missing songs, and the steps of a Spotify import */
+.plWanted, .spList {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plWantedItem {
+  display: flex;
+  align-items: flex-start;
+  gap: .25rem;
+  padding: .5rem 0;
+}
+.plWantedItem + .plWantedItem { border-top: 1px solid var(--tblr-border-color-translucent, rgba(128,128,128,.15)); }
+.plWantedText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plWantedLinks a { margin-right: .75rem; }
+.plWantedUse { margin: .35rem .35rem 0 0; white-space: normal; text-align: left; }
+.plWantedSearch { margin-top: .35rem; }
+.spGroup { margin-bottom: .75rem; }
+.spGroup > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
+.spGroup .spList { max-height: 30vh; }
+.spRow { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; }
+.spRow > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.spRow .form-check-input { flex-shrink: 0; margin: 0; }
+button.spRow { width: 100%; border: 0; border-radius: 6px; padding: .4rem .5rem; background: transparent; color: inherit; text-align: left; }
+button.spRow:hover, button.spRow:focus-visible { background: rgba(127, 127, 127, .15); outline: none; }
+.spTarget { display: grid; gap: .5rem; margin-top: .75rem; }
+
 /* Invite QR code: always dark on white so phones can scan it in any theme */
 .sessionQr {
   width: 180px;

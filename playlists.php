@@ -12,6 +12,11 @@
 // Favorites are per user: the id "favorites" always means *your* Favorites,
 // stored in playlists/favorites/<user id>.json. Without accounts (user id 0)
 // everything is shared like before.
+//
+// "wanted" lists songs of an import that aren't in the library yet:
+// [{ id, title, artists, seconds, after }]. "after" is the song it came after,
+// null for the start. playlistFillWanted() puts each in its place once a
+// matching file turns up.
 
 const PLAYLIST_DIR       = __DIR__ . '/playlists';
 const PLAYLIST_FAVORITES = 'favorites';
@@ -216,6 +221,7 @@ function playlistView(array $p): array {
         "songs"   => array_values($p['songs']),
         "count"   => count($p['songs']) - count($missing),
         "missing" => $missing,
+        "wanted"  => count($p['wanted'] ?? []), // the list itself: playlistWanted
         "cover_songs" => empty($p['image']) ? playlistCoverSongs($p['songs'], $library) : [],
         "updated" => $p['updated'] ?? null,
         "description" => (string) ($p['description'] ?? ''),
@@ -235,6 +241,175 @@ function playlistCoverSongs(array $songs, array $library): array {
         if (count($found) === 4) break;
     }
     return $found;
+}
+
+/* ───────────────────────────── Missing songs ────────────────────────────── */
+/** One song as sent by an import, or null when it makes no sense. */
+function playlistCleanWanted($w): ?array {
+    $text = fn($s) => is_scalar($s) ? mb_substr(trim(preg_replace('/\s+/u', ' ', mb_scrub((string) $s, 'UTF-8'))), 0, 300) : '';
+    // A Spotify id, or a made-up one for a local file in a Spotify playlist
+    if (!is_array($w) || !is_string($w['id'] ?? null) || !preg_match('/^(?:[A-Za-z0-9]{22}|local-[a-f0-9]{16})$/D', $w['id'])) return null;
+    $title = $text($w['title'] ?? '');
+    if ($title === '') return null;
+    return [
+        "id"      => $w['id'],
+        "title"   => $title,
+        "artists" => array_values(array_filter(array_map($text, array_slice((array) ($w['artists'] ?? []), 0, 20)), fn($a) => $a !== '')),
+        "seconds" => max(0, min(86400, (int) (is_numeric($w['seconds'] ?? null) ? $w['seconds'] : 0))),
+    ];
+}
+
+/** Put $song in the place of the wanted song $wantedId and take that off the list. */
+function playlistPlaceWanted(array $p, string $wantedId, string $song): array {
+    $i = array_search($wantedId, array_column($p['wanted'] ?? [], 'id'), true);
+    if ($i === false) return $p;
+    $after = $p['wanted'][$i]['after'] ?? null;
+    if (!in_array($song, $p['songs'], true)) {
+        if (count($p['songs']) >= PLAYLIST_SONGS_MAX) return $p;
+        $at = $after === null ? -1 : array_search($after, $p['songs'], true);
+        array_splice($p['songs'], $at === false ? count($p['songs']) : $at + 1, 0, [$song]);
+        // The missing songs that follow this one come after it now
+        for ($j = $i + 1; $j < count($p['wanted']); $j++) {
+            if (($p['wanted'][$j]['after'] ?? null) === $after) $p['wanted'][$j]['after'] = $song;
+        }
+    }
+    array_splice($p['wanted'], $i, 1);
+    if (!$p['wanted']) unset($p['wanted']);
+    return $p;
+}
+
+/** Fill in the missing songs that surely are in the library now.
+ *  Returns the playlist, or null when nothing changed (or it can't be edited). */
+function playlistFillWanted(string $id): ?array {
+    $filled = false;
+    $p = playlistWithLock($id, function ($p) use (&$filled) {
+        if ($p === null) return null;
+        $left = count($p['wanted'] ?? []);
+        foreach ($p['wanted'] ?? [] as $w) {
+            $m = songMatch($w['title'], $w['artists'], $w['seconds']);
+            if ($m['status'] === 'sure') $p = playlistPlaceWanted($p, $w['id'], $m['candidates'][0]['song']);
+        }
+        $filled = count($p['wanted'] ?? []) < $left;
+        if (!$filled) return null;
+        $p['version']++;
+        return $p;
+    });
+    return $filled ? $p : null;
+}
+
+/** After an upload: fill in every playlist the user can edit. Returns [{ id, name, count }]. */
+function playlistsFillWanted(): array {
+    $filled = [];
+    foreach (playlistsVisible() as $p) {
+        if (empty($p['wanted']) || !playlistCan($p, 'edit')) continue;
+        if (!$filled) musicLibrary(true); // with the new files
+        $new = playlistFillWanted($p['id']);
+        if ($new) $filled[] = ["id" => $p['id'], "name" => $new['name'], "count" => count($p['wanted']) - count($new['wanted'] ?? [])];
+    }
+    return $filled;
+}
+
+/** When a playlist is opened: fill it in, unless the library is the same as last time. */
+function playlistFillOnOpen(array $p): array {
+    if (empty($p['wanted']) || !playlistCan($p, 'edit')) return $p;
+    $dir  = __DIR__ . '/cache/wanted';
+    $seen = $dir . '/' . sha1(playlistPath($p['id']));
+    $now  = hash('xxh128', implode("\n", array_keys(musicLibrary())) . '|' . (int) @filemtime(SONGEDIT_FILE));
+    if (@file_get_contents($seen) === $now) return $p;
+    $new = playlistFillWanted($p['id']);
+    if (is_dir($dir) || @mkdir($dir, 0775, true)) @file_put_contents($seen, $now);
+    return $new ? ["id" => $p['id']] + $new : $p;
+}
+
+/** API: a playlist's missing songs, with the songs that may be them. */
+function playlistWanted($id): void {
+    $p = playlistRead(playlistRequireId($id));
+    if ($p === null) playlistNotFound();
+    $list = array_map(fn($w) => $w + ["candidates" => songMatch($w['title'], $w['artists'], $w['seconds'])['candidates']], $p['wanted'] ?? []);
+    apiResponse("success", "ok", ["id" => $p['id'], "can_edit" => playlistCan($p, 'edit'), "wanted" => $list]);
+}
+
+/** API: use a library song for a missing one, or with $song null take it off the list. */
+function playlistWantedSettle($id, $wantedId, ?string $song): void {
+    $id = playlistRequireId($id);
+    $wantedId = (string) $wantedId;
+    if ($song !== null && !isset(musicLibrary()[$song])) apiResponse("error", "That song isn't in the library.");
+    $found = false;
+    $p = playlistWithLock($id, function ($p) use ($wantedId, $song, &$found) {
+        if ($p === null) return null;
+        $i = array_search($wantedId, array_column($p['wanted'] ?? [], 'id'), true);
+        if ($i === false) return null;
+        $found = true;
+        if ($song !== null) {
+            $p = playlistPlaceWanted($p, $wantedId, $song);
+        } else {
+            array_splice($p['wanted'], $i, 1);
+            if (!$p['wanted']) unset($p['wanted']);
+        }
+        $p['version']++;
+        return $p;
+    });
+    if ($p === null) playlistNotFound();
+    // Settled in another tab, or filled in by itself: the answer has the current playlist
+    apiResponse("success", !$found ? "That song was already taken off the list." : ($song !== null ? "Added to the playlist." : "Taken off the list."), playlistView($p));
+}
+
+/**
+ * API: save an import. $json: { playlist, name, items: [{ id, title, artists, seconds, song }] }
+ * with the items in order. song: the library song to use; without one the item
+ * goes on the missing list. playlist: '' makes a new one called name.
+ */
+function playlistImportItems($json): void {
+    $in    = is_string($json) ? json_decode($json, true) : null;
+    $items = is_array($in) && is_array($in['items'] ?? null) ? array_slice($in['items'], 0, PLAYLIST_SONGS_MAX) : [];
+    if (!$items) apiResponse("error", "There is nothing to import.");
+    $id   = is_string($in['playlist'] ?? null) ? $in['playlist'] : '';
+    $name = playlistCleanName(is_scalar($in['name'] ?? null) ? $in['name'] : '');
+    $new  = $id === '';
+    if ($new) {
+        if ($name === '') apiResponse("error", "Give the playlist a name.");
+        playlistEnsureDir();
+        do {
+            $id = bin2hex(random_bytes(4));
+        } while (file_exists(playlistPath($id)));
+    } else {
+        $id = playlistRequireId($id);
+    }
+    $library = musicLibrary();
+    $added = $waiting = 0;
+    $p = playlistWithLock($id, function ($p) use ($id, $name, $new, $items, $library, &$added, &$waiting) {
+        if ($new) $p = playlistNew($id, $name);
+        if ($p === null) return null;
+        $has    = array_flip($p['songs']);
+        $wanted = array_column($p['wanted'] ?? [], null, 'id');
+        $after  = $p['songs'] ? end($p['songs']) : null;
+        foreach ($items as $item) {
+            $song = is_array($item) && is_string($item['song'] ?? null) ? $item['song'] : '';
+            if ($song !== '' && isset($library[$song])) {
+                if (!isset($has[$song])) {
+                    if (count($p['songs']) >= PLAYLIST_SONGS_MAX) continue;
+                    $p['songs'][] = $song;
+                    $has[$song] = true;
+                    $added++;
+                }
+                $after = $song;
+                if (is_string($item['id'] ?? null)) unset($wanted[$item['id']]);
+                continue;
+            }
+            $w = playlistCleanWanted($item);
+            if ($w === null || isset($wanted[$w['id']]) || count($wanted) >= PLAYLIST_SONGS_MAX) continue;
+            $wanted[$w['id']] = $w + ["after" => $after];
+            $waiting++;
+        }
+        $p['wanted'] = array_values($wanted);
+        if (!$p['wanted']) unset($p['wanted']);
+        if (!$new) $p['version']++;
+        return $p;
+    }, $new);
+    if ($p === null) playlistNotFound();
+    $msg = "Added $added song" . ($added === 1 ? "" : "s") . " to <code>" . htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') . "</code>"
+         . ($waiting ? ", $waiting missing" : "") . ".";
+    apiResponse("success", $msg, playlistView($p) + ["added" => $added, "waiting" => $waiting]);
 }
 
 /** Ownership and sharing, as the browser sees it. */
@@ -410,7 +585,7 @@ function getPlaylist($id): void {
     $id = playlistRequireId($id);
     $p = playlistRead($id);
     if ($p === null) playlistNotFound();
-    apiResponse("success", "ok", playlistView($p));
+    apiResponse("success", "ok", playlistView(playlistFillOnOpen($p)));
 }
 
 /** Totals for the playlist info dialog: playing time, size, file types, longest and shortest song. */
@@ -449,6 +624,7 @@ function playlistInfo($id): void {
         "id"       => $id,
         "count"    => $count,
         "missing"  => count($p['songs']) - $count,
+        "wanted"   => count($p['wanted'] ?? []),
         "seconds"  => $seconds,
         "timed"    => $timed, // songs with a known length
         "bytes"    => $bytes,

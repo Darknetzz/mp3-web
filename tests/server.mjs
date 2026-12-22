@@ -20,13 +20,15 @@ function copySite() {
   return site;
 }
 
-export async function startServer(port) {
+/** extraEnv: more environment variables for PHP. prepare(site, data): runs before the server starts. */
+export async function startServer(port, extraEnv = {}, prepare = null) {
   const site = copySite();
   const data = mkdtempSync(path.join(tmpdir(), "mp3web-test-"));
   const env = {
     ...process.env, DATA_DIR: data, AUTH_REQUIRED: "true", ENV: "dev",
-    ADMIN_USERNAME: "anna", ADMIN_PASSWORD: "test-anna",
+    ADMIN_USERNAME: "anna", ADMIN_PASSWORD: "test-anna", ...extraEnv,
   };
+  prepare?.(site, data);
   const php = spawn("php", ["-S", `127.0.0.1:${port}`, "-t", site], { cwd: site, env, stdio: "ignore" });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
@@ -47,6 +49,24 @@ export async function startServer(port) {
       rmSync(site, { recursive: true, force: true });
     },
   };
+}
+
+/** A silent MP3 with ID3v2 tags. */
+export function mp3(seconds, title = "", artist = "") {
+  const frame = Buffer.alloc(417); // MPEG-1 layer III, 128 kbit/s, 44.1 kHz
+  frame.set([0xff, 0xfb, 0x90, 0x64]);
+  const audio = Buffer.concat(Array(Math.round(seconds * 44100 / 1152)).fill(frame));
+  const tag = (id, text) => {
+    const body = Buffer.concat([Buffer.from([1, 0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const head = Buffer.alloc(10);
+    head.write(id);
+    head.writeUInt32BE(body.length, 4);
+    return Buffer.concat([head, body]);
+  };
+  const tags = Buffer.concat([title && tag("TIT2", title), artist && tag("TPE1", artist)].filter(Boolean));
+  const n = tags.length;
+  const head = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, n >> 21 & 127, n >> 14 & 127, n >> 7 & 127, n & 127]);
+  return Buffer.concat([head, tags, audio]);
 }
 
 /** A browser: its own cookies and CSRF token. */

@@ -98,6 +98,7 @@ function moreFormatter(value, row) {
   function fmtLength(seconds) {
     return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   }
+  function plural(n, word) { return n.toLocaleString() + " " + word + (n === 1 ? "" : "s"); }
   function fmtBytes(bytes) {
     if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
     if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
@@ -155,6 +156,7 @@ function moreFormatter(value, row) {
       summary.name    = p.name;
       summary.count   = p.count;
       summary.missing = p.missing.length;
+      summary.wanted  = p.wanted;
       summary.version = p.version;
       summary.description = p.description || "";
       summary.image   = p.image || null;
@@ -287,6 +289,7 @@ function moreFormatter(value, row) {
     var length = totalSeconds(p.songs);
     if (length) count += " · " + fmtTotal(length);
     var missing = p.missing.length ? ' · <span class="text-warning">' + p.missing.length + ' not in library</span>' : "";
+    if (p.wanted) missing += ' · <button type="button" class="btn btn-link btn-sm p-0 align-baseline plWantedBtn" data-action="wanted">' + plural(p.wanted, "song") + ' missing</button>';
     var editable = canEditList(p);
     var canDrag = p.count > 1 && editable;
     var pinned = !!(listById(p.id) || {}).pinned;
@@ -1104,6 +1107,7 @@ function moreFormatter(value, row) {
       var untimed = d.count - d.timed;
       add("Songs", String(d.count));
       add("Not in library", d.missing ? String(d.missing) : "");
+      addHtml("Missing", d.wanted ? '<button type="button" class="btn btn-link btn-sm p-0 plWantedBtn">' + plural(d.wanted, "song") + " from an import</button>" : "");
       add("Total time", d.seconds ? fmtTotal(d.seconds) + (untimed ? " (" + untimed + " of unknown length)" : "") : "");
       add("Average", d.timed ? fmtLength(Math.round(d.seconds / d.timed)) : "");
       add("Longest", d.timed > 1 ? song(d.longest) : "");
@@ -1121,7 +1125,71 @@ function moreFormatter(value, row) {
         '<div class="plDialogButtons"><button type="submit" class="btn btn-outline-secondary btn-pill">Close</button></div>',
         null
       );
+      dialog.find(".plWantedBtn").on("click", function () { showWanted(id); });
     }, function () { showToast("Could not load the playlist info.", "danger"); });
+  }
+
+  /* ───────────────────────── Missing songs of an import ───────────────────── */
+  function wantedHtml(w, canEdit) {
+    var q = encodeURIComponent((w.artists.slice(0, 1).join("") + " " + w.title).trim());
+    var link = function (url, name) { return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + name + '</a>'; };
+    return '<li class="plWantedItem" data-id="' + attr(w.id) + '"><div class="plWantedText">' +
+      '<div>' + esc(w.title) + '</div>' +
+      '<div class="text-secondary small">' + esc(w.artists.join(", ")) + (w.seconds ? " · " + fmtLength(w.seconds) : "") + '</div>' +
+      '<div class="small plWantedLinks">' + (/^local-/.test(w.id) ? "" : link("https://open.spotify.com/track/" + w.id, "Spotify")) +
+        link("https://bandcamp.com/search?q=" + q, "Bandcamp") + link("https://www.qobuz.com/us-en/search/tracks/" + q, "Qobuz") + '</div>' +
+      (canEdit ? w.candidates.map(function (c) {
+        return '<button type="button" class="btn btn-sm btn-outline-secondary btn-pill plWantedUse" data-song="' + attr(c.song) + '">Use ' +
+          esc((c.artist ? c.artist + " – " : "") + c.title) + " (" + fmtLength(c.seconds) + ")</button>";
+      }).join("") : "") + '</div>' +
+      (canEdit ? '<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary plWantedPick" title="Choose a song from the library" aria-label="Choose a song for ' + attr(w.title) + '">' + lucideIcon("search") + '</button>' +
+        '<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary plWantedDismiss" title="Dismiss" aria-label="Dismiss ' + attr(w.title) + '">' + lucideIcon("x") + '</button>' : "") + '</li>';
+  }
+  function showWanted(id) {
+    request("GET", "playlistWanted", { id: id }).then(function (res) {
+      if (!res || res.status !== "success") return failed(res);
+      var d = res.data;
+      openDialog('<h3 id="plDialogTitle">Missing songs</h3>' +
+        '<p class="text-secondary small">These songs aren\'t in the library. ' + (d.can_edit ? "When a matching file is added, it takes its place in the playlist." : "") + '</p>' +
+        '<ul class="plWanted">' + d.wanted.map(function (w) { return wantedHtml(w, d.can_edit); }).join("") + '</ul>' +
+        '<div class="plDialogButtons"><button type="submit" class="btn btn-outline-secondary btn-pill">Close</button></div>', null);
+      dialog.addClass("plDialogWide");
+      var list = dialog.find(".plWanted");
+      var settle = function (el, action, song) {
+        var item = $(el).closest(".plWantedItem");
+        item.find("button").prop("disabled", true);
+        request("POST", action, { id: id, wanted: item.attr("data-id"), song: song }).then(function (res) {
+          if (res.status !== "success") { item.find("button").prop("disabled", false); return failed(res); }
+          item.remove();
+          storePlaylist(res.data);
+          if (view.type === "playlist" && view.id === id) rerenderView(); else renderBar();
+          if (!list.children().length) closeDialog();
+        }, function () {
+          item.find("button").prop("disabled", false);
+          showToast("Could not reach the server.", "danger");
+        });
+      };
+      list.on("click", ".plWantedDismiss", function () { settle(this, "wantedDismiss"); })
+        .on("click", ".plWantedUse, .plWantedFound button", function () { settle(this, "wantedChoose", $(this).attr("data-song")); })
+        .on("click", ".plWantedPick", function () {
+          var item = $(this).closest(".plWantedItem"), old = item.find(".plWantedSearch");
+          if (old.length) { old.remove(); return; }
+          $('<div class="plWantedSearch"><input type="search" class="form-control form-control-sm" placeholder="Search the library" aria-label="Search the library"><div class="plWantedFound"></div></div>')
+            .appendTo(item.find(".plWantedText")).find("input").trigger("focus");
+        })
+        .on("keydown", "input", function (e) { if (e.key === "Enter") e.preventDefault(); }) // not Close
+        .on("input", "input", function () {
+          var words = esc($(this).val()).toLowerCase().split(/\s+/).filter(Boolean);
+          var found = !words.length ? [] : library.filter(function (row) {
+            var text = [row.name, row.title, row.artist].join(" ").toLowerCase();
+            return words.every(function (w) { return text.indexOf(w) !== -1; });
+          }).slice(0, 8);
+          $(this).next(".plWantedFound").html(found.map(function (row) {
+            var info = songInfo(row._song);
+            return '<button type="button" class="popItem" data-song="' + attr(row._song) + '"><span class="popLabel">' + esc((info.artist ? info.artist + " – " : "") + info.title) + '</span></button>';
+          }).join("") || (words.length ? '<div class="text-secondary small p-2">No songs found.</div>' : ""));
+        });
+    }, function () { showToast("Could not load the missing songs.", "danger"); });
   }
 
   var imageInput = $('<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>').appendTo(document.body);
@@ -1228,7 +1296,7 @@ function moreFormatter(value, row) {
         newPlaylist([], function (p) { showPlaylist(p.id); });
       } },
       { label: "Import .m3u…", icon: "upload", run: function () { fileInput.val("").trigger("click"); } },
-    ]);
+    ].concat(window.spotifyImport ? [{ label: "Import from Spotify…", icon: "music", run: spotifyImport.open }] : []));
   }
 
   var fileInput = $('<input type="file" accept=".m3u,.m3u8,audio/x-mpegurl" hidden>').appendTo(document.body);
@@ -1243,6 +1311,7 @@ function moreFormatter(value, row) {
     if (e.target.tagName === "IMG") $(e.target.closest(".plMosaic") || e.target).remove();
   }, true);
   var dialogSubmit = null;
+  var dialogKeep = false;   // onSubmit closes the dialog itself
   var dialogImage = null;   // takes an image dropped on the dialog, if it has one
   var dialogReturnFocus = null;
 
@@ -1251,6 +1320,7 @@ function moreFormatter(value, row) {
     dialogReturnFocus = document.activeElement;
     dialogSubmit = onSubmit;
     dialogImage = null;
+    dialogKeep = false;
     dialog.removeClass("plDialogWide");
     dialog.find(".plDialog").html(html);
     dialog.show();
@@ -1266,6 +1336,7 @@ function moreFormatter(value, row) {
   dialog.on("submit", ".plDialog", function (e) {
     e.preventDefault();
     var form = $(this);
+    if (dialogKeep) return dialogSubmit(form);
     var text = dialog.find("input[type=text]");
     var value = text.val();
     var submit = dialogSubmit;
@@ -1398,6 +1469,7 @@ function moreFormatter(value, row) {
     if (action === "shuffle") playPlaylist(view.id, true);
     if (action === "queue-all") queueSong(idsFor(cache[view.id].songs));
     if (action === "playlist-menu") playlistMenu(this);
+    if (action === "wanted") showWanted(view.id);
     if (action === "edit" && canEditList(cache[view.id])) editDetails(view.id);
   });
 
@@ -1475,6 +1547,32 @@ function moreFormatter(value, row) {
       openMenu(anchor, artistMenuItems(name, opts), { at: at || null, label: "Actions for " + name });
     },
     songsByArtist: songsByArtist,
+    // A wide dialog with steps (spotify.js): onSubmit(form) doesn't close it.
+    openSteps: function (html, onSubmit) {
+      openDialog(html, onSubmit);
+      dialogKeep = true;
+      return dialog.addClass("plDialogWide").find(".plDialog");
+    },
+    closeDialog: closeDialog,
+    copyText: copyText,
+    editableLists: function () { return lists.filter(canEditList); },
+    // A playlist was made or changed by an import
+    imported: function (p) {
+      cache[p.id] = p;
+      loadLists().then(function () {
+        storePlaylist(p);
+        showPlaylist(p.id);
+      });
+    },
+    // An upload had songs these playlists were missing: [{ id, name, count }]
+    playlistsFilled: function (filled) {
+      filled.forEach(function (f) {
+        showToast("Filled in " + plural(f.count, "missing song") + " in <code>" + esc(f.name) + "</code>.", "success");
+        loadPlaylist(f.id).then(function (p) {
+          if (p && view.type === "playlist" && view.id === f.id) rerenderView(); else renderBar();
+        });
+      });
+    },
     itemMenus: itemMenus,
     cellClicked: function (field, id, $cell, e) {
       if (field === "favorite") toggleFavorite(songOf(id));

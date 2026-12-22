@@ -237,7 +237,7 @@ function accountHtml(): string {
          . 'Sign-in is off and nobody has an account yet. Create one under <a href="#settings-users" class="openSettingsSection" data-section="settings-users">Users</a>.</div></div></div></div>';
   }
   return '
-            <div class="settingsCard accountCard" data-search="account name profile image picture avatar photo password sign out share playing activity listening history profile statistics">
+            <div class="settingsCard accountCard" data-search="account name profile image picture avatar photo password sign out share playing activity listening history profile statistics spotify import connect">
               <div class="settingRow">
                 <div class="settingText">
                   <div class="settingName">'.(isSignedIn() ? 'Signed in as ' : 'Using the account ').settingsEsc($u['username']).'</div>
@@ -274,6 +274,13 @@ function accountHtml(): string {
                 </div>
                 <div class="settingControl d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-outline-danger btn-pill clearHistoryBtn">Clear history</button>
                   <label class="form-check form-switch settingSwitch m-0"><input class="form-check-input accountTrackHistory" type="checkbox" role="switch" aria-label="Keep my listening history"'.(!empty($u['track_history']) ? ' checked' : '').'></label></div>
+              </div>
+              <div class="settingRow accountSpotify" hidden>
+                <div class="settingText">
+                  <div class="settingName">Spotify</div>
+                  <div class="settingDesc"></div>
+                </div>
+                <div class="settingControl"><button type="button" class="btn btn-sm btn-pill"></button></div>
               </div>
               <form class="settingRow settingRowWide accountPassword" autocomplete="on">
                 <div class="settingText">
@@ -390,7 +397,7 @@ $settingsCategories = [
   "account"    => ["name" => "Account",    "icon" => "user-cog",        "keys" => [], "extra" => "accountHtml"],
   "users"      => ["name" => "Users",      "icon" => "users",           "keys" => ["auth_required"], "extra" => "usersHtml"],
   "general"    => ["name" => "General",    "icon" => "sliders-horizontal", "keys" => ["site_title", "no_song_text", "env"]],
-  "library"    => ["name" => "Library",    "icon" => "list-video", "keys" => ["music_folders", "allowed_types", "include_file_extension", "default_sort", "default_sort_order", "default_table_cols"]],
+  "library"    => ["name" => "Library",    "icon" => "list-video", "keys" => ["music_folders", "allowed_types", "include_file_extension", "default_sort", "default_sort_order", "default_table_cols", "spotify_client_id"]],
   "songinfo"   => ["name" => "Song info",  "icon" => "disc-3",          "keys" => ["online_metadata", "acoustid_key"], "extra" => "songInfoHtml"],
   "playback"   => ["name" => "Playback",   "icon" => "circle-play", "keys" => ["autoplay_next", "default_volume", "loudness_equalization", "seek_step", "start_shuffle", "start_repeat", "remember_position", "auto_scroll", "auto_scroll_on_end", "cast_end_action"]],
   "appearance" => ["name" => "Appearance", "icon" => "palette",         "keys" => ["player_theme", "custom_base", "custom_background", "custom_surface", "custom_text", "accent_color", "custom_accent"]],

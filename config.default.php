@@ -100,6 +100,13 @@ $config = [
         "options"     => ["#", "name", "filename", "folder", "title", "artist", "album", "year", "duration", "size", "date", "queue", "download", "delete"],
     ],
 
+    "spotify_client_id" => [
+        "scope"       => "global", // same for everyone; only admins change it
+        "name"        => "Spotify Client ID",
+        "description" => "Lets users import their Spotify playlists. Create an app at developer.spotify.com, choose Web API, and paste its Client ID here. No client secret is needed.",
+        "value"       => "",
+        "type"        => "string",
+    ],
     "online_metadata" => [
         "scope"       => "global", // same for everyone; only admins change it
         "name"        => "Online song info",

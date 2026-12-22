@@ -88,10 +88,10 @@ function scanMusicFolder(string $real, bool $recursive): array {
     return $out;
 }
 
-/** Every song: key => absolute path, in folder order. */
-function musicLibrary(): array {
+/** Every song: key => absolute path, in folder order. $reload: files were added meanwhile. */
+function musicLibrary(bool $reload = false): array {
     static $library = null;
-    if ($library !== null) return $library;
+    if ($library !== null && !$reload) return $library;
     $library = [];
     foreach (musicFolders() as $f) {
         if ($f['real'] === null) continue;

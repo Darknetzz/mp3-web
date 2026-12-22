@@ -16,6 +16,11 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Move columns** by dragging their headers. *Reset columns* in the column menu puts everything back.
 - *Default table columns* in Settings → Library also offers title, artist, album, year and download.
 
+- **Import from Spotify:** *New playlist → Import from Spotify…* takes a playlist or song link, or one of your
+  playlists, and finds the songs in your library. You check the uncertain ones before saving. An admin adds a Spotify
+  Client ID in Settings → Library first.
+- **Missing songs** of an import stay on a list with the playlist, with links to find them. When you upload one, it
+  takes its place in the playlist.
 - **Songs and artists in your profile** can be clicked: a song plays, an artist shows their songs in the library.
   Right-click or long-press them for the same menu as in the library, or a menu to play, queue or add all the artist's
   songs to a playlist.

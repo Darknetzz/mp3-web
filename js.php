@@ -1393,6 +1393,7 @@
           }
           var results = (res.data && res.data.results) || [];
           addToLibrary(results.map(function(r) { return r.data && r.data.row; }).filter(Boolean));
+          if (window.playlistsUI && res.data && res.data.filled) playlistsUI.playlistsFilled(res.data.filled);
           var batch = files[0].batch;
           results.forEach(function(r) {
             var song = r.data && r.data.song;

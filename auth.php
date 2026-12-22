@@ -197,6 +197,29 @@ function authMigrate(PDO $db): void {
             throw $e;
         }
     }
+    // Spotify sign-ins, for importing playlists (spotifyapi.php)
+    if ($version < 5) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 5) {
+                $db->exec("
+                    CREATE TABLE spotify_accounts (
+                        user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                        refresh_token TEXT NOT NULL,
+                        access_token  TEXT NOT NULL,
+                        expires       INTEGER NOT NULL,
+                        authorized_at INTEGER NOT NULL,
+                        name          TEXT NOT NULL DEFAULT ''
+                    );
+                    PRAGMA user_version = 5;
+                ");
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
 }
 
 function metaGet(string $key): ?string {

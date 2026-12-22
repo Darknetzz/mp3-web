@@ -346,6 +346,32 @@ between **All songs**, **Favorites** and your playlists.
 - Playlists are stored as JSON files in `playlists/` (Favorites in `playlists/favorites/<user id>.json`). If a song
   file is removed, it stays in the playlist (shown as "not in library") and comes back if the file returns.
 
+### Importing from Spotify
+
+*New playlist → Import from Spotify…* takes a playlist or song link, or one of your own playlists, and finds the songs
+in your library. It never downloads music.
+
+**Setting it up** (an admin, once):
+
+1. Create an app at [developer.spotify.com](https://developer.spotify.com/dashboard) and choose *Web API*. Spotify
+   limits who can create apps and how many people can use one: see its
+   [quota page](https://developer.spotify.com/documentation/web-api/concepts/quota-modes).
+2. Add the redirect URI shown in Settings → Library, under *Spotify Client ID*. It must match exactly, and Spotify
+   needs HTTPS (or `http://127.0.0.1:<port>`; `localhost` doesn't work).
+3. Paste the Client ID there. There is no client secret.
+
+Then each user connects their own Spotify account when importing, or in Settings → Account. This needs an mp3-web
+account. mp3-web can only read playlists. Spotify ends a sign-in after 180 days, and you connect again.
+
+- **Review:** before anything is saved you see what is in your library, what isn't certain (another length, another
+  version, no artist, or several copies) and what is missing. Tick the uncertain ones that are right.
+- **Missing songs** stay on a list with the playlist: open it from the playlist's header or *Playlist info*. Each has
+  links to find it on Spotify, Bandcamp and Qobuz. You can also choose a song from the library, or dismiss it.
+- **Filling in:** upload a missing song, or copy it to the music folder and open the playlist, and it takes its place.
+  Only certain matches fill in by themselves. A song you remove from the playlist doesn't come back.
+- Spotify's own playlists, and private ones of others, can't be read. Copy the songs to a playlist of your own in
+  Spotify first.
+
 ## Requirements
 
 - PHP 8.x with a web server (Apache, nginx + PHP-FPM, etc.)
@@ -358,7 +384,7 @@ between **All songs**, **Favorites** and your playlists.
   - the active config file (settings dialog)
   - `session/`, `playlists/` and `data/` (accounts)
   - `cache/` (optional: covers, tags and lyrics are cached there)
-- Outbound HTTPS to `lrclib.net` for lyrics (optional)
+- Outbound HTTPS to `lrclib.net` for lyrics (optional), and to `accounts.spotify.com` and `api.spotify.com` to import from Spotify (optional)
 
 ## Getting started
 
@@ -562,7 +588,9 @@ VERSION  = "vX.Y.Z"
 | `cover.php` | Cover art endpoint (`?file=<song key>` or `?image=<album or artist image id>`, `&size=sm\|lg\|xl`), cached in `cache/covers/` |
 | `sessions.php` | Listening sessions: storage (locked JSON files), membership, host handover, sync API |
 | `playersync.php`, `playersync.js` | One player per account: the active device's state, commands from the others, moving playback |
-| `playlists.php` | Playlists and Favorites: storage (locked JSON files), zip download, M3U import/export |
+| `playlists.php` | Playlists and Favorites: storage (locked JSON files), missing songs of an import, zip download, M3U import/export |
+| `spotifyapi.php`, `spotify.php`, `spotify.js` | Import from Spotify: sign-in and reading playlists, the page Spotify returns to, the import dialog |
+| `songmatch.php` | Finds a song in the library by title, artist and length |
 | `lyrics.php` | Lyrics lookup on LRCLIB (ID3 tags / file name matching) with a disk cache |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
@@ -597,7 +625,7 @@ VERSION  = "vX.Y.Z"
 | `music/` | Default music folder (ships with a few sample tracks) |
 | `session/` | Listening session JSON files (created at runtime, git-ignored) |
 | `playlists/` | Playlist JSON files (created at runtime, git-ignored) |
-| `data/` | Accounts and listening history database `mp3web.sqlite`, and profile images in `avatars/` (created at runtime, git-ignored) |
+| `data/` | Accounts (with Spotify sign-ins) and listening history database `mp3web.sqlite`, and profile images in `avatars/` (created at runtime, git-ignored) |
 | `metadata/` | Edited song info and covers, album and artist images (created at runtime, git-ignored) |
 | `cache/` | `covers/`, `meta/` (ID3 tags and durations) and `lyrics/` caches (created at runtime, git-ignored) |
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
@@ -675,6 +703,15 @@ setting is `demo`, every action returns an error.
 | `exportPlaylist` | GET | `id` | Download the playlist as `.m3u` |
 | `downloadPlaylist` | GET | `id` | Download the playlist's audio files as a zip |
 | `importPlaylist` | POST | `playlist` (file, max 1 MB) | Create a playlist from an `.m3u` / `.m3u8` upload |
+| `playlistWanted` | GET | `id` | A playlist's missing songs, with library songs that may be them |
+| `wantedChoose` | POST | `id`, `wanted`, `song` | Use a library song for a missing one |
+| `wantedDismiss` | POST | `id`, `wanted` | Take a song off the missing list |
+| `spotifyStatus` | GET | | Is Spotify import set up, and is your account connected |
+| `spotifyConnect` | POST | `redirect_uri` | Start signing in; returns the Spotify page to open |
+| `spotifyDisconnect` | POST | | Forget your Spotify sign-in |
+| `spotifyPlaylists` | POST | optional `offset` | Your Spotify playlists, 50 at a time |
+| `spotifyPage` | POST | `link`, optional `offset` | 100 songs of a Spotify playlist (or one song), matched with the library |
+| `spotifyImport` | POST | `data` (JSON: `playlist` or `name`, `items`) | Save an import; items without a `song` go on the missing list |
 | `lyrics` | GET | `song` | `found`, `synced` (`[[seconds, line], …]`), `plain`, `instrumental`, `match` |
 
 Songs are referred to by their song key (path inside their music folder) everywhere: `file`, `song` and `songs[]`.

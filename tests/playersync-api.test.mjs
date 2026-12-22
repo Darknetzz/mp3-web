@@ -183,7 +183,7 @@ test("bad input is refused or cleaned", async () => {
 
 for (const from of [1, 2]) {
   test(`a database of version ${from} is upgraded`, async () => {
-    ["player_state", "player_devices", "player_commands"].forEach((t) => server.sql(`DROP TABLE ${t}`));
+    ["player_state", "player_devices", "player_commands", "spotify_accounts"].forEach((t) => server.sql(`DROP TABLE ${t}`));
     if (from < 2) {
       server.sql("DROP TABLE plays");
       server.sql("ALTER TABLE users DROP COLUMN track_history");
@@ -191,7 +191,7 @@ for (const from of [1, 2]) {
     ["avatar", "avatar_crop"].forEach((c) => server.sql(`ALTER TABLE users DROP COLUMN ${c}`));
     server.sql(`PRAGMA user_version = ${from}`);
     assert.equal((await sync(A, { state: state(), claim: 1 })).status, "success");
-    assert.equal(server.sql("PRAGMA user_version")[0].user_version, 4);
+    assert.equal(server.sql("PRAGMA user_version")[0].user_version, 5);
     assert.equal(server.sql("SELECT COUNT(*) n FROM plays")[0].n, 0);
     assert.equal(server.sql("SELECT COUNT(*) n FROM users WHERE track_history = 0")[0].n, 2);
   });

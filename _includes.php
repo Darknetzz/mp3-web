@@ -86,6 +86,7 @@
     include_once('sessions.php');
     include_once('songcolumns.php');
     include_once('playlists.php');
+    include_once('spotifyapi.php');
     include_once('playersync.php');
     include_once('activity.php');
     include_once('history.php');
