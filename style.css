@@ -1973,7 +1973,8 @@ body.nav-sidebar .sideNav .plPill.plDropTarget {
 /* Long-press opens the song menu on touch screens: no text selection or iOS callout */
 @media (hover: none) {
   #playlistTable tbody tr[data-uniqueid],
-  .profileLink {
+  .profileLink,
+  .playerLeft {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;

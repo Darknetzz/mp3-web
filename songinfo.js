@@ -409,6 +409,11 @@
     panel.find(".songInfoClose").trigger("focus");
   }
 
+  // Right-click or long-press on the playing song in the playbar: its menu
+  if (window.playlistsUI) playlistsUI.itemMenus(document, ".playerLeft", function (left, at) {
+    var id = window.songName ? findIndexByFilename(songName) : null;
+    if (id !== null) playlistsUI.songMenu($(left).find(".playerCover")[0], id, at, { view: false });
+  });
   $(".playerSongInfo").on("click", function (e) {
     if ($(e.target).closest(".playerFavBtn, a").length) return;
     if (!window.songName) return;
