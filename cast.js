@@ -397,7 +397,7 @@
       return;
     }
     var castItem = castOption && {
-      label: castLabel(), icon: "cast", disabled: !castOption.enabled || !castPrompt,
+      label: castLabel(), icon: casting() ? "circle-check" : "cast", disabled: !castOption.enabled || !castPrompt,
       run: function () { castPrompt(); },
     };
     playlistsUI.openMenu(this, playerSync.menuItems(castItem), { label: "Play on" });
@@ -906,18 +906,35 @@
     }, 1500);
   }
 
+  // Disconnect from the speaker. `stop`: also stop what it plays.
+  function endCast(stop) {
+    var context = cast.framework.CastContext.getInstance();
+    resetCast(); // first, so that onDisconnected() has nothing left to do
+    // Older versions of the Android app can't disconnect from here
+    if (context.endCurrentSession) context.endCurrentSession(stop);
+    else if (stop) controller.stop();
+  }
+
   // Another device of the user plays now (playersync.js): let go of the speaker,
   // and don't go on here. When that device uses the same speaker, the music stays.
   window.castRelease = function (newSpeaker) {
     cancelLocalResume();
     if (!casting()) return;
-    var context = cast.framework.CastContext.getInstance();
-    var stop    = newSpeaker !== speakerName;
+    var stop = newSpeaker !== speakerName;
     castLog("another device took over, " + (stop ? "stopping the speaker" : "leaving the speaker to it"));
-    resetCast();
-    // Older versions of the Android app can't disconnect from here
-    if (context.endCurrentSession) context.endCurrentSession(stop);
-    else if (stop) controller.stop();
+    endCast(stop);
+  };
+
+  // The user picked this device instead of its speaker: stop that and go on here,
+  // whatever "When casting stops" says.
+  window.castStop = function () {
+    cancelLocalResume();
+    if (!casting()) return;
+    var at = remote.getTime() || lastRemoteTime, wasOn = !!window.playing;
+    castLog("moving from the speaker to this device at " + Math.round(at) + "s");
+    endCast(true);
+    if (window.playerSync) playerSync.castChanged("", false);
+    if (songName) player.load(songName, { startTime: at, autoplay: wasOn });
   };
 
   // The device that started the speaker is gone, and this page is connected to

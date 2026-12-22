@@ -661,8 +661,12 @@
       var label = d.name + (d.id === me ? " (this device)" : "") + (d.cast ? " · " + d.cast : "");
       items.push({
         label: label,
-        icon: d.id === current ? "circle-check" : d.kind === "computer" ? "monitor" : "smartphone",
-        run: function () { if (d.id !== current) transfer(d.id); },
+        // While this device casts, the speaker has the check mark (castItem)
+        icon: d.id === current && !(d.id === me && castName) ? "circle-check" : d.kind === "computer" ? "monitor" : "smartphone",
+        run: function () {
+          if (d.id !== current) transfer(d.id);
+          else if (d.id === me && castName) castStop(); // from the speaker to this device
+        },
       });
     });
     if (castItem) items.push(castItem);

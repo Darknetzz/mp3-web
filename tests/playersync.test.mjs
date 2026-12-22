@@ -175,6 +175,25 @@ test("casting from a remote takes over, and the old device goes quiet", async ()
   assert.equal(b.audio.paused, true);
 });
 
+test("picking this device while it casts stops the speaker", async () => {
+  const signIn = await account();
+  const a = await open(signIn);
+  let stopped = 0;
+  a.w.castStop = () => { stopped++; a.w.player.remote = null; a.w.playerSync.castChanged("", false); };
+  const mine = () => a.w.playerSync.menuItems({ label: "Casting" }).find((i) => /this device/.test(i.label ?? ""));
+  a.w.playSong(0);
+  const active = () => a.w.playerSync.menuItems(null).some((i) => i.icon === "circle-check");
+  await until("a is active", active);
+  mine().run();
+  assert.equal(stopped, 0, "it plays here already");
+
+  a.w.cast("Kitchen");
+  assert.equal(mine().icon, "monitor", "the speaker has the check mark");
+  mine().run();
+  assert.equal(stopped, 1);
+  assert.equal(mine().icon, "circle-check");
+});
+
 test("a page opened after the playing device vanished starts where it was", async () => {
   const signIn = await account();
   const a = await open(signIn);

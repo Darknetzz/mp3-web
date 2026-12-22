@@ -18,6 +18,7 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Fixed
 
+- Picking *this device* in the devices menu while casting did nothing. It now stops the speaker and plays on here.
 - Playlist cover mosaics kept showing a song's old cover for up to a day after it changed.
 - *Default table columns* had no effect. It now sets the columns shown until you pick your own.
 

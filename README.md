@@ -240,8 +240,9 @@ Where there is no account to share playback with, the button opens the speaker p
   (e.g. behind a reverse proxy), or open it on `localhost`. Over plain HTTP casting is disabled, and the menu says so.
 - The speaker fetches the audio itself, so the page must be opened via an address the speaker can reach
   (your server's LAN IP or hostname, not `localhost`).
-- While casting, play/pause, seek, volume, previous/next, queue, shuffle and repeat all control the speaker. Disconnecting
-  continues locally (paused) from where the speaker left off.
+- While casting, play/pause, seek, volume, previous/next, queue, shuffle and repeat all control the speaker. When
+  casting stops, the music continues on this device from where the speaker left off, or pauses (*When casting stops* in the
+  settings). Picking *this device* in the menu stops the speaker and always plays on here.
 - The speaker gets the next 20 songs ahead of time, so it plays on while the phone is locked. The list is topped up
   whenever the page is awake. (Not in a listening session.)
 - A phone's volume buttons change the phone's own volume, not the speaker's: browsers don't let a page handle them.
