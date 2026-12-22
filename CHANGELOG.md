@@ -28,8 +28,8 @@ All notable changes to mp3-web are documented here. The format is based on
 ### Security
 
 - **Private files could be opened without signing in** by anyone who knew or guessed their address: playlists,
-  Favorites, listening sessions, edited song info and caches. Apache and the Docker image now block them. **On nginx you
-  must add a rule yourself**, see *Protect the private folders* in the README.
+  Favorites, listening sessions, songs in `music/`, edited song info and caches. Apache and the Docker image now block
+  them. **On nginx you must add a rule yourself**, see *Protect the private folders* in the README.
 
 ### Fixed
 

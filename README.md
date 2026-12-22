@@ -468,20 +468,24 @@ It serves every file in the folder, so don't open it to other machines.
 ### Protect the private folders
 
 `cache/`, `data/`, `deleted/`, `metadata/`, `playlists/` and `session/` hold accounts, playlists and other private
-files, and `.env` and `config.local.php` your settings. The app reads them itself, so the web server must not serve them.
+files, `music/` (and `music_*/`) your songs, and `.env` and `config.local.php` your settings. The app reads them itself,
+so the web server must not serve them.
 
 - **Apache and Docker:** the included `.htaccess` blocks them. Apache only reads it with `AllowOverride All` for the
   app folder (the Docker image has this).
 - **nginx** ignores `.htaccess`. Add this to the `server` block, before the PHP `location`:
 
   ```nginx
-  location ~ ^/(cache|data|deleted|metadata|playlists|session)(/|$) { return 404; }
+  location ~ ^/(cache|data|deleted|metadata|music(_[^/]*)?|playlists|session)(/|$) { return 404; }
   location ~ /\.(?!well-known/) { return 404; }
   location ~ ^/(config\.[^/]*|debug\.log|composer\.(json|lock))$ { return 404; }
   ```
 
   If the app is in a subfolder, put it after `^/`: `^/mp3/(cache|data|…`. A `location ^~` block for the app skips these
   rules, so put them inside that block.
+
+Music folders with other names inside the app folder must be added to the rule. Folders elsewhere on the server need
+nothing.
 
 Check it with a file that exists: `curl -I https://your-site/playlists/<name>.json` must answer 403 or 404, not 200.
 
