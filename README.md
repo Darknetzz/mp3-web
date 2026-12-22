@@ -9,6 +9,24 @@ cast it to Google/Nest speakers (Spotify won't cast local files).
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
+## Projects
+
+mp3-web is three projects in one [GitLab group](https://gitlab.roste.org/mp3-web):
+
+| Project | What it is |
+| --- | --- |
+| **mp3-web** (this one) | The server and the site itself (PHP/jQuery) |
+| [mp3-web-android](https://gitlab.roste.org/mp3-web/mp3-web-android) | Android app: shows the site, with native casting |
+| [mp3-web-desktop](https://gitlab.roste.org/mp3-web/mp3-web-desktop) | Desktop app for Linux and Windows: shows the site, with a tray icon and casting |
+
+The apps need a server, but the server works in any browser without them. They have no player of their own, so changes
+to the site reach them right away. Two things here affect them:
+
+- **`cast.js`**: both apps replace Google's Cast script with their own `cast-shim.js`, which has only the parts of the
+  Cast API that `cast.js` uses. After changing `cast.js`, run the tests of both apps against it (see *Build* in their
+  READMEs).
+- **`playersync.js`** recognises the apps by `window.mp3webBridge` (Android) and `window.mp3webDesktop` (desktop).
+
 ## Screenshots
 
 Taken with a generated demo library.
