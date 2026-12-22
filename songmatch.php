@@ -273,17 +273,16 @@ function songMatchIndex(): array {
 
 /* ───────────────────────────────── Match ───────────────────────────────── */
 /**
- * Find a song in the library. $artists is a list of names, or one credit ("A, B feat. C").
+ * Find a song in the library. $artists is a list of names; $seconds 0 = unknown length.
  *
- * Returns [status, song, candidates]: status is "sure", "uncertain" or "missing"; song is
- * the library key when sure, else null; candidates are [song, title, artist, seconds],
- * best first (the song itself when sure, none when missing; seconds 0 = unknown).
+ * Returns ["status" => "sure"|"uncertain"|"missing", "candidates" => [["song" => key,
+ * "title", "artist", "seconds"], …]]: the song itself when sure, 1 to 3 (best first)
+ * when uncertain, none when missing.
  */
-function songMatch(string $title, array|string $artists, int|float|null $seconds): array {
+function songMatch(string $title, array $artists, float $seconds): array {
     $index = songMatchIndex();
-    $names = is_array($artists) ? $artists : [$artists, lyricsFirstArtist($artists), ...creditedArtists($artists)];
-    $names = array_values(array_filter(array_map(fn($a) => trim((string) $a), $names), fn($a) => $a !== ''));
-    $wanted = is_array($artists) ? [] : songMatchArtists($artists);
+    $names = array_filter(array_map(fn($a) => trim((string) $a), $artists), fn($a) => $a !== '');
+    $wanted = [];
     foreach ($names as $name) $wanted[songMatchArtistKey($name)] = true;
 
     // Songs with this title, and how well the version agrees
@@ -309,7 +308,7 @@ function songMatch(string $title, array|string $artists, int|float|null $seconds
         if (!$artist && (!$near || ($names && $s['hasArtist']))) continue;
         $hits[] = ['sure' => $artist && $near && $version > 0, 'artist' => $artist, 'version' => $version, 'diff' => $diff, 'entry' => $s];
     }
-    if (!$hits) return ['status' => 'missing', 'song' => null, 'candidates' => []];
+    if (!$hits) return ['status' => 'missing', 'candidates' => []];
 
     usort($hits, fn($a, $b) => [$b['sure'], $b['artist'], $b['version'], $a['diff'], $a['entry']['song']]
                            <=> [$a['sure'], $a['artist'], $a['version'], $b['diff'], $b['entry']['song']]);
@@ -322,5 +321,5 @@ function songMatch(string $title, array|string $artists, int|float|null $seconds
         fn($h) => array_intersect_key($h['entry'], ['song' => 1, 'title' => 1, 'artist' => 1, 'seconds' => 1]),
         array_slice($hits, 0, $sure ? 1 : SONGMATCH_CANDIDATES)
     );
-    return ['status' => $sure ? 'sure' : 'uncertain', 'song' => $sure ? $candidates[0]['song'] : null, 'candidates' => $candidates];
+    return ['status' => $sure ? 'sure' : 'uncertain', 'candidates' => $candidates];
 }
