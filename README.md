@@ -463,6 +463,28 @@ For a quick local try without a web server, PHP's built-in server works:
 php -S 127.0.0.1:8080
 ```
 
+It serves every file in the folder, so don't open it to other machines.
+
+### Protect the private folders
+
+`cache/`, `data/`, `deleted/`, `metadata/`, `playlists/` and `session/` hold accounts, playlists and other private
+files, and `.env` and `config.local.php` your settings. The app reads them itself, so the web server must not serve them.
+
+- **Apache and Docker:** the included `.htaccess` blocks them. Apache only reads it with `AllowOverride All` for the
+  app folder (the Docker image has this).
+- **nginx** ignores `.htaccess`. Add this to the `server` block, before the PHP `location`:
+
+  ```nginx
+  location ~ ^/(cache|data|deleted|metadata|playlists|session)(/|$) { return 404; }
+  location ~ /\.(?!well-known/) { return 404; }
+  location ~ ^/(config\.[^/]*|debug\.log|composer\.(json|lock))$ { return 404; }
+  ```
+
+  If the app is in a subfolder, put it after `^/`: `^/mp3/(cache|data|…`. A `location ^~` block for the app skips these
+  rules, so put them inside that block.
+
+Check it with a file that exists: `curl -I https://your-site/playlists/<name>.json` must answer 403 or 404, not 200.
+
 ## Configuration
 
 ### Settings
@@ -631,6 +653,7 @@ VERSION  = "vX.Y.Z"
 | `deleted/` | Songs deleted from the UI are moved here, not erased (created at runtime, git-ignored) |
 | `tests/` | Tests: `node --test "tests/*.test.mjs"` (needs Node, PHP and `composer install`; uses its own temporary database) |
 | `Dockerfile` | Container image definition |
+| `.htaccess` | Keeps the private folders and config files from being served (Apache) |
 | `IMPROVEMENTS.md` | Notes on known issues and suggested improvements |
 
 ## API

@@ -25,6 +25,12 @@ All notable changes to mp3-web are documented here. The format is based on
   Right-click or long-press them for the same menu as in the library, or a menu to play, queue or add all the artist's
   songs to a playlist.
 
+### Security
+
+- **Private files could be opened without signing in** by anyone who knew or guessed their address: playlists,
+  Favorites, listening sessions, edited song info and caches. Apache and the Docker image now block them. **On nginx you
+  must add a rule yourself**, see *Protect the private folders* in the README.
+
 ### Fixed
 
 - Picking *this device* in the devices menu while casting did nothing. It now stops the speaker and plays on here.

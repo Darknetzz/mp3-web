@@ -1,0 +1,18 @@
+# Private files: accounts, playlists, sessions, caches, song edits and config.
+# The app reads them itself (api.php, cover.php), browsers never need them.
+# nginx ignores this file: see "Protect the private folders" in README.md.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(cache|data|deleted|metadata|playlists|session)(/|$) - [R=404,L]
+    RewriteRule (^|/)\.(?!well-known/) - [R=404,L]
+    RewriteRule ^(config\..*|debug\.log|composer\.(json|lock))$ - [R=404,L]
+</IfModule>
+
+# Without mod_rewrite. This matches the whole URL, also the folders above the app.
+<IfModule !mod_rewrite.c>
+    RedirectMatch 404 /(cache|data|deleted|metadata|playlists|session)(/|$)
+    RedirectMatch 404 /\.(?!well-known/)
+    RedirectMatch 404 /(config\.[^/]*|debug\.log|composer\.(json|lock))$
+</IfModule>

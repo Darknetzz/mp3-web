@@ -6,6 +6,7 @@ index_files
 config.*
 !config.default.php
 .ht*
+!/.htaccess
 vendor
 composer.lock
 deleted
