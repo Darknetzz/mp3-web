@@ -57,7 +57,6 @@ function metaHttp(string $url, array $opts = []): array {
     ]);
     $body = curl_exec($ch);
     $code = $body === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return [$code, is_string($body) ? $body : ''];
 }
 

@@ -114,7 +114,6 @@ function lyricsFetch(string $endpoint, array $query): array {
     ]);
     $body = curl_exec($ch);
     $code = $body === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     $json = is_string($body) ? json_decode($body, true) : null;
     return [$code, $json];
 }
