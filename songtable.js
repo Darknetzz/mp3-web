@@ -4,9 +4,12 @@
 // The only file that talks to DataTables. Loaded in <head>, so its ready handler
 // runs before the one in js.php, which reads the library from here. Columns come
 // from window.songColumns (index.php); rows are objects keyed by column.
+// Of a long list only the rows around the window are in the page; they are swapped
+// while scrolling. Use rows() for all songs, and reveal() before looking for a <tr>.
 //
 // Events on #playlistTable:
-//   songs:draw                              after the rows were (re)drawn
+//   songs:draw                              (event, scrolled) after the rows were (re)drawn;
+//                                           scrolled: the list is the same
 //   songs:click / songs:dblclick            (event, field, row, $cell)
 window.songTable = (function () {
   "use strict";
@@ -26,6 +29,10 @@ window.songTable = (function () {
     ["duration:desc", "Longest first"]
   ];
   var MARKS    = "table-active text-success songSelected plDropBefore plDropAfter";
+  var MIN_ROWS = 100;                  // lists up to this long are drawn whole
+  var NEAR     = 800;                  // px above and below the window that must be drawn,
+  var AHEAD    = 1800;                 // and how far to draw when they aren't
+  var body = null, checking = false, scrolled = null;
   var api = null, table = null, columns = [], grid = false;
   var sortSelect = null, currentSort = "", inLibrary = true, libraryRows = null;
   var sorted = {};                     // the last answer of sortedIds
@@ -176,6 +183,83 @@ window.songTable = (function () {
     currentSort = key;
     showSort();
   }
+  /* ──────────────────────────── Rows on demand ────────────────────────────── */
+  // The songs in the page (index.php), as rows
+  function pageRows() {
+    var data = window.songData;
+    delete window.songData;
+    return data.rows.map(function (cells) {
+      var row = $.extend({}, data.same);
+      data.fields.forEach(function (f, i) { row[f] = cells[i]; });
+      row.cover = data.cover.replace("{src}", function () { return row.cover; });
+      return row;
+    });
+  }
+  // How the drawn rows lie: cards per line (1 in the list) and the height of a line
+  function lines() {
+    var rows = body.rows, n = rows.length, perLine = 1;
+    if (!n || !rows[0].hasAttribute("data-uniqueid")) return null;
+    while (perLine < n && rows[perLine].offsetTop === rows[0].offsetTop) perLine++;
+    var count = Math.ceil(n / perLine);
+    var height = count > 1 ? (rows[n - 1].offsetTop - rows[0].offsetTop) / (count - 1) : rows[0].offsetHeight;
+    return height > 0 ? { perLine: perLine, height: height } : null; // null: the table is hidden
+  }
+  // Room for the rows that aren't drawn (style.css), so that the scrollbar is right
+  function setRoom(side, px) {
+    body.classList.toggle("songs-" + side, px > 0);
+    body.style.setProperty("--songs-" + side, px + "px");
+  }
+  function makeRoom() {
+    // While scrolling, as measured before the draw: laying out the rows is slow
+    var l = scrolled || lines(), info = api.page.info();
+    setRoom("above", l ? info.start / l.perLine * l.height : 0);
+    setRoom("below", l ? Math.ceil((info.recordsDisplay - info.end) / l.perLine) * l.height : 0);
+  }
+  // Draw at least these rows, without moving the ones in the window.
+  function drawRows(from, to) {
+    var l = lines(), info = api.page.info();
+    if (!l) return;
+    var step = l.perLine * 2; // start at a new line, and at an odd one: they are striped
+    to = Math.min(to, info.recordsDisplay);
+    from = Math.max(0, Math.min(from, to - 1));
+    // DataTables starts at a multiple of the page length: find one that fits
+    var length = Math.ceil(Math.max(MIN_ROWS, to - from) / step) * step;
+    while (from - from % length + length < to) length += step;
+
+    var anchor = Array.from(body.rows).find(function (tr) { return tr.getBoundingClientRect().bottom > 0; });
+    var top = anchor && anchor.getBoundingClientRect().top;
+    var focused = body.contains(document.activeElement) ? document.activeElement : null;
+    scrolled = l;
+    api.page.len(length).page(Math.floor(from / length)).draw("page");
+    scrolled = null;
+    if (focused && focused.isConnected) focused.focus({ preventScroll: true });
+    // Lines differ in height in the grid, so the room above may be a bit off
+    var moved = anchor && anchor.isConnected ? anchor.getBoundingClientRect().top - top : 0;
+    if (Math.abs(moved) < 1) return;
+    if (api.page.info().start) setRoom("above", Math.max(1, parseFloat(body.style.getPropertyValue("--songs-above")) - moved));
+    else window.scrollBy({ top: moved, behavior: "instant" });
+  }
+  function drawVisible() {
+    checking = false;
+    var info = api.page.info(), l = lines();
+    if (!l || (info.start === 0 && info.end === info.recordsDisplay)) return;
+    var first = body.rows[0].getBoundingClientRect().top;
+    var rowAt = function (y) {
+      return Math.max(0, Math.min(info.recordsDisplay, info.start + Math.floor((y - first) / l.height) * l.perLine));
+    };
+    var bottom = window.innerHeight;
+    if (rowAt(-NEAR) >= info.start && rowAt(bottom + NEAR) <= info.end) return;
+    var from = rowAt(-AHEAD), to = Math.max(from, rowAt(bottom + AHEAD)) + l.perLine;
+    // The browser ends a drag when its row leaves the page
+    if (body.querySelector(".plDragging")) { from = Math.min(from, info.start); to = Math.max(to, info.end); }
+    drawRows(from, to);
+  }
+  function checkVisible() {
+    if (checking) return;
+    checking = true;
+    requestAnimationFrame(drawVisible);
+  }
+
   function replaceRows(rows, order) {
     api.clear();
     api.rows.add(rows);
@@ -192,7 +276,9 @@ window.songTable = (function () {
   // draw; the listeners mark the playing and selected song again.
   function drawn() {
     $(table).find("> tbody > tr").removeClass(MARKS).children().removeClass(MARKS);
-    $(table).trigger("songs:draw");
+    makeRoom();
+    $(table).trigger("songs:draw", [!!scrolled]);
+    checkVisible();
   }
 
   /* ─────────────────────────────── List / Grid ────────────────────────────── */
@@ -228,10 +314,13 @@ window.songTable = (function () {
       return function (e, dt) { dt.columns(switchable).visible(on); };
     };
 
+    body = table.tBodies[0];
     api = new DataTable(table, {
+      data: pageRows(),
       columns: columns.map(columnDef),
       order: orderFor(librarySort()),
-      paging: false,
+      paging: true, // the page is what's around the window: see drawRows
+      pageLength: MIN_ROWS,
       info: false,
       autoWidth: false,
       colReorder: { columns: function (i, data, th) { return th.getAttribute("data-field") !== "cover"; } },
@@ -272,6 +361,8 @@ window.songTable = (function () {
         ]
       }
     });
+    window.addEventListener("scroll", checkVisible, { passive: true });
+    window.addEventListener("resize", function () { makeRoom(); checkVisible(); });
     applyGrid();
     if (!prefs.account) restoreBrowserLayout();
     drawn();
@@ -302,6 +393,13 @@ window.songTable = (function () {
     // The rows as shown: filtered by the search, in sort order.
     rows: function () {
       return api.rows({ search: "applied", order: "applied" }).data().toArray();
+    },
+    // Draw this song's row, if it's in the view. Scroll to it at once: the next
+    // frame draws what's around the window again.
+    reveal: function (id) {
+      var i = this.rows().findIndex(function (r) { return String(r.id) === String(id); });
+      var info = api.page.info();
+      if (i !== -1 && (i < info.start || i >= info.end)) drawRows(i, i + 1);
     },
     // Every row in its original (folder) order, whatever the sort and search.
     allRows: function () { return api.rows({ order: "index" }).data().toArray(); },

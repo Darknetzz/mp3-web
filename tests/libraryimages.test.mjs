@@ -170,7 +170,7 @@ test("names of symbols, AC/DC and file names", async () => {
 test("cover URLs and ETags change with the image", async () => {
   const url = async () => {
     const html = await anna.request("index.php");
-    return /src="(cover\.php\?file=single\.mp3[^"]+)"/.exec(html)[1].replaceAll("&amp;", "&");
+    return /"(cover\.php\?file=single\.mp3[^"]+)"/.exec(html)[1].replaceAll("&amp;", "&");
   };
   const artist = await find("artist", "Band");
   const before = await url();

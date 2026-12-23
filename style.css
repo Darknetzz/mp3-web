@@ -318,6 +318,26 @@ table.dtcr-cloned {
               inset 0 0 0 9999px color-mix(in srgb, var(--tblr-primary, #206bc4) 14%, transparent);
 }
 
+/* Of a long list only the rows around the window are in the page (songtable.js).
+   These take the place of the others. */
+#playlistTable {
+  overflow-anchor: none; /* songtable.js keeps the rows in place itself */
+}
+#playlistTable > tbody.songs-above::before,
+#playlistTable > tbody.songs-below::after {
+  content: "";
+  display: table-row;
+  height: var(--songs-above);
+}
+#playlistTable > tbody.songs-below::after {
+  height: var(--songs-below);
+}
+.songGrid #playlistTable > tbody::before,
+.songGrid #playlistTable > tbody::after {
+  display: block;
+  grid-column: 1 / -1;
+}
+
 /* ─────────────────────────────── Grid view ──────────────────────────────── */
 /* The toolbar's List/Grid toggle sets .songGrid on the table's container;
    these rules turn the rows into a grid of song cards: big cover, title,

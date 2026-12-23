@@ -11,6 +11,15 @@
         return '<svg class="lucide icon-' . $name . ' m-' . $margin . ($filled ? ' filled' : '') . '" style="font-size: ' . $size . 'em;" aria-hidden="true" focusable="false"><use href="' . ICON_SPRITE . '#' . $name . '"></use></svg>';
     }
 
+    // Icons from the sprite file are loaded again, and blink, each time a row is put
+    // back in the song table. So index.php has the sprite in the page as well, and
+    // rows and lucideIcon() (js.php) use that one.
+    const PAGE_ICON = '#icon-';
+    function pageSprite(): string {
+        $svg = (string) @file_get_contents(__DIR__ . '/assets/icons/lucide.svg');
+        return str_replace(['<svg ', '<symbol id="'], ['<svg hidden aria-hidden="true" ', '<symbol id="icon-'], $svg);
+    }
+
     /* ─────────────────────────── FUNCTION: themeSetup ───────────────────────── */
     // Works out the <html> attributes, inline CSS and auto-theme script for the
     // configured theme, accent and background. All values are validated here.
@@ -588,12 +597,13 @@
         # Cover thumbnails are fetched lazily from cover.php; nothing is extracted here.
         $cover = $esc(songCoverUrl($key, $path));
         $meta  = getSongMeta($path);  # ID3 tags + duration, cached in cache/meta/
-        $link  = function (string $class, string $icon) use ($url) {
-            return '<a href="javascript:void(0);" data-filename="'.$url.'" class="'.$class.'">'.icon($icon, margin: 0).'</a>';
+        $icon  = fn(string $name, bool $filled = false) => str_replace(ICON_SPRITE . '#', PAGE_ICON, icon($name, margin: 0, filled: $filled));
+        $link  = function (string $class, string $name) use ($icon) {
+            return '<a href="javascript:void(0);" class="'.$class.'">'.$icon($name).'</a>';  # the same for every song: see index.php
         };
         return [
             "id"       => (string) $id,
-            "cover"    => '<span class="coverThumb"><img class="coverImg" src="'.$cover.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.icon('play', margin: 0, filled: true).icon('pause', margin: 0, filled: true).'</span></span>',
+            "cover"    => '<span class="coverThumb"><img class="coverImg" src="'.$cover.'" alt="" width="40" height="40" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="coverPlay" aria-hidden="true">'.$icon('play', true).$icon('pause', true).'</span></span>',
             "name"     => $esc($name),
             "filename" => $url,
             "folder"   => $esc($folder),

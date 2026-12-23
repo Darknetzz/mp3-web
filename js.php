@@ -8,10 +8,10 @@
   // var pauseIcon             = "⏸ ";
   // var playIcon              = "⏵ ";
   // Same markup as icon() in functions.php; name must be in assets/icons/build.py
-  var ICON_SPRITE           = <?= json_encode(ICON_SPRITE) ?>;
+  var PAGE_ICON             = <?= json_encode(PAGE_ICON) ?>; // see pageSprite() in functions.php
   function lucideIcon(name, cls) {
     return '<svg class="lucide icon-' + name + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false">' +
-           '<use href="' + ICON_SPRITE + '#' + name + '"></use></svg>';
+           '<use href="' + PAGE_ICON + name + '"></use></svg>';
   }
   // A user's round picture: their image (avatar: its token, or null) over their initial
   function userAvatarHtml(id, name, avatar, cls) {
@@ -669,6 +669,7 @@
   function scrollToActiveSong() {
     if (!autoScroll) return;
     if (advancingOnEnd && !autoScrollOnEnd) return;
+    songTable.reveal(currentIndex);
     var row = $("tr.songrow[data-uniqueid='" + currentIndex + "']")[0];
     // Leave the list alone when the song is already on screen (e.g. it was
     // just tapped): moving it under the finger on a phone made the next tap
@@ -701,6 +702,7 @@
     selectedId = (id === null || id === undefined) ? null : String(id);
     songRows().filter(".songSelected").removeClass("songSelected");
     if (selectedId === null) return;
+    if (opts && opts.scroll) songTable.reveal(selectedId);
     var row = songRows().filter("[data-uniqueid='" + selectedId + "']");
     row.addClass("songSelected");
     if (opts && opts.scroll && row[0]) ensureRowVisible(row[0]);
@@ -711,11 +713,11 @@
     if (selectedId !== null && window.songInfoPanel) songInfoPanel.select(getSongNameByIndex(selectedId), delay);
   }
   function moveSelection(delta) {
-    var rows = songRows();
+    var rows = songTable.rows();
     if (!rows.length) return;
-    var idx = rows.index(rows.filter(".songSelected"));
+    var idx = rows.findIndex(function(r) { return String(r.id) === selectedId; });
     idx = idx < 0 ? (delta > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, idx + delta));
-    selectSong(rows.eq(idx).attr("data-uniqueid"), { scroll: true });
+    selectSong(rows[idx].id, { scroll: true });
     showSelectedInfo(200);
   }
   // Scroll a row into view, keeping clear of the fixed playbar.

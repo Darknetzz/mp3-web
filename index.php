@@ -81,6 +81,8 @@ if (isset($_GET['reload'])) {
       exit(alert("Applying changes", "Please wait..."));
   }
 
+echo pageSprite();
+
 /* ─────────────────────────────── apiResponse ────────────────────────────── */
 echo '
   <div id="apiResponse" class="toast-container position-fixed top-0 end-0 p-3">
@@ -300,16 +302,26 @@ echo '
   }
   echo '</tr>
   </thead>
-  <tbody id="playlistBody">
-  ';
+  <tbody id="playlistBody"></tbody></table>';
+
+# The songs, as compact data that songtable.js draws rows from: a big library as
+# HTML takes phones seconds to read. Cells that are the same for every song are
+# sent once ("same"), and of the cover only its address.
+$songData = ['fields' => [], 'same' => [], 'cover' => '', 'rows' => []];
 $i = 1;
 foreach ($musicFiles as $file => $filePath) {
     $row = songRow((string) $file, $filePath, $i++);
-    echo '<tr class="songrow hover-pointer">';
-    foreach ($columns as $key => $column) echo '<td>'.$row[$key].'</td>';
-    echo '</tr>';
+    preg_match('/src="([^"]*)"/', $row['cover'], $src);
+    if ($i === 2) {
+        $songData['same']   = array_intersect_key($row, array_flip(['favorite', 'queue', 'more', 'download', 'delete']));
+        $songData['cover']  = str_replace($src[0], 'src="{src}"', $row['cover']);
+        $songData['fields'] = array_keys(array_diff_key($row, $songData['same']));
+    }
+    $row['cover'] = $src[1];
+    # Quotes as they are in text, so that they sort and search like it
+    $songData['rows'][] = array_map(fn($v) => str_replace(['&#039;', '&quot;'], ["'", '"'], $v), array_values(array_diff_key($row, $songData['same'])));
 }
-echo '</tbody></table>';
+echo '<script>window.songData = '.json_encode($songData, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE).';</script>';
 echo '<script>window.songColumns = '.json_encode($tableColumns).';
 window.songTablePrefs = '.json_encode([
   'account'  => currentUserId() > 0 && getConfig('env') !== 'demo', // saved on the server, not in the browser

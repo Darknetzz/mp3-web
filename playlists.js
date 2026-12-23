@@ -936,11 +936,13 @@ function moreFormatter(value, row) {
 
   // Keyboard: open for the selected row, just below its title.
   function contextMenuForSelected() {
+    if (selectedId !== null) songTable.reveal(selectedId);
     var row = $("#playlistTable > tbody > tr.songSelected[data-uniqueid]")[0];
     if (!row) return false;
     var before = window.scrollY;
     ensureRowVisible(row);
     var open = function () {
+      if (!row.isConnected) return; // still scrolling there
       var cell = $(row).children('td[data-field="name"], td.cursor-pointer')[0] || row;
       var r = cell.getBoundingClientRect();
       contextMenuAt($(row).attr("data-uniqueid"), r.left + 16, r.bottom - 4);
