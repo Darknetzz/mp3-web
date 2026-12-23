@@ -34,7 +34,7 @@ test("the cookie is for the whole site, and an old one on the subfolder is remov
   const live = cookies.filter((c) => /=[a-f0-9]{18}(:|%3A)/.test(c));
   assert.equal(live.length, 1);
   assert.match(live[0], /; path=\/(;|$)/i);
-  assert.match(live[0], /max-age=2592000/i);
+  assert.match(live[0], /max-age=(2592000|2591999)(;|$)/i); // one less when the second ticks over
   const old = cookies.filter((c) => /; path=\/mp3\/(;|$)/i.test(c));
   assert.equal(old.length, 1);
   assert.match(old[0], /max-age=0/i);
