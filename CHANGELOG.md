@@ -30,6 +30,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Song titles in the list:** the song table shows the *Title* column instead of *Name* by default. Songs without a
+  title tag show their file name. The sort menu can sort by title too.
 - **Holding a finger on a song** in the song list no longer opens its menu; use the ⋯ button. To get it back, turn on
   *Hold a song to open its menu* in Settings → Layout.
 

@@ -95,7 +95,7 @@ $config = [
     "default_table_cols" => [
         "name"        => "Default table columns",
         "description" => "Columns shown in the song table until you pick others in its column menu.",
-        "value"       => ["name", "duration", "queue"],
+        "value"       => ["title", "duration", "queue"],
         "type"        => "multiselect",
         "options"     => ["#", "name", "filename", "folder", "title", "artist", "album", "year", "duration", "size", "date", "queue", "download", "delete"],
     ],

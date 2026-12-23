@@ -43,7 +43,7 @@
     var id = findIndexByFilename(song);
     var row = id !== null ? getSongByIndex(id) : null;
     if (row) {
-      var update = { title: esc(d.title), artist: esc(d.artist), album: esc(d.album), year: esc(d.year) };
+      var update = { title: esc(d.title) || row.name, artist: esc(d.artist), album: esc(d.album), year: esc(d.year) };
       if (row.cover) update.cover = String(row.cover).replace(/src="[^"]*"/, 'src="' + esc(d.cover) + '"');
       $.extend(row, update);
       songTable.update(row.id);

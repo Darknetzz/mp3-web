@@ -374,7 +374,8 @@ table.dtcr-cloned {
   grid-column: 1 / -1;
 }
 .songGrid #playlistTable > tbody > tr > td[data-field="cover"]    { display: block; grid-area: cover; }
-.songGrid #playlistTable > tbody > tr > td[data-field="name"]     { display: block; grid-area: name; }
+.songGrid #playlistTable > tbody > tr > td[data-field="title"],
+.songGrid #playlistTable > tbody > tr:not(:has(> td[data-field="title"])) > td[data-field="name"] { display: block; grid-area: name; }
 .songGrid #playlistTable > tbody > tr > td[data-field="favorite"] { display: block; grid-area: fav; }
 .songGrid #playlistTable > tbody > tr > td[data-field="more"]     { display: block; grid-area: more; }
 .songGrid #playlistTable tr.songSelected > td.coverCell::after {

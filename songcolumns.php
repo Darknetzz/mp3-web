@@ -35,7 +35,7 @@ function songTableColumns(): array {
             "name"          => "Name",
             "sortable"      => true,
             "field"         => "name",
-            "visible"       => true,
+            "visible"       => false,
             "align"         => null,
             "formatter" => "nameFormatter",
         ],
@@ -54,11 +54,13 @@ function songTableColumns(): array {
             "align"    => null,
         ],
         "title" => [
+            "class"    => "cursor-pointer",
             "name"     => "Title",
             "sortable" => true,
             "field"    => "title",
-            "visible"  => false,
+            "visible"  => true,
             "align"    => null,
+            "formatter" => "nameFormatter",
         ],
         "artist" => [
             "name"     => "Artist",

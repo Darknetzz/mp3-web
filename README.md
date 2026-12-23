@@ -543,7 +543,7 @@ Where settings live:
 | `allowed_types` | `mp3, ogg, opus, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
 | `include_file_extension` | `true` | Show file extensions in song names |
 | `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added), until a sort is picked in the menu above the list |
-| `default_table_cols` | `name, duration, queue` | Columns shown in the song table until a user picks their own in the column menu. Changing it replaces that choice. Also available: `#`, `filename`, `folder`, `title`, `artist`, `album`, `year`, `size`, `date`, `download`, `delete` (admins) |
+| `default_table_cols` | `title, duration, queue` | Columns shown in the song table until a user picks their own in the column menu. Changing it replaces that choice. Also available: `#`, `filename`, `folder`, `name`, `artist`, `album`, `year`, `size`, `date`, `download`, `delete` (admins) |
 | **Playback** | | |
 | `autoplay_next` | `true` | Play the next song automatically; when off, playback stops after each song |
 | `default_volume` | `0.5` | Starting volume (the last used volume is remembered per browser) |

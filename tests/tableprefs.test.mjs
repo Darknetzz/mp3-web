@@ -29,7 +29,7 @@ async function table(who) {
 }
 
 test("the default_table_cols setting applies until columns are picked", async () => {
-  assert.equal((await table(bob)).shown, "cover,name,duration,favorite,queue,more");
+  assert.equal((await table(bob)).shown, "cover,title,duration,favorite,queue,more");
   await bob.request("api.php", new URLSearchParams([
     ["action", "setconfig"], ["csrf_token", bob.csrf], ["config[key]", "default_table_cols"],
     ["config[value][]", "#"], ["config[value][]", "name"], ["config[value][]", "artist"],

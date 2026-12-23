@@ -18,6 +18,8 @@ window.songTable = (function () {
     ["", "Folder order"],
     ["date:desc", "Recently added"],
     ["date:asc", "Oldest first"],
+    ["title:asc", "Title A–Z"],
+    ["title:desc", "Title Z–A"],
     ["name:asc", "Name A–Z"],
     ["name:desc", "Name Z–A"],
     ["duration:asc", "Shortest first"],

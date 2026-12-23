@@ -597,7 +597,7 @@
             "name"     => $esc($name),
             "filename" => $url,
             "folder"   => $esc($folder),
-            "title"    => $esc($meta['title']),
+            "title"    => $esc($meta['title'] !== '' ? $meta['title'] : $name),  # untagged songs show their name
             "artist"   => $esc($meta['artist']),
             "album"    => $esc($meta['album']),
             "year"     => $esc($meta['year']),
