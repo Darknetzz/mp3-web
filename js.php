@@ -1461,6 +1461,10 @@
       var box = document.getElementById("uploadCollapse");
       if (box) (window.bootstrap || window.tabler).Collapse.getOrCreateInstance(box, { toggle: false }).show(); // Tabler: no global bootstrap
     });
+    // In the Android app the + button is always in view, but the box is at the top of the page.
+    if (window.mp3webBridge) $("#uploadCollapse").on("show.bs.collapse", function() {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
     // A file dropped next to the upload box would make the browser leave the
     // page to open it: refuse the drop everywhere but on the box.
     ["dragover", "drop"].forEach(function(type) {

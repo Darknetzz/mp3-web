@@ -38,6 +38,8 @@ $me = currentUser();
     <link rel="stylesheet" href="themes.css?v=<?= @filemtime(__DIR__ . '/themes.css') ?>">
     <style id="themeVars"><?= $theme["css"] ?></style>
     <?= $theme["script"] ?>
+
+    <script>if (window.mp3webBridge) document.documentElement.classList.add("inApp"); // the Android app</script>
   </head>
 <?php
 # Player bar look (see "Player bar" in the settings); js.php previews changes live.

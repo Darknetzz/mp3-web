@@ -1335,6 +1335,23 @@ body.player-top .toast-container {
   justify-content: flex-end;
   margin-left: auto;
 }
+/* The Android app: the header stays in view while the songs scroll */
+html.inApp .mainHeader {
+  position: sticky;
+  top: 0;
+  z-index: 8; /* under the side panels (9) and the playbar (10) */
+  flex-wrap: nowrap; /* one row: a long title is trimmed */
+  background: var(--tblr-bg-surface, var(--tblr-body-bg));
+}
+html.inApp .mainHeaderButtons {
+  flex: none;
+}
+html.inApp body.player-top .mainHeader {
+  top: var(--player-h, 0px);
+}
+html.inApp .mainHeader:has(.dropdown-menu.show) {
+  z-index: 11; /* an open menu goes over the playbar */
+}
 @media (max-width: 576px) {
   .mainHeader {
     padding: .6rem .75rem;
