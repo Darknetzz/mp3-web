@@ -44,7 +44,7 @@ function page() {
   };
   const $ = () => node;
   $.getJSON = () => { w.asked++; return { then: (ok) => ok({ status: "success", data: { version: w.answer } }) }; };
-  Object.assign(w, { $, window: w, pageVersion: "a", apiURL: "api.php", Date: { now: () => w.now }, setInterval: (run) => { w.tick = run; } });
+  Object.assign(w, { $, window: w, lucideIcon: () => "", pageVersion: "a", apiURL: "api.php", Date: { now: () => w.now }, setInterval: (run) => { w.tick = run; } });
   vm.runInContext(readFileSync(new URL("../update.js", import.meta.url), "utf8"), vm.createContext(w));
   w.check = (answer = w.answer) => { w.answer = answer; w.now += 300000; w.tick(); return w.shown; };
   return w;

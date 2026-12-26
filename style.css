@@ -39,11 +39,48 @@ body {
     z-index: 50;
     filter:blur(2px);
 }
+/* Over the playbar, panels, dialogs and menus */
 .toast-container {
-  z-index: 150;
+  z-index: 1400;
 }
-.toast {
-  z-index: 200;
+.toast-container > .appToast:not(:last-child) {
+  margin-bottom: .5rem;
+}
+/* One row: icon, message, close */
+.appToast {
+  --toast-accent: var(--tblr-info);
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: 360px;
+  max-width: 100%;
+  padding: .7rem .8rem;
+  color: var(--tblr-body-color);
+  background: color-mix(in srgb, var(--toast-accent) 14%, var(--tblr-bg-surface));
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 55%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+}
+.appToast-success { --toast-accent: var(--tblr-success); }
+.appToast-warning { --toast-accent: var(--tblr-warning); }
+.appToast-danger { --toast-accent: var(--tblr-danger); }
+.appToast .toastIcon {
+  font-size: 1.25rem;
+  color: var(--toast-accent);
+}
+.appToast .toastText {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.appToast .toastDetail {
+  font-size: .8125rem;
+  color: var(--tblr-secondary);
+}
+.appToast .btn,
+.appToast .btn-close {
+  flex-shrink: 0;
 }
 .autoheight {
   height: auto;
@@ -833,6 +870,37 @@ body.player-top .container-fluid {
 body.player-top .toast-container {
   top: auto !important;
   bottom: 0;
+}
+/* Phones: a compact toast right above the playbar */
+@media (max-width: 576px) {
+  .toast-container {
+    top: auto !important;
+    bottom: var(--player-h, 0px);
+    left: 0;
+    width: auto;
+    padding: .5rem !important;
+  }
+  .toast-container > .appToast:not(:last-child) {
+    margin-bottom: .35rem;
+  }
+  .appToast {
+    width: 100%;
+    gap: .5rem;
+    padding: .5rem .65rem;
+    font-size: .8125rem;
+  }
+  .appToast .toastIcon {
+    font-size: 1.1rem;
+  }
+  .appToast .toastText {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .appToast .toastDetail {
+    font-size: .75rem;
+  }
 }
 
 /* ────────────────────────────── Settings modal ───────────────────────────── */

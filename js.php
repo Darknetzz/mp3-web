@@ -1276,41 +1276,28 @@
   }
 
   /* ─────────────────────────── FUNCTION: showToast ────────────────────────── */
+  var TOAST_ICONS = { success: "circle-check", info: "info", warning: "triangle-alert", danger: "triangle-alert" };
   function showToast(message, type = "info") {
     if (typeof(message) === "object") {
       message = JSON.stringify(message);
     }
-    toastObj = `
-      <div class="toast show" role="alert" aria-live="assertive" aria-atomic="true"
-        data-bs-autohide="false" data-bs-toggle="toast">
-        <div class="toast-header">
-          <!--
-            <strong class="">`+type+`</strong>
-            <small>11 mins ago</small>
-          -->
-          <button type="button" class="ms-2 btn-close" data-bs-dismiss="toast"
-            aria-label="Close"></button>
-        </div>
-        <div class="toast-body text-`+type+`">`+message+`</div>
-      </div>
-    `;
-    $("#apiResponse").append(toastObj);
-    var $toast = $("#apiResponse .toast").last();
+    var $box = $("#apiResponse");
+    var $toast = $('<div class="toast show appToast" aria-atomic="true"></div>')
+      .addClass("appToast-" + type)
+      .attr("role", type === "danger" || type === "warning" ? "alert" : "status")
+      .append(lucideIcon(TOAST_ICONS[type] || "info", "toastIcon"))
+      .append($('<div class="toastText"></div>').html(message))
+      .append('<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>');
+    // The same message again replaces the old one, and only the last few stay
+    var text = $toast.find(".toastText").text();
+    var $old = $box.children(".toast").not("#updateNotice");
+    $old.filter(function() { return $(this).find(".toastText").text() === text; }).remove();
+    $old = $box.children(".toast").not("#updateNotice");
+    $old.slice(0, Math.max(0, $old.length - 2)).remove();
+    $box.append($toast);
     setTimeout(function() {
-      $toast.fadeOut(500, function() { $(this).remove(); });
-    }, 5000);
-    // $("#apiResponse").append(`
-    //   <div class='toast align-items-center text-bg-`+type+` border-0' role='alert' aria-live='assertive' aria-atomic='true'>
-    //     <div class='d-flex'>
-    //       <div class='toast-body'>
-    //         `+message+`
-    //       </div>
-    //       <button type='button' class='btn-close btn-close-white me-2 m-auto' data-bs-dismiss='toast' aria-label='Close'></button>
-    //     </div>
-    //   </div>
-    // `);
-    // var toast = new bootstrap.Toast($("#apiResponse .toast").last()[0]);
-    // toast.show();
+      $toast.fadeOut(300, function() { $(this).remove(); });
+    }, type === "danger" || type === "warning" ? 7000 : 4000);
   }
 
   /* ─────────────────────────── FUNCTION: api ─────────────────────────── */

@@ -2,7 +2,7 @@
  * Update notice: a page can stay open for days (the apps, a pinned tab), so
  * ask the server now and then whether the page has changed since it loaded,
  * and offer to reload. It never reloads by itself.
- * Uses globals from js.php: apiURL, demoMode, pageVersion.
+ * Uses globals from js.php: apiURL, demoMode, pageVersion, lucideIcon.
  * ────────────────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
@@ -16,12 +16,12 @@
   function show() {
     $("#updateNotice").remove();
     $("#apiResponse").append(
-      '<div class="toast show" id="updateNotice" role="status">' +
-        '<div class="toast-body">' +
-          '<div class="mb-2"><strong>New version available</strong><br>Reload to use it. Music playing here will pause.</div>' +
-          '<button type="button" class="btn btn-sm btn-primary updateReload">Reload</button> ' +
-          '<button type="button" class="btn btn-sm updateLater">Later</button>' +
-        '</div>' +
+      '<div class="toast show appToast appToast-info" id="updateNotice" role="status">' +
+        lucideIcon("info", "toastIcon") +
+        '<div class="toastText"><strong>New version available</strong>' +
+          '<div class="toastDetail">Reloading pauses the music.</div></div>' +
+        '<button type="button" class="btn btn-sm btn-primary updateReload">Reload</button>' +
+        '<button type="button" class="btn-close updateLater" aria-label="Later" title="Later"></button>' +
       '</div>');
   }
 
