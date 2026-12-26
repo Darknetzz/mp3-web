@@ -56,9 +56,12 @@ function db(): PDO {
     $pdo = new PDO('sqlite:' . $dir . '/mp3web.sqlite', null, null, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_TIMEOUT            => 5,
+        PDO::ATTR_TIMEOUT            => 10, // seconds to wait while another request writes
     ]);
     $pdo->exec('PRAGMA journal_mode = WAL');
+    // Don't wait for the disk on every write: a slow disk kept the database locked for the other
+    // requests. A power cut can undo the last writes, but not damage the database.
+    $pdo->exec('PRAGMA synchronous = NORMAL');
     $pdo->exec('PRAGMA foreign_keys = ON');
     authMigrate($pdo);
     return $pdo;
