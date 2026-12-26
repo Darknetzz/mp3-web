@@ -53,6 +53,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - Playlist cover mosaics kept showing a song's old cover for up to a day after it changed.
 - *Default table columns* had no effect. It now sets the columns shown until you pick your own.
 - **Touch screens:** buttons, such as next and previous, stayed highlighted after you tapped them.
+- **Moving songs in the queue on a phone:** drag the handle and the song follows your finger at once; the list scrolls
+  near its edges. It took a long press on a tiny handle, which opened the song's menu as well.
 - **"Database is locked" errors** on servers with a slow disk: requests no longer keep each other waiting for it.
 - **Silence while a song shows as playing,** for example after a phone call, with loudness equalization or the waveform
   on: the page now notices that the sound is stuck and starts it again.

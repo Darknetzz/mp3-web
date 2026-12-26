@@ -15,6 +15,9 @@
  *   horizontal()     → true when the items are laid out left to right.
  *   onStart(el) / onEnd() → around the drag (e.g. to hold re-renders).
  *   onDrop(from, to, after) → reorder: put `from` before/after `to`.
+ *   touchHandle      → selector inside the item: with a finger or pen, the item is
+ *                      dragged by this, at once. Browsers start their own drag only
+ *                      after a long press, which is left to the item's menu.
  *
  * dnd.songDropTarget(root, selector, onDrop(id, el)) makes elements accept
  * a song dragged from any sortable list.
@@ -93,6 +96,101 @@ window.dnd = (function () {
         if (ok && from !== to) o.onDrop(from, to, after);
       })
       .on("dragend", sel, end);
+
+    if (o.touchHandle) touchSort(root, sel, o);
+  }
+
+  // Reordering with a finger or pen: the item follows it, and the others make room.
+  function touchSort(root, sel, o) {
+    var EDGE = 56, MAX_STEP = 14; // px from the list's edge where it scrolls, px per frame
+    // The drag: {item, id, y, startY, box, startTop, height, others: [{el, top, bottom}], from, at, frame}.
+    // `from` and `at`: how many of the others come before the item, at first and now.
+    var t = null;
+
+    function scrollBox(el) {
+      for (var e = el.parentElement; e; e = e.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+      }
+      return document.scrollingElement;
+    }
+    function begin(item, ev) {
+      var box = scrollBox(item), top = box.scrollTop;
+      var items = root.find(sel).get().filter(function (el) { return el === item || !o.canDrop || o.canDrop(item, el); });
+      var others = items.filter(function (el) { return el !== item; }).map(function (el) {
+        var r = el.getBoundingClientRect();
+        return { el: el, top: r.top + top, bottom: r.bottom + top };
+      });
+      var from = items.indexOf(item);
+      t = { item: item, id: ev.pointerId, y: ev.clientY, startY: ev.clientY, box: box, startTop: top,
+            height: item.getBoundingClientRect().height, others: others, from: from, at: from };
+    }
+    function update() {
+      var y = t.y + t.box.scrollTop;
+      t.item.style.transform = "translateY(" + (y - t.startY - t.startTop) + "px)";
+      t.at = t.others.filter(function (r) { return y > (r.top + r.bottom) / 2; }).length;
+      t.others.forEach(function (r, i) {
+        var shift = i >= t.at && i < t.from ? t.height : i < t.at && i >= t.from ? -t.height : 0;
+        r.el.style.transform = shift ? "translateY(" + shift + "px)" : "";
+      });
+    }
+    function frame() {
+      if (!t) return;
+      update();
+      var n = t.others.length, box = t.box.getBoundingClientRect(), step = 0;
+      if (n) {
+        var up = box.top + EDGE - t.y, down = t.y - (box.bottom - EDGE), top = t.box.scrollTop;
+        // Not past the items it can go to
+        if (up > 0 && t.others[0].top - top < box.top + EDGE) step = -up;
+        else if (down > 0 && t.others[n - 1].bottom - top > box.bottom - EDGE) step = down;
+      }
+      if (step) t.box.scrollTop += Math.max(-1, Math.min(1, step / EDGE)) * MAX_STEP;
+      t.frame = requestAnimationFrame(frame);
+    }
+    function finish(drop) {
+      if (!t) return;
+      if (drop) update();
+      var d = t;
+      t = null;
+      cancelAnimationFrame(d.frame);
+      root.removeClass("plTouchSorting");
+      $(d.item).removeClass("plTouchDragging");
+      d.item.style.transform = "";
+      d.others.forEach(function (r) { r.el.style.transform = ""; });
+      if (o.onEnd) o.onEnd();
+      if (!drop || d.at === d.from) return;
+      var last = d.at === d.others.length;
+      o.onDrop(d.item, d.others[last ? d.at - 1 : d.at].el, last);
+    }
+
+    root
+      .on("pointerdown", sel, function (e) {
+        this.setAttribute("draggable", e.originalEvent.pointerType === "mouse" ? "true" : "false");
+      })
+      .on("pointerdown", o.touchHandle, function (e) {
+        var ev = e.originalEvent, item = $(this).closest(sel)[0];
+        if (t || !item || ev.pointerType === "mouse" || (o.canDrag && !o.canDrag(item))) return;
+        begin(item, ev);
+        this.setPointerCapture(ev.pointerId);
+        root.addClass("plTouchSorting");
+        $(item).addClass("plTouchDragging");
+        if (o.onStart) o.onStart(item);
+        t.frame = requestAnimationFrame(frame);
+      })
+      .on("pointermove", o.touchHandle, function (e) {
+        if (t && e.originalEvent.pointerId === t.id) t.y = e.originalEvent.clientY;
+      })
+      .on("pointerup", o.touchHandle, function (e) {
+        if (!t || e.originalEvent.pointerId !== t.id) return;
+        t.y = e.originalEvent.clientY;
+        finish(true);
+      })
+      .on("pointercancel lostpointercapture", o.touchHandle, function (e) {
+        if (t && e.originalEvent.pointerId === t.id) finish(false);
+      })
+      // Holding the finger still is not a long press
+      .on("contextmenu", o.touchHandle, function (e) {
+        if (t) { e.preventDefault(); e.stopPropagation(); }
+      });
   }
 
   function songDropTarget(root, sel, onDrop) {

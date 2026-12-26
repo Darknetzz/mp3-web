@@ -60,7 +60,7 @@
     return '<li class="qpItem' + (kind === "now" ? " qpNowItem" : "") + '" tabindex="0" draggable="true" data-id="' + esc(id) + '"' +
              (kind === "queue" ? ' data-pos="' + pos + '"' : "") + ' data-kind="' + kind + '">' +
            (editable ? '<span class="qpGrip" title="Drag to reorder (Alt+↑/↓)" aria-hidden="true">' + lucideIcon("grip-vertical") + '</span>' : "") +
-           '<span class="coverThumb qpCover"><img class="coverImg" src="' + esc(coverUrl(name, "sm")) + '" alt="" loading="lazy" decoding="async" onerror="this.hidden=true"></span>' +
+           '<span class="coverThumb qpCover"><img class="coverImg" src="' + esc(coverUrl(name, "sm")) + '" alt="" draggable="false" loading="lazy" decoding="async" onerror="this.hidden=true"></span>' +
            '<span class="qpName">' + esc(title) + '</span>' +
            '<span class="qpDuration text-secondary">' + esc($("<div>").html(String(row.duration || "")).text().trim()) + '</span>' +
            (editable ? '<button type="button" class="btn btn-sm btn-ghost-secondary qpRemove" title="Remove from queue" aria-label="Remove ' + esc(title) + ' from the queue">' + lucideIcon("x") + '</button>' : "") +
@@ -113,7 +113,7 @@
         : '.qpItem[data-kind="' + focusKey.kind + '"][data-id="' + focusKey.id + '"]';
       var again = panel.find(sel).first();
       if (!again.length && focusKey.kind === "queue") again = listQueue.children(".qpItem").last();
-      (again.length ? again : panel.find(".queuePanelClose")).trigger("focus");
+      (again.length ? again : panel.find(".queuePanelClose"))[0].focus({ preventScroll: true });
     }
   }
 
@@ -191,7 +191,8 @@
       snapshot.every(function (id, i) { return String(id) === String(queue[i]); });
   }
   function isQueued(li) { return $(li).data("kind") === "queue"; }
-  dnd.sortable(panel, ".qpItem[draggable=true]", {
+  dnd.sortable(panel, ".qpItem", {
+    touchHandle: ".qpGrip",
     song: function (li) { return String($(li).data("id")); },
     canDrop: function (from, to) { return isQueued(from) && isQueued(to) && canEdit(); },
     onStart: function () { drag = queue.slice(); },
@@ -207,6 +208,7 @@
       var at = after ? t + 1 : t;
       if (a < at) at--; // the item leaves its old spot first
       moveItem(a, at);
+      render(); // now: the old order would show for a moment
     }
   });
 
