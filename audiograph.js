@@ -18,6 +18,10 @@
 (function () {
   "use strict";
 
+  // Seconds of audio to keep ready. The default is made for games: a buffer of a few
+  // milliseconds, which runs dry (and clicks) when a phone is busy or in the background.
+  var LATENCY = 0.15;
+
   var ctx = null, source = null, output = null;
   var comp = null, limiter = null, volumeNode = null;
   var volume = 1;
@@ -32,7 +36,7 @@
     var audio = document.querySelector("audio");
     if (!AC || !audio) return false;
     try {
-      ctx = new AC();
+      ctx = new AC({ latencyHint: LATENCY });
       source = ctx.createMediaElementSource(audio);
       output = ctx.createGain();
       volumeNode = ctx.createGain();

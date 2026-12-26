@@ -50,6 +50,8 @@ All notable changes to mp3-web are documented here. The format is based on
 - Playlist cover mosaics kept showing a song's old cover for up to a day after it changed.
 - *Default table columns* had no effect. It now sets the columns shown until you pick your own.
 - **Touch screens:** buttons, such as next and previous, stayed highlighted after you tapped them.
+- **Fewer crackles and clicks** with loudness equalization or the waveform on, mostly on phones with the app in the
+  background: the browser now keeps more audio ready.
 
 ## [2.4.0] - 2026-12-21
 
