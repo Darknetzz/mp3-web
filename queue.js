@@ -5,7 +5,7 @@
  *
  * Uses globals from js.php: queue, currentIndex, playContext, contextOrder,
  * shuffle, repeatMode, contextPosition, songsAhead, skipShuffleTo, UPCOMING_MAX,
- * playSong, getSongByIndex, getSongNameByIndex, songTitle,
+ * playSong, getSongByIndex, getSongNameByIndex, songInfo,
  * coverUrl, sessionBlocked, sessionChanged, queueChanged, lucideIcon.
  * panels.js places it next to the lyrics and song info panels.
  * js.php calls queuePanel.refresh() (through queueChanged) whenever the queue,
@@ -55,14 +55,15 @@
     var row = getSongByIndex(id);
     if (!row) return "";
     var name = getSongNameByIndex(id);
+    var title = songInfo(name).title; // the file name for songs without a title tag
     var editable = kind === "queue" && canEdit();
     return '<li class="qpItem' + (kind === "now" ? " qpNowItem" : "") + '" tabindex="0" draggable="true" data-id="' + esc(id) + '"' +
              (kind === "queue" ? ' data-pos="' + pos + '"' : "") + ' data-kind="' + kind + '">' +
            (editable ? '<span class="qpGrip" title="Drag to reorder (Alt+↑/↓)" aria-hidden="true">' + lucideIcon("grip-vertical") + '</span>' : "") +
            '<span class="coverThumb qpCover"><img class="coverImg" src="' + esc(coverUrl(name, "sm")) + '" alt="" loading="lazy" decoding="async" onerror="this.hidden=true"></span>' +
-           '<span class="qpName">' + esc(songTitle(id)) + '</span>' +
+           '<span class="qpName">' + esc(title) + '</span>' +
            '<span class="qpDuration text-secondary">' + esc($("<div>").html(String(row.duration || "")).text().trim()) + '</span>' +
-           (editable ? '<button type="button" class="btn btn-sm btn-ghost-secondary qpRemove" title="Remove from queue" aria-label="Remove ' + esc(songTitle(id)) + ' from the queue">' + lucideIcon("x") + '</button>' : "") +
+           (editable ? '<button type="button" class="btn btn-sm btn-ghost-secondary qpRemove" title="Remove from queue" aria-label="Remove ' + esc(title) + ' from the queue">' + lucideIcon("x") + '</button>' : "") +
            '</li>';
   }
 

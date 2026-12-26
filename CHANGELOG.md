@@ -35,6 +35,7 @@ All notable changes to mp3-web are documented here. The format is based on
   follow as you scroll. The browser's own *Find in page* only finds those; use the search box for the whole library.
 - **Song titles in the list:** the song table shows the *Title* column instead of *Name* by default. Songs without a
   title tag show their file name. The sort menu can sort by title too.
+- **Song titles in the queue:** the queue panel shows titles instead of file names too.
 - **Holding a finger on a song** in the song list no longer opens its menu; use the ⋯ button. To get it back, turn on
   *Hold a song to open its menu* in Settings → Layout.
 
