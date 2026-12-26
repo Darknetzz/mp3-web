@@ -580,11 +580,26 @@ body.player-top .audio-player-container {
 .volumeGroup .volumeIcon {
   color: var(--tblr-secondary);
 }
-.playerControls .btn-ghost-secondary:hover,
-.playerRight .btn-ghost-secondary:hover,
-.playerMini .btn-ghost-secondary:hover,
-.volumeGroup .volumeIcon:hover {
-  color: var(--tblr-body-color);
+@media (hover: hover) {
+  .playerControls .btn-ghost-secondary:hover,
+  .playerRight .btn-ghost-secondary:hover,
+  .playerMini .btn-ghost-secondary:hover,
+  .volumeGroup .volumeIcon:hover {
+    color: var(--tblr-body-color);
+  }
+}
+/* Touch keeps :hover on the last tapped button, so it must look like the idle one */
+@media (hover: none) {
+  .btn:hover {
+    --tblr-btn-hover-color: var(--tblr-btn-color);
+    --tblr-btn-hover-bg: var(--tblr-btn-bg);
+    --tblr-btn-hover-border-color: var(--tblr-btn-border-color);
+  }
+  .audio-player-container .btn-ghost-secondary:active {
+    --tblr-btn-active-bg: transparent;
+    --tblr-btn-active-border-color: transparent;
+    --tblr-btn-active-shadow: none;
+  }
 }
 .playerControls .playMain {
   width: 38px;
@@ -1670,11 +1685,13 @@ body.songIsPlaying .plBars i:nth-child(3) { animation-duration: .85s; animation-
   line-height: 1;
   cursor: pointer;
 }
-.favBtn:hover,
-.moreBtn:hover,
-.playerFavBtn:hover {
-  color: var(--tblr-body-color);
-  background: rgba(127, 127, 127, 0.15);
+@media (hover: hover) {
+  .favBtn:hover,
+  .moreBtn:hover,
+  .playerFavBtn:hover {
+    color: var(--tblr-body-color);
+    background: rgba(127, 127, 127, 0.15);
+  }
 }
 .favBtn.on,
 .playerFavBtn.on {
