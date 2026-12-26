@@ -24,6 +24,8 @@
   var loudness = !!window.loudnessEqualization;
   var wanted = loudness;
   var muted  = false;
+  var CHECK_EVERY = 3000;
+  var lastClock = null; // the context's time at the last check, while a song plays
   var readyCallbacks = [];
 
   function build() {
@@ -59,6 +61,9 @@
       limiter.connect(output);
 
       route();
+      ctx.onstatechange = wake;
+      audio.addEventListener("play", wake);
+      setInterval(checkClock, CHECK_EVERY);
       readyCallbacks.splice(0).forEach(function (cb) { cb(ctx, output); });
       return true;
     } catch (e) {
@@ -82,6 +87,27 @@
     var post = !!(ctx && loudness);
     if (audio) audio.volume = post ? 1 : volume;
     if (volumeNode) volumeNode.gain.value = muted ? 0 : (post ? volume : 1);
+  }
+
+  // Something else, such as a phone call, can suspend the context or leave it without
+  // a working output. The song then stands still while it still counts as playing.
+  function songPlays() {
+    var audio = document.querySelector("audio");
+    return !!(ctx && audio && !audio.paused && !audio.ended);
+  }
+  function wake() {
+    if (ctx.state === "running" || ctx.state === "closed" || !songPlays()) return;
+    ctx.resume().catch(function () {}); // refused: the next check tries again
+  }
+  function checkClock() {
+    var before = lastClock;
+    lastClock = songPlays() ? ctx.currentTime : null;
+    if (lastClock === null) return;
+    if (ctx.state !== "running") { wake(); return; }
+    if (before !== lastClock) return;
+    console.warn("Audio graph: the output is stuck, opening it again");
+    lastClock = null;
+    ctx.suspend().then(wake, wake);
   }
 
   function onGesture() {
