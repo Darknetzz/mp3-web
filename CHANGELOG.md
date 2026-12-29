@@ -14,6 +14,12 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Your song table is remembered:** the columns you show, their order and how the library is sorted are saved to
   your account, so they're the same on every device. Without an account they stay in the browser.
 - **Move columns** by dragging their headers. *Reset columns* in the column menu puts everything back.
+- **Better search:** the best matches come first when you haven't picked a sort, and the number of songs found is shown.
+  Letters like ø, æ and å match o, ae and a, both ways. Search in one field with `artist:`, `album:`, `title:`,
+  `folder:` or `year:1990-1999`, and leave songs out with `-word`. The search for a playlist's missing songs works the
+  same way, and now finds albums too.
+- **Search shortcuts:** <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> goes to the search box and <kbd>Esc</kbd> clears it. Press
+  <kbd>Ctrl</kbd>+<kbd>F</kbd> twice for the browser's own search.
 - *Default table columns* in Settings → Library also offers title, artist, album, year and download.
 
 - **Import from Spotify:** *New playlist → Import from Spotify…* takes a playlist or song link, or one of your
@@ -30,6 +36,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Changed
 
+- **Search no longer looks at size, duration, date and row number.** They gave hits that had nothing to do with the
+  song.
 - **Android app:** the header with your profile, settings, upload and *Listen together* stays in view while you scroll.
 - **Big libraries load much faster,** most of all on phones: only the songs around what you see are drawn, and more
   follow as you scroll. The browser's own *Find in page* only finds those; use the search box for the whole library.

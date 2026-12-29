@@ -215,6 +215,23 @@ tbody > tr:hover .coverPlay {
 .dt-container .dt-search label:empty {
   display: none;
 }
+.dt-container .songSearch {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.songCount {
+  color: var(--tblr-secondary);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.songCount:empty {
+  display: none;
+}
+/* The best matches come first, so not in the order of the sorted column */
+.songsBestFirst #playlistTable .dt-column-order {
+  visibility: hidden;
+}
 .dt-container .dt-search input {
   width: 13rem;
   max-width: 100%;

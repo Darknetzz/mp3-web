@@ -1732,10 +1732,19 @@
       });
     }
 
+    function dialogOpen() {
+      return $(".modal.show, .plDialogBackdrop:visible, dialog[open]").length > 0;
+    }
+
     /* ─────────────────────────── NOTE: Keyboard shortcuts ───────────────────── */
     // Space: play/pause · ←/→: seek 5s · Shift+←/→: prev/next · ↑/↓: volume · M: mute · L: repeat · S: shuffle
+    // /: search · Ctrl+F: search, and again for the browser's own
     // While the song table has focus (click a row): ↑/↓ move the selection, Enter plays it, Esc leaves the table.
     $(document).on("keydown", function(e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        if (!dialogOpen() && songTable.focusSearch()) e.preventDefault();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target === playlistTable[0] && !e.shiftKey && !$('.modal.show').length) {
         switch (e.code) {
@@ -1752,6 +1761,12 @@
       // Let a focused slider handle its own arrow keys
       if (target.is('[type="range"]') && e.code.indexOf('Arrow') === 0) return;
       if ($('.modal.show').length) return;
+
+      // By character: on many keyboards / is Shift and another key
+      if (e.key === "/") {
+        if (!dialogOpen() && songTable.focusSearch()) e.preventDefault();
+        return;
+      }
 
       var handled = true;
       switch (e.code) {

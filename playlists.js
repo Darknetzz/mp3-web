@@ -1188,15 +1188,12 @@ function moreFormatter(value, row) {
         })
         .on("keydown", "input", function (e) { if (e.key === "Enter") e.preventDefault(); }) // not Close
         .on("input", "input", function () {
-          var words = esc($(this).val()).toLowerCase().split(/\s+/).filter(Boolean);
-          var found = !words.length ? [] : library.filter(function (row) {
-            var text = [row.name, row.title, row.artist].join(" ").toLowerCase();
-            return words.every(function (w) { return text.indexOf(w) !== -1; });
-          }).slice(0, 8);
+          var text = $(this).val();
+          var found = songSearch.find(library, text).slice(0, 8);
           $(this).next(".plWantedFound").html(found.map(function (row) {
             var info = songInfo(row._song);
             return '<button type="button" class="popItem" data-song="' + attr(row._song) + '"><span class="popLabel">' + esc((info.artist ? info.artist + " – " : "") + info.title) + '</span></button>';
-          }).join("") || (words.length ? '<div class="text-secondary small p-2">No songs found.</div>' : ""));
+          }).join("") || (songSearch.parse(text).terms.length ? '<div class="text-secondary small p-2">No songs found.</div>' : ""));
         });
     }, function () { showToast("Could not load the missing songs.", "danger"); });
   }
@@ -1515,10 +1512,10 @@ function moreFormatter(value, row) {
     showPlaylist: function (id) {
       if (id === FAVORITES || listById(id)) showPlaylist(id);
     },
-    // Show the whole library filtered by a search (the song info card's similar artists).
-    searchLibrary: function (q) {
+    // Show the whole library filtered by a name (the song info card's similar artists).
+    searchLibrary: function (name) {
       if (view.type !== "library") showLibrary();
-      songTable.search(q);
+      songTable.search(songSearch.literal(name));
     },
     songOf: songOf,
     songChanged: updatePlayerHeart,

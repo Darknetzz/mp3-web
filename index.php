@@ -28,6 +28,7 @@ $me = currentUser();
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-buttons-bs5@4.1.4/js/buttons.bootstrap5.min.js" integrity="sha384-hHInxvsn5D3K6vnAgjuiSpnXcnLKxNnMDzSqfgEIbLWrwbx+hG5C+wBEGARfUeSU" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/datatables.net-colreorder@3.1.3/js/dataTables.colReorder.min.js" integrity="sha384-csLWlhD0jupEyKPysAX344M2foOgNyMvEDhSXjvHhOw3M1p+ou11Z5LlbbYLxy4i" crossorigin="anonymous"></script>
     <script src="timeago.js?v=<?= @filemtime(__DIR__ . '/timeago.js') ?>"></script>
+    <script src="songsearch.js?v=<?= @filemtime(__DIR__ . '/songsearch.js') ?>"></script>
     <script src="songtable.js?v=<?= @filemtime(__DIR__ . '/songtable.js') ?>"></script>
     <link rel="stylesheet" href="assets/icons/table.css?v=<?= @filemtime(__DIR__ . '/assets/icons/table.css') ?>">
 
@@ -291,7 +292,6 @@ echo '
       'field'      => $key,
       'visible'    => !empty($column['visible']),
       'sortable'   => !empty($column['sortable']),
-      'searchable' => $column['searchable'] ?? true,
       'switchable' => $column['switchable'] ?? true,
       'width'      => $column['width'] ?? null,
       'className'  => trim(($column['class'] ?? '').(($column['align'] ?? '') === 'center' ? ' text-center' : '')),
@@ -318,7 +318,7 @@ foreach ($musicFiles as $file => $filePath) {
         $songData['fields'] = array_keys(array_diff_key($row, $songData['same']));
     }
     $row['cover'] = $src[1];
-    # Quotes as they are in text, so that they sort and search like it
+    # Quotes as they are in text, so that they sort like it
     $songData['rows'][] = array_map(fn($v) => str_replace(['&#039;', '&quot;'], ["'", '"'], $v), array_values(array_diff_key($row, $songData['same'])));
 }
 echo '<script>window.songData = '.json_encode($songData, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE).';</script>';

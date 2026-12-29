@@ -28,6 +28,7 @@ window.songTable = (function () {
     ["duration:asc", "Shortest first"],
     ["duration:desc", "Longest first"]
   ];
+  var BEST     = "best";               // in the sort menu, while searching
   var MARKS    = "table-active text-success songSelected plDropBefore plDropAfter";
   var MIN_ROWS = 100;                  // lists up to this long are drawn whole
   var NEAR     = 800;                  // px above and below the window that must be drawn,
@@ -38,6 +39,9 @@ window.songTable = (function () {
   var sorted = {};                     // the last answer of sortedIds
   var prefs = {};                      // window.songTablePrefs (index.php)
   var unsaved = null, saveTimer = null, quiet = false;
+  var searchBox = null, searched = ""; // the search as typed
+  var query = null, scores = {};       // and parsed (songsearch.js), with each match's score
+  var picked = false;                  // the user picked the sort; else a search shows the best matches first
 
   /* ─────────────────────────────── Sort values ────────────────────────────── */
   var sortValue = {
@@ -56,11 +60,11 @@ window.songTable = (function () {
       defaultContent: "",
       visible: c.visible,
       orderable: c.sortable,
-      searchable: c.searchable,
+      searchable: false, // songsearch.js does it
       width: c.width ? c.width + "px" : null,
       className: c.className,
       type: toSort ? "num" : "string-utf8",
-      // Search and sort use the plain value, not the formatted markup
+      // Sort uses the plain value, not the formatted markup
       render: function (value, type, row) {
         if (type === "display") return format ? format(value, row) : value;
         if (type === "sort" && toSort) return toSort(value);
@@ -152,20 +156,36 @@ window.songTable = (function () {
     if (prefs.account) saveLayout({ sort: key });
     else try { localStorage.setItem(SORT_KEY, key); } catch (e) {}
   }
-  function librarySort() {
+  // The library's sort as the user last picked it, or null
+  function savedSort() {
     var saved = prefs.sort;
     if (saved == null) try { saved = localStorage.getItem(SORT_KEY); } catch (e) {}
-    if (saved === "" || (saved && indexOf(parseSort(saved).field) !== -1)) return parseSort(saved);
+    return saved === "" || (saved && indexOf(parseSort(saved).field) !== -1) ? saved : null;
+  }
+  function librarySort() {
+    var saved = savedSort();
+    if (saved !== null) return parseSort(saved);
     return { field: $(table).attr("data-sort-name"), dir: $(table).attr("data-sort-order") };
   }
   function buildSortSelect() {
     sortSelect = $('<select class="form-select songSort" aria-label="Sort songs" title="Sort songs"></select>');
     SORTS.forEach(function (s) { sortSelect.append($("<option>").val(s[0]).text(s[1])); });
-    sortSelect.on("change", function () { api.order(orderFor(parseSort(this.value))).draw(); });
+    sortSelect.on("change", function () {
+      picked = this.value !== BEST;
+      if (picked) {
+        // Also when it's the default, which was there all along
+        if (inLibrary && this.value === sortKey()) saveSort(this.value);
+        api.order(orderFor(parseSort(this.value)));
+      }
+      api.draw();
+    });
     return sortSelect[0];
   }
   function showSort() {
-    var key = sortKey();
+    var key = sortKey(), best = bestFirst();
+    $(api.table().container()).toggleClass("songsBestFirst", best);
+    sortSelect.find(".songSortBest").remove();
+    if (query) $('<option class="songSortBest">').val(BEST).text("Best match").prependTo(sortSelect);
     sortSelect.find('option[value=""]').text(inLibrary ? "Folder order" : "Playlist order");
     sortSelect.find(".songSortOther").remove();
     // Sorted by a column that isn't in the menu (a click on its header)
@@ -175,14 +195,76 @@ window.songTable = (function () {
       $('<option class="songSortOther">').val(key)
         .text(title + (sort.dir === "desc" ? " ↓" : " ↑")).appendTo(sortSelect);
     }
-    sortSelect.val(key);
+    sortSelect.val(best ? BEST : key);
   }
   function sortDrawn() {
-    var key = sortKey();
-    if (key !== currentSort && inLibrary) saveSort(key);
-    currentSort = key;
     showSort();
+    showCount();
   }
+  // A click on a column header, or the menu, changed the sort: before the rows are filtered
+  function sortChanged() {
+    var key = sortKey();
+    if (key === currentSort) return;
+    currentSort = key;
+    picked = true;
+    if (inLibrary) saveSort(key);
+  }
+
+  /* ───────────────────────────────── Search ───────────────────────────────── */
+  function bestFirst() { return !!query && !picked; }
+  // Without a search, only a sort that isn't the list's own order counts as picked
+  function resetPicked() { picked = !!(inLibrary ? savedSort() : sortKey()); }
+
+  function buildSearch() {
+    var box = $('<div class="dt-search songSearch"><span class="songCount" role="status"></span>' +
+      '<input type="search" class="form-control form-control-sm" placeholder="Search" aria-label="Search songs" autocomplete="off" spellcheck="false" ' +
+      'title="Search songs ( / ). Also artist:, album:, title:, folder:, year:1990-1999, &quot;a phrase&quot; and -without"></div>');
+    searchBox = box.find("input")
+      .on("input", function () { search(this.value); })
+      .on("keydown", function (e) {
+        if (e.key !== "Escape" || e.originalEvent.isComposing) return;
+        e.preventDefault();
+        if (this.value) clearSearch(); else this.blur();
+      });
+    return box[0];
+  }
+  function search(text) {
+    var parsed = songSearch.parse(text), before = query;
+    searched = text;
+    query = parsed.terms.length ? parsed : null;
+    if (!before || !query) resetPicked(); // a sort picked while searching is for that search
+    api.draw();
+  }
+  function clearSearch() {
+    searchBox.val("").trigger("focus");
+    search("");
+  }
+  // DataTables asks this for every row on every full draw
+  function matches(text, row, i) {
+    if (!query) return true;
+    scores[i] = songSearch.score(row, query);
+    return scores[i] >= 0;
+  }
+  // The rows are filtered, in the table's order. DataTables can't sort by something
+  // that isn't a column, so its list of rows to show is sorted here.
+  function rank() {
+    if (bestFirst()) api.settings()[0].display.sort(function (a, b) { return scores[b] - scores[a]; });
+  }
+  // The best matches are shown first, whatever the table is sorted by: a click on a
+  // header starts there, not at what follows a sort that isn't visible.
+  function headerClicked(e) {
+    if (e.type === "keypress" && e.which !== 13) return;
+    var th = bestFirst() && e.target.closest("th[data-field]");
+    if (!th || !columns[indexOf(th.getAttribute("data-field"))].sortable) return;
+    api.order([]);
+    currentSort = null; // so that the default sort counts as picked too
+  }
+  function showCount() {
+    var info = api.page.info(), n = info.recordsDisplay;
+    var text = query ? n + (n === 1 ? " song" : " songs") : "", count = searchBox.prev();
+    if (count.text() !== text) count.text(text);
+  }
+
   /* ──────────────────────────── Rows on demand ────────────────────────────── */
   // The songs in the page (index.php), as rows
   function pageRows() {
@@ -265,6 +347,7 @@ window.songTable = (function () {
     api.rows.add(rows);
     api.order(order);
     currentSort = sortKey(); // not the user's choice, so don't save it
+    resetPicked();
     api.draw();
   }
 
@@ -328,10 +411,8 @@ window.songTable = (function () {
         $(tr).addClass("songrow hover-pointer").attr("data-uniqueid", String(row.id).trim());
       },
       language: {
-        search: "",
-        searchPlaceholder: "Search",
-        emptyTable: "No matching records found",
-        zeroRecords: "No matching records found"
+        emptyTable: "No songs here",
+        zeroRecords: 'No songs match your search. <button type="button" class="btn btn-sm ms-2 songSearchClear">Clear search</button>'
       },
       layout: {
         topStart: null,
@@ -339,7 +420,7 @@ window.songTable = (function () {
         bottomEnd: null,
         topEnd: [
           buildSortSelect,
-          "search",
+          buildSearch,
           {
             buttons: {
               buttons: [
@@ -367,7 +448,14 @@ window.songTable = (function () {
     if (!prefs.account) restoreBrowserLayout();
     drawn();
     currentSort = sortKey();
+    resetPicked();
     showSort();
+    api.search.fixed("songs", matches);
+    api.on("order", sortChanged);
+    api.on("search", rank);
+    // Before DataTables, which listens on the headers
+    ["click", "keypress"].forEach(function (type) { table.tHead.addEventListener(type, headerClicked, true); });
+    $(table).on("click", ".songSearchClear", clearSearch);
     api.on("draw", function () { sortDrawn(); drawn(); });
     api.on("column-visibility columns-reordered", function () { columnsChanged(); drawn(); });
     // beforeunload comes before a reload asks for the page again; phones may only fire pagehide
@@ -392,7 +480,9 @@ window.songTable = (function () {
   return {
     // The rows as shown: filtered by the search, in sort order.
     rows: function () {
-      return api.rows({ search: "applied", order: "applied" }).data().toArray();
+      // Not api.rows(), which undoes rank()
+      var settings = api.settings()[0];
+      return settings.display.map(function (i) { return settings.data[i].data; });
     },
     // Draw this song's row, if it's in the view. Scroll to it at once: the next
     // frame draws what's around the window again.
@@ -464,7 +554,11 @@ window.songTable = (function () {
     sortBy: function (field, dir) {
       var order = orderFor({ field: field, dir: dir });
       saveSort(order.length ? field + ":" + order[0][1] : "");
-      if (inLibrary) api.order(order).draw();
+      if (!inLibrary) return;
+      api.order(order);
+      currentSort = sortKey();
+      resetPicked();
+      api.draw();
     },
     // Used when the default_table_cols setting changes; replaces the user's own
     // choice of columns, but not their order.
@@ -478,10 +572,16 @@ window.songTable = (function () {
     },
     isSorted: function () { return api.order().some(function (o) { return !!o[1]; }); },
     search: function (text) {
-      api.search(text).draw();
-      $(api.table().container()).find(".dt-search input").val(text);
+      searchBox.val(text);
+      search(text);
     },
-    searchText: function () { return api.search(); },
+    searchText: function () { return searched.trim(); },
+    // Go to the search box. false when it already has focus or isn't on screen.
+    focusSearch: function () {
+      if (!searchBox || !searchBox[0].offsetParent || document.activeElement === searchBox[0]) return false;
+      searchBox.trigger("focus").trigger("select");
+      return true;
+    },
     isGrid: function () { return grid; },
     setGrid: setGrid
   };
