@@ -257,25 +257,42 @@ div.dt-button-collection > .dropdown-menu {
 #playlistTable > tbody > tr > td {
   vertical-align: middle;
 }
-/* Dragging a column by its header (ColReorder). The cover stays first. */
+/* Dragging a column by its header (dragColumns in songtable.js). The cover stays first. */
 #playlistTable > thead > tr > th:not([data-field="cover"]) {
   touch-action: none; /* a swipe drags the column instead of scrolling */
 }
-body.dtcr-dragging {
-  overflow-x: hidden;
-  cursor: grabbing;
+body.colDragging,
+body.colDragging * {
+  cursor: grabbing !important;
 }
-table.dtcr-cloned {
-  position: absolute !important;
+.colGhost,
+.colDropLine {
+  position: fixed;
   z-index: 1080;
-  margin: 0;
+  pointer-events: none;
+}
+.colGhost {
+  display: flex;
+  align-items: center;
+  padding: 0 .75rem;
+  overflow: hidden;
   border-radius: var(--tblr-border-radius);
   background: var(--tblr-bg-surface, var(--tblr-body-bg));
   box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
   opacity: .9;
-  pointer-events: none;
 }
-#playlistTable > tbody > tr > td.dtcr-moving {
+.colDropLine {
+  z-index: 2;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--tblr-primary, #206bc4);
+}
+#playlistTable > tbody > tr > td.colMoving {
   box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--tblr-primary, #206bc4) 10%, transparent);
 }
 /* Durations and sizes line up with the other columns */

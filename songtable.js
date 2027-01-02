@@ -142,6 +142,85 @@ window.songTable = (function () {
     saveLayout({ order: null, visible: null });
   }
 
+  /* ───────────────────────────── Moving columns ───────────────────────────── */
+  // Drag a header: a line shows where the column goes, and it moves there on release.
+  // ColReorder's own dragging moves it past every column on the way, and renders all
+  // the drawn rows again each time. The cover stays first.
+  function dragColumns(e) {
+    var th = e.target.closest("th[data-field]");
+    if (!th || th.getAttribute("data-field") === "cover" || e.button !== 0 || !e.isPrimary) return;
+    var field = th.getAttribute("data-field"), startX = e.clientX, startY = e.clientY;
+    var box = th.getBoundingClientRect(), ghost = null, line = null, to = null;
+    var pointer = e.pointerId; // not a second finger
+
+    function start() {
+      ghost = $('<div class="colGhost">').text($(th).text().trim() || th.title || "⋯").css({ width: box.width, height: box.height });
+      line = $('<div class="colDropLine">');
+      $("body").addClass("colDragging").append(ghost, line);
+      $(body).find('> tr > td[data-field="' + field + '"]').addClass("colMoving");
+    }
+    function move(e) {
+      if (e.pointerId !== pointer) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) < 5) return; // a click: sort
+        start();
+      }
+      ghost.css({ left: e.clientX - startX + box.left, top: e.clientY - startY + box.top });
+      // Without those style.css hides on phones
+      var heads = $(table.tHead).find("th[data-field]").not('[data-field="cover"]').get()
+        .filter(function (h) { return h.offsetWidth > 0; });
+      var rects = heads.map(function (h) { return h.getBoundingClientRect(); });
+      var gap = rects.filter(function (r) { return r.left + r.width / 2 < e.clientX; }).length;
+      var from = heads.indexOf(th), stays = gap === from || gap === from + 1;
+      to = null;
+      if (!stays) {
+        // The place among all columns, also the hidden ones, once this one is taken out
+        var last = gap === heads.length;
+        var next = position(heads[last ? gap - 1 : gap].getAttribute("data-field")) + (last ? 1 : 0);
+        to = next > position(field) ? next - 1 : next;
+      }
+      line.toggle(!stays).css({
+        left: gap < heads.length ? rects[gap].left : rects[gap - 1].right,
+        top: rects[0].top,
+        height: Math.max(0, Math.min(table.getBoundingClientRect().bottom, window.innerHeight) - rects[0].top)
+      });
+    }
+    function end(e) {
+      if (e.type !== "keydown" && e.pointerId !== pointer) return;
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
+      document.removeEventListener("keydown", cancel, true);
+      if (!ghost) return;
+      ghost.add(line).remove();
+      $("body").removeClass("colDragging");
+      $(body).find(".colMoving").removeClass("colMoving");
+      // The click that follows would sort
+      var noClick = function (e) { e.stopPropagation(); e.preventDefault(); };
+      window.addEventListener("click", noClick, true);
+      // After Escape the button is still down, so the click comes later
+      var released = ["pointerup", "pointercancel"];
+      var allow = function (e) {
+        if (e.pointerId !== pointer) return;
+        released.forEach(function (type) { window.removeEventListener(type, allow); });
+        setTimeout(function () { window.removeEventListener("click", noClick, true); }, 50);
+      };
+      if (e.type === "keydown") released.forEach(function (type) { window.addEventListener(type, allow); });
+      else allow(e);
+      if (e.type === "pointerup" && to !== null) api.colReorder.move(position(field), to);
+    }
+    function cancel(e) {
+      if (e.key !== "Escape" || !ghost) return;
+      e.preventDefault();
+      e.stopPropagation();
+      end(e);
+    }
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+    document.addEventListener("keydown", cancel, true);
+  }
+
   /* ─────────────────────────────── Sort menu ──────────────────────────────── */
   // The select and the column headers set the same order. A sort picked in the
   // library is remembered; a playlist always opens in its own order.
@@ -408,7 +487,7 @@ window.songTable = (function () {
       pageLength: MIN_ROWS,
       info: false,
       autoWidth: false,
-      colReorder: { columns: function (i, data, th) { return th.getAttribute("data-field") !== "cover"; } },
+      colReorder: { enable: false }, // dragging: see dragColumns
       createdRow: function (tr, row) {
         $(tr).addClass("songrow hover-pointer").attr("data-uniqueid", String(row.id).trim());
       },
@@ -452,7 +531,9 @@ window.songTable = (function () {
     currentSort = sortKey();
     resetPicked();
     showSort();
-    api.search.fixed("songs", matches);
+    // No columns: matches() doesn't use their text, and ColReorder 3.1.3 can't move a
+    // column when it's null, the default (it stops halfway, on every mouse move)
+    api.search.fixed("songs", matches, { columns: [] });
     api.on("order", sortChanged);
     api.on("search", rank);
     // Before DataTables, which listens on the headers
@@ -462,6 +543,8 @@ window.songTable = (function () {
     api.on("column-visibility columns-reordered", function () { columnsChanged(); drawn(); });
     // beforeunload comes before a reload asks for the page again; phones may only fire pagehide
     ["beforeunload", "pagehide"].forEach(function (type) { window.addEventListener(type, sendLayout); });
+
+    table.tHead.addEventListener("pointerdown", dragColumns);
 
     ["click", "dblclick"].forEach(function (type) {
       $(table).on(type, "> tbody > tr[data-uniqueid] > td", function () {
