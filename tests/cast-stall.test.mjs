@@ -22,7 +22,7 @@ function make(o={}){
   setTimeout:(f,ms,...a)=>{T.set(++id,{at:now+(ms||0),f:()=>f(...a)});return id},clearTimeout:i=>T.delete(i),
   setInterval:(f,ms)=>{T.set(++id,{at:now+ms,f,ms});return id},
   document:{hidden:false,addEventListener(){}},addEventListener(){},location:{hostname:'x'},navigator:{},
-  chrome:{cast:{Image:C,ErrorCode:{SESSION_ERROR:'session_error'},AutoJoinPolicy:{},media:{DEFAULT_MEDIA_RECEIVER_APP_ID:1,PlayerState:E(),IdleReason:E(),StreamType:E(),MediaInfo:C,MusicTrackMediaMetadata:C,QueueItem:C,LoadRequest:C,QueueLoadRequest:C,QueueInsertItemsRequest:C,QueueRemoveItemsRequest:C}}},
+  chrome:{cast:{Image:C,ErrorCode:{SESSION_ERROR:'session_error'},AutoJoinPolicy:{},media:{DEFAULT_MEDIA_RECEIVER_APP_ID:1,PlayerState:E(),IdleReason:E(),StreamType:E(),MediaInfo:C,MusicTrackMediaMetadata:C,QueueItem:C,SeekRequest:C,LoadRequest:C,QueueLoadRequest:C,QueueInsertItemsRequest:C,QueueRemoveItemsRequest:C}}},
   cast:{framework:{CastContext:{getInstance:()=>ctx},RemotePlayer:function(){return rp},RemotePlayerController:function(){return{addEventListener:(k,f)=>L[k]=f,stop(){},seek(){},setVolumeLevel(){}}},RemotePlayerEventType:E(),CastState:E(),SessionState:E(),CastContextEventType:E()}},
   playing:false,songName:'a.mp3',siteTitle:'',activeClass:'',fallbackArtwork:'f',coverCache:{},duration:0,repeatMode:'off',shuffle:0,autoplayNext:1,
   player:{remote:null,audio:()=>({pause(){}}),handoff:()=>({time:0,playing:false}),isRemote(){return !!this.remote},load(n,opts){if(this.remote)return this.remote.load(n,n,opts.startTime,opts.autoplay);local.push([n,opts.startTime,opts.autoplay])},play(){local.push('play')},localVolume:()=>1},
@@ -40,6 +40,28 @@ const cases={
  'no answer':()=>{const t=make();t.run(40e3);assert(!t.w.playing);t.media.l[0]();assert(t.w.playing,'spoke again')},
  'no answer while hidden is left alone':()=>{const t=make();t.w.document.hidden=true;t.run(60e3);assert(t.w.playing)},
  'normal playback untouched':()=>{let n=0;const t=make({status:(m,ok)=>{n++;ok()}});t.run(100e3,d=>t.rp.currentTime+=d/1000);assert(t.w.playing);assert.equal(n,0);assert.equal(t.ended(),0)},
+ 'the SDK loses the media between queued songs':()=>{
+  const t=make({status:(m,ok)=>ok()}),seeks=[];let at=0,shown=null,stopped=0;
+  t.w.updateTime=()=>{shown=[t.w.player.remote.getTime(),t.w.player.remote.getDuration()]};
+  Object.assign(t.media,{getEstimatedTime:()=>at,seek:(r,ok)=>seeks.push([r.currentTime,ok]),stop(){stopped++}});
+  Object.assign(t.media,{idleReason:'FINISHED',currentItemId:2,media:{duration:271,customData:{file:'b.mp3'}}});
+  Object.assign(t.rp,{isMediaLoaded:false,currentTime:0,duration:0,playerState:null});
+  t.media.l[0]();t.L.PLAYER_STATE_CHANGED();assert(t.w.playing);
+  t.run(60e3,d=>{if(t.media.playerState==='PLAYING')at+=d/1000});
+  assert(t.w.playing);assert(shown[0]>=59,'time moves');assert.equal(shown[1],271);
+  assert(!t.logs.some(l=>/stands still/.test(l)));
+  t.w.player.remote.seek(200);assert.equal(seeks[0][0],200);assert.equal(t.w.player.remote.getTime(),200);
+  at=200;seeks[0][1]();at=201;assert.equal(t.w.player.remote.getTime(),201);
+  t.media.playerState='PAUSED';t.media.l[0]();assert(!t.w.playing,'paused elsewhere');
+  let resumed=0;t.media.play=()=>resumed++;
+  t.media.playerState='BUFFERING';t.w.playing=true;t.run(50e3);assert(!t.w.playing,'stalled');
+  t.media.playerState='PLAYING';t.media.l[0]();assert(t.w.playing);
+  t.media.playerState='PAUSED';t.media.l[0]();t.w.player.remote.play();
+  assert.equal(resumed,1);assert.equal(t.loads.length,0,'resumes after a stall, no reload');
+  t.media.playerState='PLAYING';t.media.l[0]();
+  t.w.player.remote.stop();assert.equal(stopped,1);
+  t.w.setPlayingUI(false);shown=null;t.media.l[0]();t.run(5e3);
+  assert(!t.w.playing,'stays stopped');assert.equal(shown,null,'no old time after Stop')},
  'failed load shows paused':()=>{const t=make();t.w.player.remote.load('b','b',0,true);t.media.playerState='IDLE';t.run(60e3);assert.equal(t.loads.length,2);assert(!t.w.playing)},
  'cover never comes':()=>{const t=make({noCover:1});t.w.player.remote.load('b','b',0,true);t.run(6e3);assert.equal(t.loads.length,1)},
  'moving to this device stops the speaker and plays on here, once':()=>{const t=make();t.w.castEndAction='pause';t.rp.currentTime=42;t.w.castStop();t.run(5e3);assert.deepEqual(t.stops,[true]);assert.deepEqual(t.local,[['a.mp3',42,true]]);assert.equal(t.w.player.remote,null);t.w.castStop();assert.equal(t.stops.length,1)},

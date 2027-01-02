@@ -49,6 +49,7 @@
   var stuckAt          = null;  // the time it stands at
   var stuckSince       = 0;     // since when, by our clock; 0 when it moves
   var stalled          = false; // gave up waiting for the speaker: Play loads the song again
+  var seekingTo        = null;  // a seek sent without the SDK's help, not answered yet
   var syncGen          = 0;     // bumped on disconnect: answers to older syncs are dropped
 
   // player.remote can also be another device of the user (playersync.js).
@@ -105,7 +106,14 @@
       if (back && !loadingMedia && media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
       checkAdvance(media);
       window.castQueue.sync();
-      if (media.playerState !== chrome.cast.media.PlayerState.IDLE) return;
+      if (media.playerState !== chrome.cast.media.PlayerState.IDLE) {
+        if (sdkLost() && !loadingMedia && !userStopped) {
+          if (media.playerState === chrome.cast.media.PlayerState.PLAYING) resetStuck();
+          showSpeakerState();
+          showLostTime();
+        }
+        return;
+      }
       if (media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
         if (!finishedHandled) trackFinished("idleReason FINISHED");
       } else if (media.idleReason === chrome.cast.media.IdleReason.ERROR &&
@@ -205,6 +213,7 @@
     overdueSince    = 0;
     misses          = 0;
     resetStuck();
+    seekingTo       = null;
     lastRemoteTime  = 0;
     lastDuration    = (media.media && media.media.duration) || 0;
     if (media.playerState === chrome.cast.media.PlayerState.PLAYING) setPlayingUI(true);
@@ -438,6 +447,7 @@
       overdueSince  = 0;
       misses        = 0;
       resetStuck();
+      seekingTo     = null;
       syncGen++;              // a queue change still in flight no longer counts
       syncBusy      = false;
       syncRetryAt   = 0;
@@ -558,10 +568,19 @@
     stop: function () {
       userStopped = true;
       knownTail   = [];   // stopping clears the speaker's queue
-      controller.stop();
+      if (sdkLost()) currentMedia().stop(null, function () {}, function () {});
+      else controller.stop();
     },
     seek: function (t) {
       if (nothingLoaded()) { lastRemoteTime = t; return; }
+      if (sdkLost()) {
+        var request = new chrome.cast.media.SeekRequest();
+        var done    = function () { if (seekingTo === t) seekingTo = null; };
+        request.currentTime = t;
+        lastRemoteTime = seekingTo = t;
+        currentMedia().seek(request, done, done);
+        return;
+      }
       remotePlayer.currentTime = t;
       controller.seek();
     },
@@ -572,10 +591,15 @@
     // While loading (or with nothing loaded) remotePlayer still describes the
     // previous track, so report the position we asked for instead.
     getTime: function () {
-      return nothingLoaded() ? lastRemoteTime : remotePlayer.currentTime;
+      if (nothingLoaded()) return lastRemoteTime;
+      if (!sdkLost()) return remotePlayer.currentTime;
+      return seekingTo !== null ? seekingTo : currentMedia().getEstimatedTime();
     },
     getDuration: function () {
-      return nothingLoaded() ? lastDuration : remotePlayer.duration;
+      if (nothingLoaded()) return lastDuration;
+      if (!sdkLost()) return remotePlayer.duration;
+      var info = currentMedia().media;
+      return (info && info.duration) || lastDuration;
     },
   };
 
@@ -591,6 +615,22 @@
     }
     return null;
   }
+
+  // The speaker plays, but remotePlayer doesn't follow it: it uses
+  // session.getMediaSession() (see above), so it stays at 0:00 for the songs after
+  // one that went idle in between. Go by the media itself then.
+  function sdkLost() {
+    return remotePlayer.isMediaLoaded === false && !!currentMedia();
+  }
+
+  // remotePlayer sends no time updates then either.
+  function showLostTime() {
+    if (!casting() || loadingMedia || userStopped || !sdkLost()) return;
+    lastRemoteTime = remote.getTime();
+    lastDuration   = remote.getDuration();
+    updateTime();
+  }
+  setInterval(showLostTime, 1000);
 
   // The load went through: from here on the speaker's reports count.
   function settle(media) {
@@ -865,6 +905,7 @@
     misses        = 0;
     overdueSince  = 0;
     resetStuck();
+    seekingTo     = null;
     currentItemId = null;
     knownTail     = [];
     watchedMedia  = null;
@@ -962,6 +1003,8 @@
       } else if (state === S.PAUSED) {
         wasPlaying = false;
         setPlayingUI(false);
+      } else if (sdkLost() && !loadingMedia && !userStopped) {
+        showSpeakerState(); // not idle, whatever the SDK says
       } else if (state === S.IDLE || state === null) {
         setPlayingUI(false);
         if (wasPlaying && nearEnd()) {

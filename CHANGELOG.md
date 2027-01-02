@@ -63,6 +63,8 @@ All notable changes to mp3-web are documented here. The format is based on
 
 ### Fixed
 
+- Casting: the time no longer stays at 0:00, with the length of the song before, after the speaker moves on to the next
+  song. Seeking and stopping work then too.
 - Picking *this device* in the devices menu while casting did nothing. It now stops the speaker and plays on here.
 - Playlist cover mosaics kept showing a song's old cover for up to a day after it changed.
 - *Default table columns* had no effect. It now sets the columns shown until you pick your own.
