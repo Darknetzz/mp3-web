@@ -45,6 +45,16 @@ function coverFormatter(value) {
 function dateFormatter(value) {
   return relTime(String(value == null ? "" : value).trim());
 }
+// value: lyricsState() in lyrics.php
+function lyricsFormatter(value) {
+  var mark = {
+    synced:       ["Synced lyrics", lucideIcon("mic-vocal")],
+    plain:        ["Lyrics without times", lucideIcon("file-text")],
+    instrumental: ["Instrumental", lucideIcon("music")],
+    none:         ["No lyrics found", "–"],
+  }[value] || ["Not looked up yet. Play the song with the lyrics open.", "?"];
+  return '<span class="lyricsMark" data-state="' + (value || "unknown") + '" role="img" title="' + mark[0] + '" aria-label="' + mark[0] + '">' + mark[1] + '</span>';
+}
 function moreFormatter(value, row) {
   return '<button type="button" class="moreBtn" data-song-id="' + String(row.id).trim() + '" title="More" aria-label="More actions" aria-haspopup="menu">' +
          lucideIcon('ellipsis') + '</button>';
@@ -860,6 +870,7 @@ function moreFormatter(value, row) {
       { label: "Song info", icon: "info", run: onPage(function () { if (window.songInfoPanel) songInfoPanel.openFor(song); }) },
     );
     if (window.songEditor) items.push({ label: "Edit info", icon: "pencil", run: onPage(function () { songEditor.open(song); }) });
+    if (window.lyricsPanel && lyricsPanel.edit) items.push({ label: "Edit lyrics", icon: "mic-vocal", run: onPage(function () { lyricsPanel.edit(song); }) });
     items.push(
       { label: "Download", icon: "download", run: function () { downloadSong(id); } },
       { label: "Copy song name", icon: "copy", run: function () { copyText(songTitle(id)); } }

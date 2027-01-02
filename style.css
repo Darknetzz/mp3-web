@@ -345,8 +345,8 @@ table.dtcr-cloned {
   #playlistTable > thead > tr > th:is([data-field="name"], [data-field="filename"], [data-field="title"]) {
     min-width: 6rem;
   }
-  /* Size the duration column by the times, not by its header (which trims) */
-  #playlistTable > thead > tr > th[data-field="duration"] .dt-column-title {
+  /* Size these columns by their cells, not by the header (which trims) */
+  #playlistTable > thead > tr > th:is([data-field="duration"], [data-field="lyrics"]) .dt-column-title {
     width: 0;
     min-width: 0;
     overflow: hidden;
@@ -2506,6 +2506,59 @@ body.player-top .queuePanel[data-slot="bottom"] {
 .lyricsTried {
   margin-top: .75rem;
   opacity: .8;
+}
+/* Editing (admins) */
+.lyricsHeadButtons {
+  display: flex;
+  flex: none;
+}
+.lyricsEditor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .6rem;
+  min-height: 0;
+  padding: .25rem 1rem 1rem;
+}
+.lyricsEditor[hidden],
+.lyricsBody[hidden] {
+  display: none;
+}
+.lyricsText {
+  flex: 1;
+  min-height: 4rem;
+  resize: none;
+  font-family: var(--tblr-font-monospace);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.lyricsEditorButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.lyricsEditorButtons .btn {
+  padding-inline: .7rem;
+}
+.lyricsEditorButtons .lucide {
+  margin-left: 0;
+  font-size: 1.1em;
+}
+@media (max-width: 576px) {
+  .lyricsText {
+    font-size: 1rem; /* smaller text makes iPhones zoom in */
+  }
+}
+/* In the song table */
+.lyricsMark {
+  color: var(--tblr-secondary);
+}
+.lyricsMark[data-state="synced"] {
+  color: var(--tblr-success);
+}
+.lyricsMark:is([data-state="none"], [data-state="unknown"]) {
+  opacity: .5;
 }
 .lyricsToggleBtn.active,
 .queueToggleBtn.active {

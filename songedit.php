@@ -432,6 +432,7 @@ function songEditResult(string $path): array {
         'artist' => $meta['artist'],
         'album'  => $meta['album'],
         'year'   => $meta['year'],
+        'lyrics' => lyricsState($path),
         'cover'  => songCoverUrl(songKeyOf($path), $path),
         'edit'   => songEditInfo(songKeyOf($path)),
     ];

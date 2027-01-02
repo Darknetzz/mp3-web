@@ -4,6 +4,7 @@
  * LRCLIB (https://lrclib.net): free, open, no API key.
  *
  * api.php?action=lyrics&song=<file name>
+ * Admins edit the .lrc file from the page: lyricsEdit, lyricsSave and lyricsDelete.
  *
  * On LRCLIB, the track is identified from its ID3 tags, falling back to the file name
  * ("06_bad_spit_-_dritfrækk.mp3" → artist "bad spit", title "dritfrækk").
@@ -17,6 +18,7 @@ const LYRICS_CACHE_DIR    = __DIR__ . '/cache/lyrics';
 const LYRICS_CACHE_FORMAT = 4;            // bump to invalidate old cache entries
 const LYRICS_RETRY_AFTER  = 30 * 86400;   // look a "not found" up again after 30 days
 const LYRICS_MAX_DIFF     = 3;            // seconds a search result's duration may differ
+const LYRICS_MAX_BYTES    = 256 * 1024;   // largest .lrc file saved from the page
 
 /** Absolute path of a song in the library, or null. */
 function lyricsSongPath($song): ?string {
@@ -143,10 +145,18 @@ function lyricsFilePath(string $path): string {
  *  Lines without times are shown as plain lyrics. */
 function lyricsFromFile(string $path): ?array {
     $file = lyricsFilePath($path);
-    $text = is_file($file) ? (string) @file_get_contents($file) : '';
+    return is_file($file) ? lyricsFromText(lyricsUtf8((string) @file_get_contents($file))) : null;
+}
+
+/** The text of a .lrc file as UTF-8, without a BOM. */
+function lyricsUtf8(string $text): string {
     if (preg_match('/^(\xFF\xFE|\xFE\xFF)/', $text)) $text = mb_convert_encoding(substr($text, 2), 'UTF-8', $text[0] === "\xFF" ? 'UTF-16LE' : 'UTF-16BE');
     elseif (!mb_check_encoding($text, 'UTF-8')) $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
-    $text   = preg_replace('/^\x{FEFF}/u', '', $text);
+    return preg_replace('/^\x{FEFF}/u', '', $text);
+}
+
+/** The lyrics in the text of a .lrc file, or null when there are none. */
+function lyricsFromText(string $text): ?array {
     $synced = lyricsParseLrc($text);
     $plain  = trim(preg_replace('/^\[(?:ti|ar|al|au|lr|by|re|tool|ve|length|offset|#):[^\]]*\][ \t]*$/mi', '', str_replace(["\r\n", "\r"], "\n", $text)));   // without [ti:…], [by:…]
     if (!$synced && $plain === '') return null;
@@ -271,15 +281,9 @@ function lyricsLookup(string $path): ?array {
     }, $candidates))));
 }
 
-/** API: lyrics for a song, from its .lrc file, the cache or LRCLIB. */
-function getLyrics($song): void {
-    $path = lyricsSongPath($song);
-    if ($path === null) {
-        apiResponse("error", "Song not found.");
-    }
-    if ($local = lyricsFromFile($path)) {
-        apiResponse("success", "ok", $local);
-    }
+/** Lyrics for a song from its .lrc file, the cache or LRCLIB. null: LRCLIB can't be reached. */
+function lyricsFor(string $path): ?array {
+    if ($local = lyricsFromFile($path)) return $local;
 
     $cacheFile = LYRICS_CACHE_DIR . '/' . sha1($path) . '.json';
     $canCache  = is_dir(LYRICS_CACHE_DIR) || @mkdir(LYRICS_CACHE_DIR, 0775, true);
@@ -291,19 +295,146 @@ function getLyrics($song): void {
             && (!empty($cached['found']) || time() - (int) ($cached['checked'] ?? 0) < LYRICS_RETRY_AFTER);
         if ($fresh) {
             $cached['cached'] = true;
-            apiResponse("success", "ok", $cached);
+            return $cached;
         }
     }
 
     // Looking up can take a few seconds; don't hold the PHP session lock meanwhile.
     session_write_close();
     $record = lyricsLookup($path);
-    if ($record === null) {
-        apiResponse("error", "Couldn't reach LRCLIB. Try again later.");
-    }
+    if ($record === null) return null;
     if ($canCache) {
         @file_put_contents($cacheFile, json_encode($record, JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
     $record['cached'] = false;
-    apiResponse("success", "ok", $record);
+    return $record;
+}
+
+/** API: lyrics for a song. */
+function getLyrics($song): void {
+    $path = lyricsSongPath($song);
+    if ($path === null) apiResponse("error", "Song not found.");
+    $lyrics = lyricsFor($path);
+    if ($lyrics === null) apiResponse("error", "Couldn't reach LRCLIB. Try again later.");
+    apiResponse("success", "ok", $lyrics);
+}
+
+/* ─────────────────────────── In the song table ────────────────────────── */
+/** What is known about a song's lyrics, without looking them up: "synced", "plain",
+ *  "instrumental", "none" (LRCLIB has nothing) or "" (not looked up yet).
+ *  Called for every song on each page load, so it reads as little as it can. */
+function lyricsState(string $path): string {
+    static $folders = [];
+    $songTime = (int) @filemtime($path);
+    $file   = lyricsFilePath($path);
+    $folder = dirname($file);
+    $folders[$folder] ??= array_flip(preg_grep('/\.lrc$/', @scandir($folder) ?: []));
+    if (isset($folders[$folder][basename($file)]) && $own = lyricsFromFile($path)) return $own['synced'] ? 'synced' : 'plain';
+
+    // The start of the record (see lyricsRecord) tells enough
+    $cacheFile = LYRICS_CACHE_DIR . '/' . sha1($path) . '.json';
+    if (!is_file($cacheFile) || filemtime($cacheFile) < $songTime) return '';
+    $start = (string) @file_get_contents($cacheFile, false, null, 0, 120);
+    if (!str_starts_with($start, '{"v":' . LYRICS_CACHE_FORMAT . ',')) return '';
+    if (str_contains($start, '"synced":[[')) return 'synced';
+    if (str_contains($start, '"plain":"')) return 'plain';
+    return str_contains($start, '"instrumental":true') ? 'instrumental' : 'none';
+}
+
+/* ──────────────────────────────── Editing ─────────────────────────────── */
+/** Identifies the .lrc file's content, so that a save doesn't undo someone else's. "" without a file. */
+function lyricsVersion(string $file): string {
+    if (!is_file($file)) return '';
+    $hash = @sha1_file($file);
+    if ($hash === false) apiResponse("error", "The song has a lyrics file, but the web server can't read it.");
+    return $hash;
+}
+
+/** Lyrics as the text of a .lrc file. */
+function lyricsToText(array $lyrics): string {
+    if (empty($lyrics['synced'])) return (string) ($lyrics['plain'] ?? '');
+    return implode("\n", array_map(function ($line) {
+        $cs = (int) round($line[0] * 100);
+        return sprintf('[%02d:%02d.%02d]%s', intdiv($cs, 6000), intdiv($cs, 100) % 60, $cs % 100, $line[1]);
+    }, $lyrics['synced']));
+}
+
+/** API: the text to edit: the song's .lrc file, or else what LRCLIB has. */
+function lyricsEditInfo($song): void {
+    $path = lyricsSongPath($song);
+    if ($path === null) apiResponse("error", "Song not found.");
+    $file    = lyricsFilePath($path);
+    $version = lyricsVersion($file);
+    if ($version !== '') {
+        $text = str_replace(["\r\n", "\r"], "\n", lyricsUtf8((string) @file_get_contents($file)));
+        apiResponse("success", "ok", ["text" => $text, "source" => "file", "version" => $version, "name" => basename($file), "state" => lyricsState($path)]);
+    }
+    $found = lyricsFor($path);
+    $text  = lyricsToText($found ?? []);
+    apiResponse("success", "ok", [
+        "text"    => $text,
+        "source"  => $found === null ? "unreachable" : ($text !== '' ? "lrclib" : "none"),
+        "version" => "",
+        "name"    => basename($file),
+        "state"   => lyricsState($path),
+    ]);
+}
+
+/** The .lrc file's path, when nobody changed the file since $version. Else an API error. */
+function lyricsCheckVersion(string $path, $version): string {
+    $file = lyricsFilePath($path);
+    if (lyricsVersion($file) !== (string) $version) {
+        apiResponse("error", "The lyrics were changed by someone else since you opened them.", ["conflict" => true, "version" => lyricsVersion($file)]);
+    }
+    return $file;
+}
+
+/** API: write the song's .lrc file. The music file isn't touched. */
+function lyricsSave($song, $text, $version): void {
+    $path = lyricsSongPath($song);
+    if ($path === null) apiResponse("error", "Song not found.");
+    $text = is_string($text) ? $text : '';
+    if (!mb_check_encoding($text, 'UTF-8')) apiResponse("error", "The text isn't valid UTF-8.");
+    if (strlen($text) > LYRICS_MAX_BYTES) apiResponse("error", "That's too long for lyrics.");
+    $text   = rtrim(str_replace(["\r\n", "\r"], "\n", $text)) . "\n";
+    $lyrics = lyricsFromText($text);
+    if (!$lyrics) apiResponse("error", "There are no lyrics in the text.");
+
+    $file = lyricsCheckVersion($path, $version);
+    // A new file in its place: also works when another user owns the old one, and is never half written
+    $temp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    $mode = is_file($file) ? fileperms($file) & 0777 : null;
+    $done = @file_put_contents($temp, $text) === strlen($text);
+    if ($done && $mode !== null) @chmod($temp, $mode);
+    if (!$done || !@rename($temp, $file)) {
+        @unlink($temp);
+        apiResponse("error", "Couldn't write the lyrics file. Check that the song's folder is writable by the web server.");
+    }
+    // With times on some lines, only those are shown
+    $untimed = $lyrics['synced'] ? count(preg_grep('/^\s*(?!\[[a-z#]+:|\[\d{1,3}:\d)\S/i', explode("\n", $text))) : 0;
+    $note = $untimed ? " $untimed " . ($untimed === 1 ? "line has" : "lines have") . " no time, and won't be shown until you add one." : "";
+    apiResponse("success", "Lyrics saved.$note", ["lyrics" => $lyrics, "state" => $lyrics['synced'] ? 'synced' : 'plain']);
+}
+
+/** API: move the song's .lrc file to deleted/. */
+function lyricsDelete($song, $version): void {
+    $path = lyricsSongPath($song);
+    if ($path === null) apiResponse("error", "Song not found.");
+    $file = lyricsCheckVersion($path, $version);
+    if (!is_file($file)) apiResponse("error", "The song has no lyrics file.");
+    $dir = 'deleted';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $name   = basename($file, '.lrc');
+    $target = "$dir/$name.lrc";
+    for ($n = 2; file_exists($target); $n++) $target = "$dir/$name ($n).lrc";
+    $moved = @rename($file, $target);
+    clearstatcache();
+    if ($moved && is_file($file)) {   // to another disk, rename() copies, and may fail to remove the old one
+        @unlink($target);
+        $moved = false;
+    }
+    if (!$moved) {
+        apiResponse("error", "The lyrics file could not be moved. Check that its folder and <code>deleted</code> are writable by the web server.");
+    }
+    apiResponse("success", "Lyrics file deleted.", ["state" => lyricsState($path)]);
 }

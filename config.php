@@ -29,9 +29,9 @@ $config = [
     "default_table_cols" => [
         "name"        => "Default Table Columns",
         "description" => "Default columns to display in the table",
-        "value"       => ["title", "duration", "queue"],
+        "value"       => ["title", "duration", "lyrics", "queue"],
         "type"        => "multiselect",
-        "options"     => ["#", "filename", "size", "date", "title", "name", "duration", "queue", "delete"],
+        "options"     => ["#", "filename", "size", "date", "title", "name", "duration", "lyrics", "queue", "delete"],
     ],
     "site_title" => [
         "name"        => "Site Title",

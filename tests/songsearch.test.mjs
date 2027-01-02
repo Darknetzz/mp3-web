@@ -116,3 +116,16 @@ test("an artist's name is searched as it is", () => {
     assert.deepEqual(find([row, song("Other", "Nobody")], literal(name)), [row], name);
   }
 });
+
+test("lyrics: finds songs by their lyrics", () => {
+  const rows = ["synced", "plain", "instrumental", "none", ""].map((lyrics) => song(lyrics || "new", "", { lyrics }));
+  const found = (query, expected) => assert.deepEqual(titles(query, rows), expected, query);
+  found("lyrics:yes", ["synced", "plain"]);
+  found("lyrics:no", ["none", "new"]);
+  found("-lyrics:yes", ["instrumental", "none", "new"]);
+  found("lyrics:text", ["plain"]);
+  found("lyrics:unknown", ["new"]);
+  found("lyrics:none", ["none"]);
+  found("lyrics:", []); // not finished typing
+  assert.equal(literal("lyrics:yes"), '"lyrics:yes"');
+});

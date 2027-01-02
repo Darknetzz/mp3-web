@@ -9,6 +9,7 @@
 //   -word, !word         songs without it
 //   artist: album: title: folder:     only in that field: artist:"daft punk"
 //   year:1990-1999       also year:1994, year:1990- and year:-1999
+//   lyrics:yes           also lyrics:no, synced, text, instrumental and unknown
 //
 // Case and accents don't matter: royksopp finds Röyksopp and Røyksopp, and the
 // other way around.
@@ -20,7 +21,9 @@ window.songSearch = (function () {
   var FIELDS  = Object.keys(WEIGHTS);
   var LETTERS = { "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ð": "d", "þ": "th", "đ": "d", "ł": "l", "ı": "i", "’": "'", "‘": "'", "–": "-", "—": "-" };
   var ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#039;": "'" };
-  var TERM = /([-!]?)(?:(artist|album|title|year|folder):\s*)?(?:["“”]([^"“”]*)["“”]|(\S+))/gi;
+  // What lyrics: finds, by the song's lyrics (lyricsState() in lyrics.php)
+  var LYRICS = { synced: ["yes", "synced"], plain: ["yes", "text", "plain"], instrumental: ["instrumental"], none: ["no", "none"], "": ["no", "unknown"] };
+  var TERM = /([-!]?)(?:(artist|album|title|year|folder|lyrics):\s*)?(?:["“”]([^"“”]*)["“”]|(\S+))/gi;
 
   var index = new WeakMap(); // row → { raw, text }: its text, ready to compare
 
@@ -68,7 +71,7 @@ window.songSearch = (function () {
       var field = (m[2] || "").toLowerCase();
       var text = fold(m[3] !== undefined ? m[3] : m[4].replace(/["“”]/g, "")).trim();
       // Not finished typing ("artist:"), or the dash of "Artist - Title"
-      if (!text || (m[3] === undefined && (/^[-!]$/.test(text) || (!field && /^(artist|album|title|year|folder):$/.test(text))))) continue;
+      if (!text || (m[3] === undefined && (/^[-!]$/.test(text) || (!field && /^(artist|album|title|year|folder|lyrics):$/.test(text))))) continue;
       terms.push({ not: !!m[1], field: field, text: text, years: field === "year" ? years(text) : null });
       if (!m[1] && !field) words.push(text);
     }
@@ -88,7 +91,10 @@ window.songSearch = (function () {
   function best(text, part) {
     return FIELDS.reduce(function (max, f) { return Math.max(max, quality(text[f], part) * WEIGHTS[f]); }, 0);
   }
-  function termScore(text, term) {
+  function termScore(text, term, row) {
+    if (term.field === "lyrics") {
+      return (LYRICS[row.lyrics || ""] || []).some(function (word) { return word.startsWith(term.text); }) ? 1 : 0;
+    }
     if (term.field === "year") {
       var year = parseInt(text.year, 10);
       return term.years && year >= term.years[0] && year <= term.years[1] ? 1 : 0;
@@ -100,7 +106,7 @@ window.songSearch = (function () {
   function score(row, search) {
     var text = textOf(row), sum = 0;
     for (var i = 0; i < search.terms.length; i++) {
-      var points = termScore(text, search.terms[i]);
+      var points = termScore(text, search.terms[i], row);
       if (search.terms[i].not ? points : !points) return -1;
       sum += points;
     }
@@ -121,7 +127,7 @@ window.songSearch = (function () {
   /** A name (of an artist, say) as a search for its words, whatever is in it. */
   function literal(name) {
     return String(name).replace(/["“”]/g, " ").trim().split(/\s+/).map(function (word) {
-      return /^[-!]./.test(word) || /^(artist|album|title|year|folder):/i.test(word) ? '"' + word + '"' : word;
+      return /^[-!]./.test(word) || /^(artist|album|title|year|folder|lyrics):/i.test(word) ? '"' + word + '"' : word;
     }).join(" ");
   }
 

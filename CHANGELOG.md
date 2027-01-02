@@ -33,6 +33,10 @@ All notable changes to mp3-web are documented here. The format is based on
 - **Right-click or long-press the playing song** in the playbar for the same menu as in the library.
 - **Your own lyrics:** put a `.lrc` file next to a song, with the same name, and it's shown instead of looking the song up
   on LRCLIB. The three songs in `music/` come with new lyrics written for them by Claude.
+- **Edit lyrics in the page:** admins get a pencil in the lyrics panel and *Edit lyrics* in a song's ⋯ menu. *Stamp time*
+  puts the playing time on a line. The lyrics are saved in a `.lrc` file next to the song.
+- **Lyrics column** in the song list: see which songs have synced lyrics, plain ones or none. Sort by it, or search for
+  `lyrics:no`. If you don't see it, turn it on in the column menu.
 - **New version notice:** a page or app left open tells you when mp3-web was updated, with a *Reload* button. It never
   reloads by itself.
 

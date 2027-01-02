@@ -48,6 +48,7 @@ if ($inSetup) {
 
 // Actions only admins may use (the rest check per item, e.g. playlists).
 const ADMIN_ACTIONS = ['rm', 'upload', 'browseDirs', 'songEdit', 'songEditReset', 'songCover', 'songCoverSource', 'songWriteTags',
+                       'lyricsEdit', 'lyricsSave', 'lyricsDelete',
                        'libraryImages', 'libraryImageSource', 'setLibraryImage', 'removeLibraryImage',
                        'metaJobStart', 'metaJobStop', 'usersList', 'usersCreate', 'usersUpdate', 'usersDelete'];
 if (!$inSetup && ((!empty($_FILES) && empty($_POST['action'])) || in_array($action, ADMIN_ACTIONS, true))) {
@@ -445,6 +446,17 @@ do {
     /* ──────────────────────────────── Lyrics ─────────────────────────────── */
     if ($action === 'lyrics') {
         getLyrics($_GET['song'] ?? '');
+    }
+    if ($action === 'lyricsEdit') {
+        lyricsEditInfo($_GET['song'] ?? '');
+    }
+    if ($action === 'lyricsSave') {
+        require_csrf_token();
+        lyricsSave($_POST['song'] ?? '', $_POST['text'] ?? '', $_POST['version'] ?? '');
+    }
+    if ($action === 'lyricsDelete') {
+        require_csrf_token();
+        lyricsDelete($_POST['song'] ?? '', $_POST['version'] ?? '');
     }
 
     /* ─────────────────────────── Listening sessions ─────────────────────── */

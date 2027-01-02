@@ -91,6 +91,16 @@ function songTableColumns(): array {
             "visible"  => true,
             "align"    => null,
         ],
+        "lyrics" => [
+            "class"     => "lyricsCol",
+            "name"      => "Lyrics",
+            "sortable"  => true,
+            "field"     => "lyrics",
+            "sort"      => "lyrics",
+            "visible"   => true,
+            "align"     => "center",
+            "formatter" => "lyricsFormatter",
+        ],
         "size" => [
             "class"    => "sizeCol",
             "name"     => "Size",

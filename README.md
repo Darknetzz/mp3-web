@@ -129,6 +129,7 @@ Capitals and accents don't matter: `royksopp` finds *Röyksopp* and *Røyksopp*.
 | `"one more time"` | The words next to each other |
 | `artist:floyd`, `album:discovery`, `title:time`, `folder:live` | The word in that field only; use quotes for more words: `artist:"pink floyd"` |
 | `year:1994`, `year:1990-1999`, `year:1990-`, `year:-1999` | Songs from that year or those years |
+| `lyrics:yes`, `lyrics:no` | Songs with lyrics, or without (also `synced`, `text`, `instrumental` and `unknown`) |
 | `time -live`, `-artist:floyd` | Songs without it |
 
 The best matches come first, unless you have picked a sort; *Best match* in the sort menu brings them back. *Next* follows
@@ -178,6 +179,15 @@ Other lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics databas
   yourself pauses the auto-scroll for a few seconds.
 - **Plain lyrics** are shown as text when no synced version exists.
 - The panel header says when the lyrics are from a `.lrc` file, or which LRCLIB track was matched, so a wrong match is easy to spot.
+
+**Editing (admins):** the pencil in the lyrics panel, or *Edit lyrics* in a song's ⋯ menu, opens the text of the song's
+`.lrc` file. Without one you start with LRCLIB's lyrics, or an empty page. *Stamp time* (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>) puts
+the playing time on the line you are on and goes to the next. Saving (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the `.lrc` as UTF-8 next to the
+song, so the web server must be able to write to its folder; the music file isn't changed. If the file was changed
+since you opened it, you are asked first. Deleting moves it to `deleted/`.
+
+The **Lyrics column** in the song list shows which songs have synced lyrics, lyrics without times, no words
+(instrumental), nothing on LRCLIB (–), or haven't been looked up yet (?). Sort by it, or search for `lyrics:no`.
 
 Without a `.lrc` file, the server (`lyrics.php`) identifies each song from its ID3 tags, falling back to the file name: it drops the extension,
 a leading track number and underscores, splits "Artist - Title", and strips "(prod. …)", "[…]" and "feat. …". It first
@@ -562,7 +572,7 @@ Where settings live:
 | `allowed_types` | `mp3, ogg, opus, wav` | Extensions that are listed and accepted for upload. Only audio types are kept: `mp3 ogg oga wav flac m4a aac opus webm` |
 | `include_file_extension` | `true` | Show file extensions in song names |
 | `default_sort` / `default_sort_order` | `none` / `asc` | Initial sort of the song list (name, duration, size, date added), until a sort is picked in the menu above the list |
-| `default_table_cols` | `title, duration, queue` | Columns shown in the song table until a user picks their own in the column menu. Changing it replaces that choice. Also available: `#`, `filename`, `folder`, `name`, `artist`, `album`, `year`, `size`, `date`, `download`, `delete` (admins) |
+| `default_table_cols` | `title, duration, lyrics, queue` | Columns shown in the song table until a user picks their own in the column menu. Changing it replaces that choice. Also available: `#`, `filename`, `folder`, `name`, `artist`, `album`, `year`, `size`, `date`, `download`, `delete` (admins) |
 | **Playback** | | |
 | `autoplay_next` | `true` | Play the next song automatically; when off, playback stops after each song |
 | `default_volume` | `0.5` | Starting volume (the last used volume is remembered per browser) |
@@ -655,7 +665,7 @@ VERSION  = "vX.Y.Z"
 | `playlists.php` | Playlists and Favorites: storage (locked JSON files), missing songs of an import, zip download, M3U import/export |
 | `spotifyapi.php`, `spotify.php`, `spotify.js` | Import from Spotify: sign-in and reading playlists, the page Spotify returns to, the import dialog |
 | `songmatch.php` | Finds a song in the library by title, artist and length |
-| `lyrics.php` | Lyrics from `.lrc` files, or looked up on LRCLIB (ID3 tags / file name matching) with a disk cache |
+| `lyrics.php` | Lyrics from `.lrc` files, or looked up on LRCLIB (ID3 tags / file name matching) with a disk cache; editing the `.lrc` files |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
@@ -681,7 +691,7 @@ VERSION  = "vX.Y.Z"
 | `songcolumns.php` | The song table's columns, and each user's saved columns, order and sort |
 | `panels.js` | Layout of the side panels: queue, lyrics and song info |
 | `queue.js` | Queue side panel: now playing, queue (drag to reorder), next from the play context |
-| `lyrics.js` | Lyrics panel: synced highlighting, click to seek |
+| `lyrics.js` | Lyrics panel: synced highlighting, click to seek, editor |
 | `style.css` | Custom styles |
 | `themes.css` | Theme and accent color variables |
 | `assets/branding/` | Logo, banner, favicons and placeholder cover. `python3 build.py assets/branding` regenerates the SVGs (needs `fontTools` and the Lato font); render PNGs with `rsvg-convert` |
@@ -780,6 +790,9 @@ setting is `demo`, every action returns an error.
 | `spotifyPage` | POST | `link`, optional `offset` | 100 songs of a Spotify playlist (or one song), matched with the library |
 | `spotifyImport` | POST | `data` (JSON: `playlist` or `name`, `items`) | Save an import; items without a `song` go on the missing list |
 | `lyrics` | GET | `song` | `found`, `synced` (`[[seconds, line], …]`), `plain`, `instrumental`, `match` (LRCLIB), `source` (`file` for a `.lrc` file) |
+| `lyricsEdit` | GET | `song` | Admins. `text` of the `.lrc` file, or of LRCLIB's lyrics, `source` (`file`, `lrclib`, `none`, `unreachable`), `version`, `name` |
+| `lyricsSave` | POST | `song`, `text`, `version` | Admins. Writes the `.lrc`. An error with `conflict` and the new `version` when the file isn't the one `version` names |
+| `lyricsDelete` | POST | `song`, `version` | Admins. Moves the `.lrc` to `deleted/` |
 
 Songs are referred to by their song key (path inside their music folder) everywhere: `file`, `song` and `songs[]`.
 Cover art is served by `cover.php?file=<song key>&size=sm|lg[&v=<mtime>]` (96 px / 512 px), and audio by

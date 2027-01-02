@@ -95,9 +95,9 @@ $config = [
     "default_table_cols" => [
         "name"        => "Default table columns",
         "description" => "Columns shown in the song table until you pick others in its column menu.",
-        "value"       => ["title", "duration", "queue"],
+        "value"       => ["title", "duration", "lyrics", "queue"],
         "type"        => "multiselect",
-        "options"     => ["#", "name", "filename", "folder", "title", "artist", "album", "year", "duration", "size", "date", "queue", "download", "delete"],
+        "options"     => ["#", "name", "filename", "folder", "title", "artist", "album", "year", "duration", "lyrics", "size", "date", "queue", "download", "delete"],
     ],
 
     "spotify_client_id" => [

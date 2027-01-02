@@ -194,6 +194,7 @@ echo '
 </aside>
 ';
 
+$editLyrics = isAdmin() && getConfig('env') !== 'demo';
 echo '
 <aside id="lyricsPanel" class="queuePanel lyricsPanel card" aria-label="Lyrics" hidden>
   <div class="queuePanelHead">
@@ -201,9 +202,23 @@ echo '
       <h3 class="m-0">Lyrics</h3>
       <div class="lyricsSource text-secondary small"></div>
     </div>
-    <button type="button" class="btn btn-sm btn-pill btn-ghost-secondary lyricsPanelClose" aria-label="Close the lyrics" title="Close (Y)">'.icon('x', margin: 0).'</button>
+    <div class="lyricsHeadButtons">'.($editLyrics ? '
+      <button type="button" class="btn btn-sm btn-pill btn-ghost-secondary lyricsEditBtn" aria-label="Edit the lyrics" title="Edit the lyrics" hidden>'.icon('pencil', margin: 0).'</button>' : '').'
+      <button type="button" class="btn btn-sm btn-pill btn-ghost-secondary lyricsPanelClose" aria-label="Close the lyrics" title="Close (Y)">'.icon('x', margin: 0).'</button>
+    </div>
   </div>
-  <div class="queuePanelBody lyricsBody" tabindex="-1" aria-live="polite"></div>
+  <div class="queuePanelBody lyricsBody" tabindex="-1" aria-live="polite"></div>'.($editLyrics ? '
+  <form class="lyricsEditor" hidden>
+    <div class="lyricsEditorNote text-secondary small"></div>
+    <textarea class="form-control lyricsText" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Lyrics" placeholder="[00:12.50]The first line"></textarea>
+    <div class="lyricsEditorButtons">
+      <button type="button" class="btn btn-sm btn-pill btn-outline-secondary lyricsStamp">'.icon('timer').'Stamp time</button>
+      <span class="flex-fill"></span>
+      <button type="button" class="btn btn-sm btn-pill btn-ghost-danger lyricsDelete" aria-label="Delete the lyrics file" title="Delete the lyrics file">'.icon('trash-2', margin: 0).'</button>
+      <button type="button" class="btn btn-sm btn-pill btn-outline-secondary lyricsCancel">Cancel</button>
+      <button type="submit" class="btn btn-sm btn-pill btn-primary lyricsSave" title="Save (Ctrl+S)">Save</button>
+    </div>
+  </form>' : '').'
 </aside>
 ';
 

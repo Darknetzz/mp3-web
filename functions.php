@@ -616,6 +616,7 @@
             "album"    => $esc($meta['album']),
             "year"     => $esc($meta['year']),
             "duration" => (string) $meta['duration'],
+            "lyrics"   => lyricsState($path),
             "size"     => round(filesize($path) / 1024 / 1024).'MB',
             "date"     => gmdate('Y-m-d\TH:i:s\Z', filemtime($path)),  # shown as relative time (dateFormatter)
             "favorite" => "",

@@ -44,7 +44,9 @@ window.songTable = (function () {
   var picked = false;                  // the user picked the sort; else a search shows the best matches first
 
   /* ─────────────────────────────── Sort values ────────────────────────────── */
+  var LYRICS = ["synced", "plain", "instrumental", "none"]; // songs with lyrics first, not looked up last
   var sortValue = {
+    lyrics: function (v) { return (LYRICS.indexOf(v) + 1) || 9; },
     number: function (v) { return parseFloat(v) || 0; },
     duration: function (v) {
       return String(v).split(":").reduce(function (acc, n) { return acc * 60 + (Number(n) || 0); }, 0);
@@ -218,7 +220,7 @@ window.songTable = (function () {
   function buildSearch() {
     var box = $('<div class="dt-search songSearch"><span class="songCount" role="status"></span>' +
       '<input type="search" class="form-control form-control-sm" placeholder="Search" aria-label="Search songs" autocomplete="off" spellcheck="false" ' +
-      'title="Search songs ( / ). Also artist:, album:, title:, folder:, year:1990-1999, &quot;a phrase&quot; and -without"></div>');
+      'title="Search songs ( / ). Also artist:, album:, title:, folder:, year:1990-1999, lyrics:no, &quot;a phrase&quot; and -without"></div>');
     searchBox = box.find("input")
       .on("input", function () { search(this.value); })
       .on("keydown", function (e) {
@@ -543,6 +545,12 @@ window.songTable = (function () {
     remove: function (id) { api.rows(byId(id)).remove().draw(false); },
     // Redraw a song after its row object changed.
     update: function (id) { api.rows(byId(id)).invalidate("data").draw(false); },
+    // The same, but the songs stay where they are, also when the change matters to the sort or
+    // the search: what plays next follows the list.
+    updateInPlace: function (ids) {
+      ids.forEach(function (id) { api.rows(byId(id)).invalidate("data"); });
+      api.draw("page");
+    },
     // The same for many songs at once.
     updateAll: function (ids) {
       var changed = {};
