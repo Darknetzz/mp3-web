@@ -67,7 +67,7 @@ Taken with a generated demo library.
 - [x] **Song info card**: click the song in the playbar (or pick *Song info* in a song's menu, or select another song while it is open) to slide in a card with its cover, tags, audio details (bitrate, sample rate, channels), file size, date added and the playlists it is in, plus release details, an artist bio and similar artists looked up online (see [Online song info](#online-song-info)). It can be open together with the queue and lyrics panels (see [Side panels](#side-panels))
 - [x] **Edit song info**: fix a song's title, artist, album, year, genre, track, comment and cover, kept in the app or written into the file's tags (see [Editing song info](#editing-song-info))
 - [x] **Profile** with your listening history: minutes listened, most played songs and artists, recent plays. Optional and private (see [Listening history](#listening-history))
-- [x] **Lyrics** for the current song from [LRCLIB](https://lrclib.net), synced line by line when available (see below)
+- [x] **Lyrics** for the current song from your own `.lrc` files or [LRCLIB](https://lrclib.net), synced line by line when available (see below)
 - [x] Download and delete songs
 - [x] Upload files (multiple at once) directly from the web UI
 - [x] Track durations (via [`wapmorgan/mp3info`](https://github.com/wapmorgan/Mp3Info))
@@ -171,21 +171,22 @@ The queue, lyrics and song info open on the right side of the page:
 ### Lyrics
 
 The microphone button in the playbar (<kbd>Y</kbd>) opens a lyrics panel on the right side (see
-[Side panels](#side-panels)). Lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
+[Side panels](#side-panels)). A `.lrc` file next to the song with the same name (`Song.mp3` → `Song.lrc`) is used first.
+Other lyrics come from [LRCLIB](https://lrclib.net), a free, open lyrics database that needs no API key.
 
 - **Synced lyrics** highlight the current line and keep it in view; click a line to jump there. Scrolling the lyrics
   yourself pauses the auto-scroll for a few seconds.
 - **Plain lyrics** are shown as text when no synced version exists.
-- The panel header shows which LRCLIB track was matched, so a wrong match is easy to spot.
+- The panel header says when the lyrics are from a `.lrc` file, or which LRCLIB track was matched, so a wrong match is easy to spot.
 
-The server (`lyrics.php`) identifies each song from its ID3 tags, falling back to the file name: it drops the extension,
+Without a `.lrc` file, the server (`lyrics.php`) identifies each song from its ID3 tags, falling back to the file name: it drops the extension,
 a leading track number and underscores, splits "Artist - Title", and strips "(prod. …)", "[…]" and "feat. …". It first
 asks LRCLIB for an exact artist/title/duration match, then searches. A search result is used only if its duration is
 within 3 seconds of the song's, and its title matches exactly, or loosely when one of its artists appears in the file
 name or tags. Every answer, including "not found", is cached in `cache/lyrics/`. A "not found" is looked up again after
 30 days. Network errors and rate limiting are not cached.
 
-Song titles are sent to lrclib.net when lyrics are looked up.
+Song titles are sent to lrclib.net when lyrics are looked up. Songs with a `.lrc` file aren't looked up.
 
 ### Online song info
 
@@ -654,7 +655,7 @@ VERSION  = "vX.Y.Z"
 | `playlists.php` | Playlists and Favorites: storage (locked JSON files), missing songs of an import, zip download, M3U import/export |
 | `spotifyapi.php`, `spotify.php`, `spotify.js` | Import from Spotify: sign-in and reading playlists, the page Spotify returns to, the import dialog |
 | `songmatch.php` | Finds a song in the library by title, artist and length |
-| `lyrics.php` | Lyrics lookup on LRCLIB (ID3 tags / file name matching) with a disk cache |
+| `lyrics.php` | Lyrics from `.lrc` files, or looked up on LRCLIB (ID3 tags / file name matching) with a disk cache |
 | `metadata.php` | Online song info for the song info card (MusicBrainz, Cover Art Archive, Wikipedia, ListenBrainz, optional AcoustID), cached in `cache/online/` |
 | `metajob.php` | The *Fetch metadata* background job: state, start/stop, songs without info |
 | `tools/fetch-metadata.php` | Command-line runner for the *Fetch metadata* job (also usable from cron) |
@@ -778,7 +779,7 @@ setting is `demo`, every action returns an error.
 | `spotifyPlaylists` | POST | optional `offset` | Your Spotify playlists, 50 at a time |
 | `spotifyPage` | POST | `link`, optional `offset` | 100 songs of a Spotify playlist (or one song), matched with the library |
 | `spotifyImport` | POST | `data` (JSON: `playlist` or `name`, `items`) | Save an import; items without a `song` go on the missing list |
-| `lyrics` | GET | `song` | `found`, `synced` (`[[seconds, line], …]`), `plain`, `instrumental`, `match` |
+| `lyrics` | GET | `song` | `found`, `synced` (`[[seconds, line], …]`), `plain`, `instrumental`, `match` (LRCLIB), `source` (`file` for a `.lrc` file) |
 
 Songs are referred to by their song key (path inside their music folder) everywhere: `file`, `song` and `songs[]`.
 Cover art is served by `cover.php?file=<song key>&size=sm|lg[&v=<mtime>]` (96 px / 512 px), and audio by

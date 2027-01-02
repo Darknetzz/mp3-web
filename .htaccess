@@ -13,8 +13,8 @@ Options -Indexes
 # Without mod_rewrite. This matches the whole URL, also the folders above the app.
 <IfModule !mod_rewrite.c>
     RedirectMatch 404 /(cache|data|deleted|metadata|playlists|session)(/|$)
-    # Only the songs, so the app can be in a folder called music
-    RedirectMatch 404 (?i)/music(_[^/]*)?/.*\.(aac|flac|m4a|mp3|oga|ogg|opus|wav|webm)$
+    # Only the songs and their lyrics, so the app can be in a folder called music
+    RedirectMatch 404 (?i)/music(_[^/]*)?/.*\.(aac|flac|lrc|m4a|mp3|oga|ogg|opus|wav|webm)$
     RedirectMatch 404 /\.(?!well-known/)
     RedirectMatch 404 /(config\.[^/]*|debug\.log|composer\.(json|lock))$
 </IfModule>

@@ -76,6 +76,7 @@ foreach ($renames as $old => $new) {
         unset($renames[$old]);
         continue;
     }
+    if (is_file(lyricsFilePath($path)) && !file_exists(lyricsFilePath($target))) @rename(lyricsFilePath($path), lyricsFilePath($target));
     // Online info and lyrics are cached by path; tags and covers are read again
     foreach ([metaCacheBase($target), LYRICS_CACHE_DIR . '/' . sha1($target)] as $i => $base) {
         foreach ($caches[$i][1] as $file) @rename($file, $base . substr($file, strlen($caches[$i][0])));

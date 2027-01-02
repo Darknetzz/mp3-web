@@ -1,6 +1,6 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Lyrics panel: lyrics for the current song from LRCLIB (via api.php, which
- * caches every answer). Synced lyrics highlight and follow the current line;
+ * Lyrics panel: lyrics for the current song from its .lrc file or LRCLIB (via
+ * api.php, which caches LRCLIB's answers). Synced lyrics highlight and follow the current line;
  * click a line to jump there. Plain lyrics are shown as text.
  *
  * panels.js places it next to the queue and song info panels.
@@ -53,7 +53,8 @@
       return;
     }
     var m = data.match || {};
-    source.html(esc([m.artist, m.title].filter(Boolean).join(" – ")) +
+    if (data.source === "file") source.text("From the song's .lrc file");
+    else source.html(esc([m.artist, m.title].filter(Boolean).join(" – ")) +
       ' · <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>');
 
     if (data.instrumental && !data.synced && !data.plain) {

@@ -34,6 +34,7 @@ test("uploads keep letters and replace the rest", async () => {
 test("restore-names renames mangled songs and what points to them", async () => {
   const old = "Bad_Spit__H__kkertfolket_-_S__ndags__pent.mp3", now = "Bad_Spit__Høkkertfolket_-_Søndagsåpent.mp3";
   cpSync(music("Serpantine.mp3"), music(old));
+  cpSync(music("Serpantine.lrc"), music(old.replace(".mp3", ".lrc")));
   const tool = (...args) => execFileSync("php", ["tools/restore-names.php", ...args], {
     cwd: server.site, encoding: "utf8", env: { ...process.env, DATA_DIR: server.data }, stdio: ["ignore", "pipe", "ignore"],
   });
@@ -51,6 +52,7 @@ test("restore-names renames mangled songs and what points to them", async () => 
   assert.ok(existsSync(music(old)));
   assert.match(tool("--apply"), /1 songs renamed/);
   assert.ok(existsSync(music(now)) && !existsSync(music(old)));
+  assert.ok(existsSync(music(now.replace(".mp3", ".lrc")))); // its lyrics come along
 
   const get = async (id) => JSON.parse(await anna.request(`api.php?action=getPlaylist&id=${id}`)).data;
   const after = await get(mix.id);

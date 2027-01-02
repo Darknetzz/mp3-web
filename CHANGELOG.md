@@ -31,6 +31,8 @@ All notable changes to mp3-web are documented here. The format is based on
   Right-click or long-press them for the same menu as in the library, or a menu to play, queue or add all the artist's
   songs to a playlist.
 - **Right-click or long-press the playing song** in the playbar for the same menu as in the library.
+- **Your own lyrics:** put a `.lrc` file next to a song, with the same name, and it's shown instead of looking the song up
+  on LRCLIB. The three songs in `music/` come with new lyrics written for them by Claude.
 - **New version notice:** a page or app left open tells you when mp3-web was updated, with a *Reload* button. It never
   reloads by itself.
 

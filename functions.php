@@ -582,6 +582,10 @@
         if (!@rename($filePath, $target)) {
             apiResponse("error", "The file could not be moved. Check that its folder is writable by the web server.");
         }
+        // Its lyrics go along, unless another song (Song.flac) uses them too
+        $lyrics = lyricsFilePath($filePath);
+        $shared = array_filter(musicLibrary(), fn($p) => $p !== $filePath && lyricsFilePath($p) === $lyrics);
+        if (is_file($lyrics) && !$shared && !file_exists(lyricsFilePath($target))) @rename($lyrics, lyricsFilePath($target));
         apiResponse("success", "The file " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . " has been removed.");
     }
 

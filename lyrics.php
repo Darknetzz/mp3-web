@@ -1,12 +1,13 @@
 <?php
 /* ──────────────────────────────────────────────────────────────────────────
- * Lyrics from LRCLIB (https://lrclib.net): free, open, no API key.
+ * Lyrics from a .lrc file next to the song ("Song.mp3" → "Song.lrc"), or else from
+ * LRCLIB (https://lrclib.net): free, open, no API key.
  *
  * api.php?action=lyrics&song=<file name>
  *
- * The track is identified from its ID3 tags, falling back to the file name
+ * On LRCLIB, the track is identified from its ID3 tags, falling back to the file name
  * ("06_bad_spit_-_dritfrækk.mp3" → artist "bad spit", title "dritfrækk").
- * Synced (LRC) lyrics are preferred over plain ones. Every answer, including
+ * Synced (LRC) lyrics are preferred over plain ones. Every LRCLIB answer, including
  * "not found", is cached in cache/lyrics/ so a track is only looked up once.
  * Network errors and rate limiting are not cached, so the next request tries again.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -120,16 +121,42 @@ function lyricsFetch(string $endpoint, array $query): array {
 
 /** Parse LRC text into [[seconds, line], …] sorted by time. */
 function lyricsParseLrc(string $lrc): array {
-    $lines = [];
+    $lines  = [];
+    $offset = preg_match('/^\[offset:\s*([+-]?\d+)\s*\]/mi', $lrc, $m) ? (int) $m[1] / 1000 : 0;   // + shows the lines earlier
     foreach (preg_split('/\r\n|\r|\n/', $lrc) as $raw) {
         if (!preg_match_all('/\[(\d{1,3}):(\d{1,2}(?:[\.:]\d{1,3})?)\]/', $raw, $stamps, PREG_SET_ORDER)) continue;
-        $text = trim(preg_replace('/\[[^\]]*\]/', '', $raw));
+        $text = trim(preg_replace('/\[[^\]]*\]|<\d{1,3}:\d{1,2}(?:[\.:]\d{1,3})?>/', '', $raw));
         foreach ($stamps as $s) {
-            $lines[] = [round((int) $s[1] * 60 + (float) str_replace(':', '.', $s[2]), 2), $text];
+            $lines[] = [round(max(0, (int) $s[1] * 60 + (float) str_replace(':', '.', $s[2]) - $offset), 2), $text];
         }
     }
     usort($lines, function ($a, $b) { return $a[0] <=> $b[0]; });
     return $lines;
+}
+
+/** Path of the .lrc file that belongs to a song (it may not exist). */
+function lyricsFilePath(string $path): string {
+    return preg_replace('/\.[^.\/\\\\]+$/', '', $path) . '.lrc';
+}
+
+/** Lyrics from the song's .lrc file, or null without one (or an empty one).
+ *  Lines without times are shown as plain lyrics. */
+function lyricsFromFile(string $path): ?array {
+    $file = lyricsFilePath($path);
+    $text = is_file($file) ? (string) @file_get_contents($file) : '';
+    if (preg_match('/^(\xFF\xFE|\xFE\xFF)/', $text)) $text = mb_convert_encoding(substr($text, 2), 'UTF-8', $text[0] === "\xFF" ? 'UTF-16LE' : 'UTF-16BE');
+    elseif (!mb_check_encoding($text, 'UTF-8')) $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+    $text   = preg_replace('/^\x{FEFF}/u', '', $text);
+    $synced = lyricsParseLrc($text);
+    $plain  = trim(preg_replace('/^\[(?:ti|ar|al|au|lr|by|re|tool|ve|length|offset|#):[^\]]*\][ \t]*$/mi', '', str_replace(["\r\n", "\r"], "\n", $text)));   // without [ti:…], [by:…]
+    if (!$synced && $plain === '') return null;
+    return [
+        'found'        => true,
+        'source'       => 'file',
+        'instrumental' => false,
+        'synced'       => $synced ?: null,
+        'plain'        => $synced ? null : $plain,
+    ];
 }
 
 /** The record to return/cache for a LRCLIB track (or a "not found"). */
@@ -244,11 +271,14 @@ function lyricsLookup(string $path): ?array {
     }, $candidates))));
 }
 
-/** API: lyrics for a song, from the cache or LRCLIB. */
+/** API: lyrics for a song, from its .lrc file, the cache or LRCLIB. */
 function getLyrics($song): void {
     $path = lyricsSongPath($song);
     if ($path === null) {
         apiResponse("error", "Song not found.");
+    }
+    if ($local = lyricsFromFile($path)) {
+        apiResponse("success", "ok", $local);
     }
 
     $cacheFile = LYRICS_CACHE_DIR . '/' . sha1($path) . '.json';
